@@ -2,31 +2,18 @@ import type { DomainEvent } from '../events/domain-event.js';
 import type { ValueObject } from '../value-objects/value-object.js';
 
 /**
- * Base for every aggregate. Keeps its own event buffer and the optimistic-locking state.
- * The write repository calls `markPersisted(version)` after commit and `clearDomainEvents()`
- * only once the events are safely stored.
+ * Base for every aggregate. Keeps its own event buffer and the version used as its
+ * concurrency token. A new aggregate starts at version 0; a reconstituted one receives the
+ * stored version. How and when it is stored is the write repository's concern, which calls
+ * `clearDomainEvents()` only once the events are safely stored.
  */
 export abstract class AggregateRoot<TId extends ValueObject<unknown, unknown>> {
   private events: DomainEvent[] = [];
-  private _version = 0;
-  private persisted = false;
 
-  constructor(readonly id: TId) {}
-
-  get version(): number {
-    return this._version;
-  }
-
-  /** True until the first save. */
-  isNew(): boolean {
-    return !this.persisted;
-  }
-
-  /** Syncs the version bumped by the database and marks the aggregate as stored. */
-  markPersisted(version: number): void {
-    this._version = version;
-    this.persisted = true;
-  }
+  constructor(
+    readonly id: TId,
+    readonly version = 0,
+  ) {}
 
   protected record(event: DomainEvent): void {
     this.events.push(event);

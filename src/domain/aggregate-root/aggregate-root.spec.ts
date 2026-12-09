@@ -20,11 +20,24 @@ class SampleAggregate extends AggregateRoot<UuidValueObject> {
 }
 
 describe('AggregateRoot', () => {
-  it('is new with version 0 when created', () => {
+  it('starts at version 0 when created', () => {
     const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
 
-    expect(aggregate.isNew()).toBe(true);
     expect(aggregate.version).toBe(0);
+  });
+
+  it('keeps the version it is reconstituted with', () => {
+    const aggregate = new SampleAggregate(new UuidValueObject(ID_A), 3);
+
+    expect(aggregate.version).toBe(3);
+  });
+
+  it('exposes no persistence state', () => {
+    const aggregate = new SampleAggregate(new UuidValueObject(ID_A), 3);
+
+    expect('isNew' in aggregate).toBe(false);
+    expect('markPersisted' in aggregate).toBe(false);
+    expect('persisted' in aggregate).toBe(false);
   });
 
   it('does not drain the buffer when peeking twice', () => {
@@ -54,15 +67,6 @@ describe('AggregateRoot', () => {
 
     expect(aggregate.peekDomainEvents()).toEqual([first, second]);
     expect(aggregate.peekDomainEvents()[0]).toBe(first);
-  });
-
-  it('is not new and takes the version after markPersisted(3)', () => {
-    const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
-
-    aggregate.markPersisted(3);
-
-    expect(aggregate.isNew()).toBe(false);
-    expect(aggregate.version).toBe(3);
   });
 
   it('empties the buffer on clearDomainEvents', () => {
