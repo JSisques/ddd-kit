@@ -12,7 +12,7 @@ Framework-free DDD building blocks for TypeScript: aggregate root with domain ev
 | Events | `DomainEvent`, `IEventMetadata`, `generateEventMetadata` |
 | Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7` |
 | Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |
-| Querying | `Criteria`, `IFilter`, `FilterOperator`, `ISort`, `IPagination`, `PaginatedResult`, `FilterFieldRegistry` |
+| Querying | `Criteria`, `IFilter`, `FilterOperator` (`FILTER_OPERATORS`), `ISort`, `SortDirection` (`SORT_DIRECTIONS`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry` |
 | Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`, `delete`) |
 
 Every exception declares its code once as `static readonly CODE` and passes it as the `DomainException<TCode>` type argument, so `error.code` is typed as that literal. Compare against the class constant instead of a string:
