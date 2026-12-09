@@ -8,3 +8,4 @@ coverage/
 .env.*
 .atl/
 .codegraph/
+projectStructure.cache.json

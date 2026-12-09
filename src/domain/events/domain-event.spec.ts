@@ -10,6 +10,8 @@ class SampleEvent extends DomainEvent {
 
 describe('generateEventMetadata', () => {
   it('generates schemaVersion 1, a correlation id, no causation id and the current time', () => {
+    // Covers the clock default in generateEventMetadata, pending the DDD-11 decision.
+    // eslint-disable-next-line no-restricted-syntax
     const before = Date.now();
     const metadata = generateEventMetadata();
 
