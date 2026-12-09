@@ -1,7 +1,9 @@
 import { DomainException } from '../domain.exception.js';
 
-export class InvalidNumberException extends DomainException {
+export class InvalidNumberException extends DomainException<typeof InvalidNumberException.CODE> {
+  static readonly CODE = 'INVALID_NUMBER';
+
   constructor(reason: string) {
-    super('INVALID_NUMBER', `Invalid number: ${reason}`);
+    super(InvalidNumberException.CODE, `Invalid number: ${reason}`);
   }
 }

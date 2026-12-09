@@ -1,7 +1,9 @@
 import { DomainException } from '../domain.exception.js';
 
-export class InvalidStringException extends DomainException {
+export class InvalidStringException extends DomainException<typeof InvalidStringException.CODE> {
+  static readonly CODE = 'INVALID_STRING';
+
   constructor(reason: string) {
-    super('INVALID_STRING', `Invalid string: ${reason}`);
+    super(InvalidStringException.CODE, `Invalid string: ${reason}`);
   }
 }

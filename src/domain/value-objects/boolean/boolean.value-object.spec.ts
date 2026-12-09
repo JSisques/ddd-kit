@@ -19,7 +19,7 @@ describe('BooleanValueObject', () => {
 
   it('throws an exception with a code', () => {
     expect(() => new BooleanValueObject(1 as unknown as boolean)).toThrow(
-      expect.objectContaining({ code: 'INVALID_BOOLEAN' }),
+      expect.objectContaining({ code: InvalidBooleanException.CODE }),
     );
   });
 

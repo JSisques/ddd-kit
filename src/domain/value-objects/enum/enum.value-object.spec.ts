@@ -26,7 +26,7 @@ describe('EnumValueObject', () => {
 
   it('throws an exception with a code', () => {
     expect(() => new EnumValueObject('x', { values: STATUSES })).toThrow(
-      expect.objectContaining({ code: 'INVALID_ENUM' }),
+      expect.objectContaining({ code: InvalidEnumException.CODE }),
     );
   });
 

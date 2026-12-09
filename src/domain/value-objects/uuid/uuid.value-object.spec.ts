@@ -36,7 +36,7 @@ describe('UuidValueObject', () => {
   });
 
   it('throws an exception with a code', () => {
-    expect(() => new UuidValueObject('x')).toThrow(expect.objectContaining({ code: 'INVALID_UUID' }));
+    expect(() => new UuidValueObject('x')).toThrow(expect.objectContaining({ code: InvalidUuidException.CODE }));
   });
 
   it('is equal to another instance with equal primitives', () => {

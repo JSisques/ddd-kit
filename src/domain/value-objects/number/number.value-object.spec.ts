@@ -30,7 +30,7 @@ describe('NumberValueObject', () => {
   });
 
   it('throws an exception with a code', () => {
-    expect(() => new NumberValueObject(-1, { min: 0 })).toThrow(expect.objectContaining({ code: 'INVALID_NUMBER' }));
+    expect(() => new NumberValueObject(-1, { min: 0 })).toThrow(expect.objectContaining({ code: InvalidNumberException.CODE }));
   });
 
   it('is equal to another instance with equal primitives', () => {

@@ -1,7 +1,9 @@
 import { DomainException } from '../domain.exception.js';
 
-export class InvalidUuidException extends DomainException {
+export class InvalidUuidException extends DomainException<typeof InvalidUuidException.CODE> {
+  static readonly CODE = 'INVALID_UUID';
+
   constructor(reason: string) {
-    super('INVALID_UUID', `Invalid UUID: ${reason}`);
+    super(InvalidUuidException.CODE, `Invalid UUID: ${reason}`);
   }
 }

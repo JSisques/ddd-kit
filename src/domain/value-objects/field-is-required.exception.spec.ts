@@ -8,7 +8,7 @@ describe('FieldIsRequiredException', () => {
     const error = new FieldIsRequiredException('title');
 
     expect(error).toBeInstanceOf(DomainException);
-    expect(error.code).toBe('FIELD_IS_REQUIRED');
+    expect(error.code).toBe(FieldIsRequiredException.CODE);
     expect(error.message).toBe('Field is required: title');
     expect(error.field).toBe('title');
   });

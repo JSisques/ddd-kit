@@ -45,7 +45,7 @@ describe('DateValueObject', () => {
   });
 
   it('throws an exception with a code', () => {
-    expect(() => new DateValueObject(new Date('nope'))).toThrow(expect.objectContaining({ code: 'INVALID_DATE' }));
+    expect(() => new DateValueObject(new Date('nope'))).toThrow(expect.objectContaining({ code: InvalidDateException.CODE }));
   });
 
   it('is equal to another instance with equal primitives', () => {

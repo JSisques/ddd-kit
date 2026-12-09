@@ -30,7 +30,7 @@ describe('StringValueObject', () => {
 
   it('throws an exception with a code', () => {
     expect(() => new StringValueObject('a', { minLength: 2 })).toThrow(
-      expect.objectContaining({ code: 'INVALID_STRING' }),
+      expect.objectContaining({ code: InvalidStringException.CODE }),
     );
   });
 

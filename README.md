@@ -15,6 +15,16 @@ Framework-free DDD building blocks for TypeScript: aggregate root with domain ev
 | Querying | `Criteria`, `IFilter`, `FilterOperator`, `ISort`, `IPagination`, `PaginatedResult`, `FilterFieldRegistry` |
 | Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`, `delete`) |
 
+Every exception declares its code once as `static readonly CODE` and passes it as the `DomainException<TCode>` type argument, so `error.code` is typed as that literal. Compare against the class constant instead of a string:
+
+```ts
+if (error instanceof DomainException && error.code === InvalidUuidException.CODE) {
+  // map to a 400 response
+}
+```
+
+Each bounded context defines its own exceptions the same way; there is no central list of codes.
+
 Composite value-object primitives must be declared with a `type` alias: an `interface` has no index signature and is rejected by `ValueObjectPrimitives`.
 
 ## Install

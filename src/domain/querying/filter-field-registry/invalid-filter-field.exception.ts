@@ -1,7 +1,9 @@
 import { DomainException } from '../../value-objects/domain.exception.js';
 
-export class InvalidFilterFieldException extends DomainException {
+export class InvalidFilterFieldException extends DomainException<typeof InvalidFilterFieldException.CODE> {
+  static readonly CODE = 'INVALID_FILTER_FIELD';
+
   constructor(reason: string) {
-    super('INVALID_FILTER_FIELD', `Invalid filter field: ${reason}`);
+    super(InvalidFilterFieldException.CODE, `Invalid filter field: ${reason}`);
   }
 }
