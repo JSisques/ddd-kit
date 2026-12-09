@@ -2,7 +2,20 @@
 
 Framework-free DDD building blocks for TypeScript: aggregate root with domain events, value objects, criteria and paginated results.
 
-> Work in progress. `0.0.0` is an empty placeholder; the first building blocks ship in `0.1.0`.
+> Work in progress. Only the `domain` layer has building blocks so far; they ship in `0.1.0`.
+
+## Domain
+
+| Area | Exports |
+| --- | --- |
+| Aggregates | `AggregateRoot` (event buffer, optimistic-locking version), `Builder`, `IBuilderFactory` |
+| Events | `DomainEvent`, `IEventMetadata`, `generateEventMetadata` |
+| Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7` |
+| Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |
+| Querying | `Criteria`, `IFilter`, `FilterOperator`, `ISort`, `IPagination`, `PaginatedResult`, `FilterFieldRegistry` |
+| Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`, `delete`) |
+
+Composite value-object primitives must be declared with a `type` alias: an `interface` has no index signature and is rejected by `ValueObjectPrimitives`.
 
 ## Install
 
