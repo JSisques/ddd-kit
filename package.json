@@ -1,0 +1,49 @@
+{
+  "name": "@jsisques/ddd-kit",
+  "version": "0.0.0",
+  "description": "Framework-free DDD building blocks for TypeScript: aggregate root with domain events, value objects, criteria and paginated results.",
+  "license": "MIT",
+  "author": "Javier Plaza Sisqués",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JSisques/ddd-kit.git"
+  },
+  "homepage": "https://github.com/JSisques/ddd-kit#readme",
+  "bugs": "https://github.com/JSisques/ddd-kit/issues",
+  "keywords": [
+    "ddd",
+    "domain-driven-design",
+    "typescript",
+    "aggregate-root",
+    "value-object",
+    "domain-events",
+    "cqrs"
+  ],
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "prepack": "pnpm build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
