@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - '@jsisques/eslint-config@0.2.0'
