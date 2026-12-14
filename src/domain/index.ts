@@ -34,6 +34,8 @@ export * from './value-objects/locale/invalid-locale.exception.js';
 export * from './value-objects/locale/locale.value-object.js';
 export * from './value-objects/number/invalid-number.exception.js';
 export * from './value-objects/number/number.value-object.js';
+export * from './value-objects/phone/invalid-phone.exception.js';
+export * from './value-objects/phone/phone.value-object.js';
 export * from './value-objects/slug/invalid-slug.exception.js';
 export * from './value-objects/slug/slug.value-object.js';
 export * from './value-objects/string/invalid-string.exception.js';

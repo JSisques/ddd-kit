@@ -12,6 +12,7 @@ import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-en
 import { InvalidIpException } from '../../domain/value-objects/ip/invalid-ip.exception.js';
 import { InvalidLocaleException } from '../../domain/value-objects/locale/invalid-locale.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
+import { InvalidPhoneException } from '../../domain/value-objects/phone/invalid-phone.exception.js';
 import { InvalidSlugException } from '../../domain/value-objects/slug/invalid-slug.exception.js';
 import { InvalidStringException } from '../../domain/value-objects/string/invalid-string.exception.js';
 import { InvalidTimezoneException } from '../../domain/value-objects/timezone/invalid-timezone.exception.js';
@@ -46,6 +47,7 @@ describe('ErrorStatusRegistry', () => {
     InvalidIpException.CODE,
     InvalidLocaleException.CODE,
     InvalidNumberException.CODE,
+    InvalidPhoneException.CODE,
     InvalidSlugException.CODE,
     InvalidStringException.CODE,
     InvalidTimezoneException.CODE,
