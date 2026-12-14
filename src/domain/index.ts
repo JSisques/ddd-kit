@@ -36,6 +36,8 @@ export * from './value-objects/slug/invalid-slug.exception.js';
 export * from './value-objects/slug/slug.value-object.js';
 export * from './value-objects/string/invalid-string.exception.js';
 export * from './value-objects/string/string.value-object.js';
+export * from './value-objects/timezone/invalid-timezone.exception.js';
+export * from './value-objects/timezone/timezone.value-object.js';
 export * from './value-objects/url/invalid-url.exception.js';
 export * from './value-objects/url/url.value-object.js';
 export * from './value-objects/uuid/generate-uuid-v7.js';

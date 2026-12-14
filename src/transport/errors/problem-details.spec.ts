@@ -13,6 +13,7 @@ import { InvalidLocaleException } from '../../domain/value-objects/locale/invali
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
 import { InvalidSlugException } from '../../domain/value-objects/slug/invalid-slug.exception.js';
 import { InvalidStringException } from '../../domain/value-objects/string/invalid-string.exception.js';
+import { InvalidTimezoneException } from '../../domain/value-objects/timezone/invalid-timezone.exception.js';
 import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
 import { ErrorStatusRegistry } from './error-status-registry.js';
@@ -45,6 +46,7 @@ describe('ErrorStatusRegistry', () => {
     InvalidNumberException.CODE,
     InvalidSlugException.CODE,
     InvalidStringException.CODE,
+    InvalidTimezoneException.CODE,
     InvalidUrlException.CODE,
     InvalidUuidException.CODE,
     InvalidFilterFieldException.CODE,

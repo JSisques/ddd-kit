@@ -9,6 +9,7 @@ import { InvalidLocaleException } from '../../domain/value-objects/locale/invali
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
 import { InvalidSlugException } from '../../domain/value-objects/slug/invalid-slug.exception.js';
 import { InvalidStringException } from '../../domain/value-objects/string/invalid-string.exception.js';
+import { InvalidTimezoneException } from '../../domain/value-objects/timezone/invalid-timezone.exception.js';
 import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
 import { InvalidRequestException } from './invalid-request.exception.js';
@@ -25,6 +26,7 @@ const KIT_STATUSES: Readonly<Record<string, number>> = {
   [InvalidNumberException.CODE]: 400,
   [InvalidSlugException.CODE]: 400,
   [InvalidStringException.CODE]: 400,
+  [InvalidTimezoneException.CODE]: 400,
   [InvalidUrlException.CODE]: 400,
   [InvalidUuidException.CODE]: 400,
   [InvalidFilterFieldException.CODE]: 400,
