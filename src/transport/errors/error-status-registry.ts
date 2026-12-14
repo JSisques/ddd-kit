@@ -5,6 +5,7 @@ import { InvalidDateException } from '../../domain/value-objects/date/invalid-da
 import { InvalidEmailException } from '../../domain/value-objects/email/invalid-email.exception.js';
 import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-enum.exception.js';
 import { FieldIsRequiredException } from '../../domain/value-objects/field-is-required.exception.js';
+import { InvalidLocaleException } from '../../domain/value-objects/locale/invalid-locale.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
 import { InvalidSlugException } from '../../domain/value-objects/slug/invalid-slug.exception.js';
 import { InvalidStringException } from '../../domain/value-objects/string/invalid-string.exception.js';
@@ -20,6 +21,7 @@ const KIT_STATUSES: Readonly<Record<string, number>> = {
   [InvalidDateException.CODE]: 400,
   [InvalidEmailException.CODE]: 400,
   [InvalidEnumException.CODE]: 400,
+  [InvalidLocaleException.CODE]: 400,
   [InvalidNumberException.CODE]: 400,
   [InvalidSlugException.CODE]: 400,
   [InvalidStringException.CODE]: 400,

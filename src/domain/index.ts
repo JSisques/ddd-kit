@@ -28,6 +28,8 @@ export * from './value-objects/email/invalid-email.exception.js';
 export * from './value-objects/enum/enum.value-object.js';
 export * from './value-objects/enum/invalid-enum.exception.js';
 export * from './value-objects/field-is-required.exception.js';
+export * from './value-objects/locale/invalid-locale.exception.js';
+export * from './value-objects/locale/locale.value-object.js';
 export * from './value-objects/number/invalid-number.exception.js';
 export * from './value-objects/number/number.value-object.js';
 export * from './value-objects/slug/invalid-slug.exception.js';
