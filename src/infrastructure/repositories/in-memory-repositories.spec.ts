@@ -13,6 +13,8 @@ const ID_A = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const ID_B = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
 
 class CounterIncremented extends DomainEvent {
+  static readonly EVENT_NAME = 'COUNTER_INCREMENTED';
+
   constructor(
     readonly value: number,
     aggregateId: string,

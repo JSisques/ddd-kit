@@ -54,7 +54,12 @@ export function generateEventMetadata(input: IEventMetadataInput): IEventMetadat
   };
 }
 
-/** Base for every domain event: the envelope plus the event's own payload in subclasses. */
+/**
+ * Base for every domain event: the envelope plus the event's own payload in subclasses.
+ * Each subclass declares its name once as `static readonly EVENT_NAME`, the stable name used to
+ * serialize and route the event instead of the class name, which a minifier can change. The set
+ * of names stays open: every bounded context adds its own events.
+ */
 export abstract class DomainEvent implements IEventMetadata {
   readonly eventId: string;
   readonly schemaVersion: number;

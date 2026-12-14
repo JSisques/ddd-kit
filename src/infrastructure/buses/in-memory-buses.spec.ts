@@ -22,6 +22,8 @@ class CountOrders extends Query<number> {}
 const OCCURRED_AT = new Date('2026-01-01T00:00:00Z');
 
 class OrderPlaced extends DomainEvent {
+  static readonly EVENT_NAME = 'ORDER_PLACED';
+
   constructor(readonly sku: string) {
     super(
       generateEventMetadata({
@@ -35,6 +37,8 @@ class OrderPlaced extends DomainEvent {
 }
 
 class OrderCancelled extends DomainEvent {
+  static readonly EVENT_NAME = 'ORDER_CANCELLED';
+
   constructor() {
     super(
       generateEventMetadata({

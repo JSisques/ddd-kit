@@ -21,6 +21,8 @@ class PlaceOrder extends Command<string> {}
 class CountOrders extends Query<number> {}
 
 class OrderPlaced extends DomainEvent {
+  static readonly EVENT_NAME = 'ORDER_PLACED';
+
   constructor() {
     super(
       generateEventMetadata({

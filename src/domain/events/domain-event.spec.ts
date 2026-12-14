@@ -13,6 +13,8 @@ const INPUT: IEventMetadataInput = {
 };
 
 class SampleEvent extends DomainEvent {
+  static readonly EVENT_NAME = 'SAMPLE_EVENT';
+
   constructor(metadata: IEventMetadataInput) {
     super(generateEventMetadata(metadata));
   }
@@ -69,6 +71,10 @@ describe('generateEventMetadata', () => {
 });
 
 describe('DomainEvent', () => {
+  it('exposes the stable EVENT_NAME the subclass declares', () => {
+    expect(SampleEvent.EVENT_NAME).toBe('SAMPLE_EVENT');
+  });
+
   it('exposes the eight envelope fields', () => {
     const event = new SampleEvent({ ...INPUT, correlationId: 'corr', causationId: 'cause' });
 
