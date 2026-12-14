@@ -11,6 +11,7 @@ import { InvalidLengthUnitException } from '../../domain/value-objects/length-un
 import { InvalidLocaleException } from '../../domain/value-objects/locale/invalid-locale.exception.js';
 import { InvalidMimeTypeException } from '../../domain/value-objects/mime-type/invalid-mime-type.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
+import { InvalidNumericRangeException } from '../../domain/value-objects/numeric-range/invalid-numeric-range.exception.js';
 import { InvalidPhoneException } from '../../domain/value-objects/phone/invalid-phone.exception.js';
 import { InvalidPhoneCodeException } from '../../domain/value-objects/phone-code/invalid-phone-code.exception.js';
 import { InvalidSlugException } from '../../domain/value-objects/slug/invalid-slug.exception.js';
@@ -34,6 +35,7 @@ const KIT_STATUSES: Readonly<Record<string, number>> = {
   [InvalidLocaleException.CODE]: 400,
   [InvalidMimeTypeException.CODE]: 400,
   [InvalidNumberException.CODE]: 400,
+  [InvalidNumericRangeException.CODE]: 400,
   [InvalidPhoneException.CODE]: 400,
   [InvalidPhoneCodeException.CODE]: 400,
   [InvalidSlugException.CODE]: 400,

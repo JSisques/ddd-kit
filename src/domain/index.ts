@@ -40,6 +40,8 @@ export * from './value-objects/mime-type/mime-type.value-object.js';
 export * from './value-objects/mime-type/invalid-mime-type.exception.js';
 export * from './value-objects/number/invalid-number.exception.js';
 export * from './value-objects/number/number.value-object.js';
+export * from './value-objects/numeric-range/invalid-numeric-range.exception.js';
+export * from './value-objects/numeric-range/numeric-range.value-object.js';
 export * from './value-objects/phone/invalid-phone.exception.js';
 export * from './value-objects/phone/phone.value-object.js';
 export * from './value-objects/phone-code/invalid-phone-code.exception.js';
