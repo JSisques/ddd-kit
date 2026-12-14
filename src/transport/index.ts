@@ -1,3 +1,5 @@
-// Transport layer (backend): request parsing, response envelopes and error mapping for inbound protocols.
-// Depends on domain and application; never on infrastructure or presentation.
-export {};
+// Transport layer (backend): request parsing, response envelopes and error mapping.
+// Depends on domain and application.
+export * from './errors/error-status-registry.js';
+export * from './errors/invalid-request.exception.js';
+export * from './errors/problem-details.js';
