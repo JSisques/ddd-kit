@@ -9,6 +9,7 @@ import { InvalidBooleanException } from '../../domain/value-objects/boolean/inva
 import { InvalidDateException } from '../../domain/value-objects/date/invalid-date.exception.js';
 import { InvalidEmailException } from '../../domain/value-objects/email/invalid-email.exception.js';
 import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-enum.exception.js';
+import { InvalidIpException } from '../../domain/value-objects/ip/invalid-ip.exception.js';
 import { InvalidLocaleException } from '../../domain/value-objects/locale/invalid-locale.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
 import { InvalidSlugException } from '../../domain/value-objects/slug/invalid-slug.exception.js';
@@ -42,6 +43,7 @@ describe('ErrorStatusRegistry', () => {
     InvalidDateException.CODE,
     InvalidEmailException.CODE,
     InvalidEnumException.CODE,
+    InvalidIpException.CODE,
     InvalidLocaleException.CODE,
     InvalidNumberException.CODE,
     InvalidSlugException.CODE,
