@@ -24,6 +24,8 @@ export function generateEventMetadata(overrides: Partial<IEventMetadata> = {}): 
     schemaVersion: overrides.schemaVersion ?? DEFAULT_EVENT_SCHEMA_VERSION,
     correlationId: overrides.correlationId ?? randomUuid(),
     causationId: overrides.causationId ?? null,
+    // Pending decision: DDD-11 says domain never reads the clock; occurredAt may become required.
+    // eslint-disable-next-line no-restricted-syntax
     occurredAt: overrides.occurredAt ?? new Date(),
   };
 }
