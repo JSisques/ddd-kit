@@ -2,6 +2,7 @@ import { InvalidFilterFieldException } from '../../domain/querying/filter-field-
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { InvalidBooleanException } from '../../domain/value-objects/boolean/invalid-boolean.exception.js';
 import { InvalidDateException } from '../../domain/value-objects/date/invalid-date.exception.js';
+import { InvalidEmailException } from '../../domain/value-objects/email/invalid-email.exception.js';
 import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-enum.exception.js';
 import { FieldIsRequiredException } from '../../domain/value-objects/field-is-required.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
@@ -15,6 +16,7 @@ const UNREGISTERED_STATUS = 500;
 const KIT_STATUSES: Readonly<Record<string, number>> = {
   [InvalidBooleanException.CODE]: 400,
   [InvalidDateException.CODE]: 400,
+  [InvalidEmailException.CODE]: 400,
   [InvalidEnumException.CODE]: 400,
   [InvalidNumberException.CODE]: 400,
   [InvalidStringException.CODE]: 400,

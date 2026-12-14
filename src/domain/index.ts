@@ -23,6 +23,8 @@ export * from './value-objects/boolean/invalid-boolean.exception.js';
 export * from './value-objects/date/date.value-object.js';
 export * from './value-objects/date/invalid-date.exception.js';
 export * from './value-objects/domain.exception.js';
+export * from './value-objects/email/email.value-object.js';
+export * from './value-objects/email/invalid-email.exception.js';
 export * from './value-objects/enum/enum.value-object.js';
 export * from './value-objects/enum/invalid-enum.exception.js';
 export * from './value-objects/field-is-required.exception.js';
