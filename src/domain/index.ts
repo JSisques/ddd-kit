@@ -30,6 +30,8 @@ export * from './value-objects/enum/invalid-enum.exception.js';
 export * from './value-objects/field-is-required.exception.js';
 export * from './value-objects/number/invalid-number.exception.js';
 export * from './value-objects/number/number.value-object.js';
+export * from './value-objects/slug/invalid-slug.exception.js';
+export * from './value-objects/slug/slug.value-object.js';
 export * from './value-objects/string/invalid-string.exception.js';
 export * from './value-objects/string/string.value-object.js';
 export * from './value-objects/url/invalid-url.exception.js';

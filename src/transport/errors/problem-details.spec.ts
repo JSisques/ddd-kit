@@ -10,6 +10,7 @@ import { InvalidDateException } from '../../domain/value-objects/date/invalid-da
 import { InvalidEmailException } from '../../domain/value-objects/email/invalid-email.exception.js';
 import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-enum.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
+import { InvalidSlugException } from '../../domain/value-objects/slug/invalid-slug.exception.js';
 import { InvalidStringException } from '../../domain/value-objects/string/invalid-string.exception.js';
 import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
@@ -40,6 +41,7 @@ describe('ErrorStatusRegistry', () => {
     InvalidEmailException.CODE,
     InvalidEnumException.CODE,
     InvalidNumberException.CODE,
+    InvalidSlugException.CODE,
     InvalidStringException.CODE,
     InvalidUrlException.CODE,
     InvalidUuidException.CODE,
