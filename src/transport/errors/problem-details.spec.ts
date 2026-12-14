@@ -11,6 +11,7 @@ import { InvalidEmailException } from '../../domain/value-objects/email/invalid-
 import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-enum.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
 import { InvalidStringException } from '../../domain/value-objects/string/invalid-string.exception.js';
+import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
 import { ErrorStatusRegistry } from './error-status-registry.js';
 import { InvalidRequestException } from './invalid-request.exception.js';
@@ -40,6 +41,7 @@ describe('ErrorStatusRegistry', () => {
     InvalidEnumException.CODE,
     InvalidNumberException.CODE,
     InvalidStringException.CODE,
+    InvalidUrlException.CODE,
     InvalidUuidException.CODE,
     InvalidFilterFieldException.CODE,
     FieldIsRequiredException.CODE,

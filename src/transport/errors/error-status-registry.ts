@@ -7,6 +7,7 @@ import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-en
 import { FieldIsRequiredException } from '../../domain/value-objects/field-is-required.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
 import { InvalidStringException } from '../../domain/value-objects/string/invalid-string.exception.js';
+import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
 import { InvalidRequestException } from './invalid-request.exception.js';
 
@@ -20,6 +21,7 @@ const KIT_STATUSES: Readonly<Record<string, number>> = {
   [InvalidEnumException.CODE]: 400,
   [InvalidNumberException.CODE]: 400,
   [InvalidStringException.CODE]: 400,
+  [InvalidUrlException.CODE]: 400,
   [InvalidUuidException.CODE]: 400,
   [InvalidFilterFieldException.CODE]: 400,
   [FieldIsRequiredException.CODE]: 400,
