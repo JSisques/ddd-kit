@@ -11,6 +11,7 @@ import { InvalidEmailException } from '../../domain/value-objects/email/invalid-
 import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-enum.exception.js';
 import { InvalidFilenameException } from '../../domain/value-objects/filename/invalid-filename.exception.js';
 import { InvalidIpException } from '../../domain/value-objects/ip/invalid-ip.exception.js';
+import { InvalidLengthUnitException } from '../../domain/value-objects/length-unit/invalid-length-unit.exception.js';
 import { InvalidLocaleException } from '../../domain/value-objects/locale/invalid-locale.exception.js';
 import { InvalidMimeTypeException } from '../../domain/value-objects/mime-type/invalid-mime-type.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
@@ -49,6 +50,7 @@ describe('ErrorStatusRegistry', () => {
     InvalidEnumException.CODE,
     InvalidFilenameException.CODE,
     InvalidIpException.CODE,
+    InvalidLengthUnitException.CODE,
     InvalidLocaleException.CODE,
     InvalidMimeTypeException.CODE,
     InvalidNumberException.CODE,

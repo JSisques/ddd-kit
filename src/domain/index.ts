@@ -32,6 +32,8 @@ export * from './value-objects/filename/filename.value-object.js';
 export * from './value-objects/filename/invalid-filename.exception.js';
 export * from './value-objects/ip/invalid-ip.exception.js';
 export * from './value-objects/ip/ip.value-object.js';
+export * from './value-objects/length-unit/length-unit.value-object.js';
+export * from './value-objects/length-unit/invalid-length-unit.exception.js';
 export * from './value-objects/locale/invalid-locale.exception.js';
 export * from './value-objects/locale/locale.value-object.js';
 export * from './value-objects/mime-type/mime-type.value-object.js';
