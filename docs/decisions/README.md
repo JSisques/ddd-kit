@@ -13,3 +13,4 @@ Each file records one decision: what was decided, why, and what it costs.
 | [0007](0007-input-is-validated-through-standard-schema.md) | Request input is validated through Standard Schema | Accepted |
 | [0008](0008-criteria-in-the-query-string-uses-brackets.md) | A Criteria travels in the query string with bracket notation | Accepted |
 | [0009](0009-presentation-ships-errors-pagination-and-request-state.md) | Presentation ships a Problem Details client, a pagination view model and a request state | Accepted |
+| [0010](0010-the-kit-defines-how-to-work.md) | The kit defines how to work, not the infrastructure | Accepted |

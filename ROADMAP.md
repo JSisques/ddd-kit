@@ -25,4 +25,5 @@ Ideas left for after 0.2.0, none of them decided:
 | Idea | Why it waits |
 |------|--------------|
 | An event outbox | Its value comes from a database transaction; in memory it proves nothing ([ADR-0004](docs/decisions/0004-in-memory-repositories-and-criteria-evaluator.md)) |
+| A scaffolding CLI, as a `bin` of this package | Its templates need their own decisions ([ADR-0010](docs/decisions/0010-the-kit-defines-how-to-work.md)) |
 | A base presenter | One layer too many for small applications ([ADR-0009](docs/decisions/0009-presentation-ships-errors-pagination-and-request-state.md)) |
