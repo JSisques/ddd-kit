@@ -7,6 +7,7 @@ import { DomainException } from '../../domain/value-objects/domain.exception.js'
 import { FieldIsRequiredException } from '../../domain/value-objects/field-is-required.exception.js';
 import { InvalidBooleanException } from '../../domain/value-objects/boolean/invalid-boolean.exception.js';
 import { InvalidDateException } from '../../domain/value-objects/date/invalid-date.exception.js';
+import { InvalidDimensionsException } from '../../domain/value-objects/dimensions/invalid-dimensions.exception.js';
 import { InvalidEmailException } from '../../domain/value-objects/email/invalid-email.exception.js';
 import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-enum.exception.js';
 import { InvalidFilenameException } from '../../domain/value-objects/filename/invalid-filename.exception.js';
@@ -47,6 +48,7 @@ describe('ErrorStatusRegistry', () => {
   it.each([
     InvalidBooleanException.CODE,
     InvalidDateException.CODE,
+    InvalidDimensionsException.CODE,
     InvalidEmailException.CODE,
     InvalidEnumException.CODE,
     InvalidFilenameException.CODE,

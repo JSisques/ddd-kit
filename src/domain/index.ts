@@ -22,6 +22,8 @@ export * from './value-objects/boolean/boolean.value-object.js';
 export * from './value-objects/boolean/invalid-boolean.exception.js';
 export * from './value-objects/date/date.value-object.js';
 export * from './value-objects/date/invalid-date.exception.js';
+export * from './value-objects/dimensions/dimensions.value-object.js';
+export * from './value-objects/dimensions/invalid-dimensions.exception.js';
 export * from './value-objects/domain.exception.js';
 export * from './value-objects/email/email.value-object.js';
 export * from './value-objects/email/invalid-email.exception.js';
