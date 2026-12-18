@@ -24,6 +24,7 @@ import { InvalidStringException } from '../../domain/value-objects/string/invali
 import { InvalidTimezoneException } from '../../domain/value-objects/timezone/invalid-timezone.exception.js';
 import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
+import { InvalidVectorException } from '../../domain/value-objects/vector/invalid-vector.exception.js';
 import { ErrorStatusRegistry } from './error-status-registry.js';
 import { InvalidRequestException } from './invalid-request.exception.js';
 import { PROBLEM_JSON_MEDIA_TYPE, toProblemDetails } from './problem-details.js';
@@ -65,6 +66,7 @@ describe('ErrorStatusRegistry', () => {
     InvalidTimezoneException.CODE,
     InvalidUrlException.CODE,
     InvalidUuidException.CODE,
+    InvalidVectorException.CODE,
     InvalidFilterFieldException.CODE,
     FieldIsRequiredException.CODE,
     InvalidRequestException.CODE,

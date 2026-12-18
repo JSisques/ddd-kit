@@ -60,3 +60,5 @@ export * from './value-objects/uuid/generate-uuid-v7.js';
 export * from './value-objects/uuid/invalid-uuid.exception.js';
 export * from './value-objects/uuid/uuid.value-object.js';
 export * from './value-objects/value-object.js';
+export * from './value-objects/vector/invalid-vector.exception.js';
+export * from './value-objects/vector/vector.value-object.js';
