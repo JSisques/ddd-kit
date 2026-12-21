@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import type { IClock } from '../../application/clock/clock.js';
 import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
 import { EventSourcedAggregateRoot } from '../../domain/aggregate-root/event-sourced-aggregate-root.js';
+import type { ISnapshotStore } from '../../domain/events/snapshot-store.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { UuidValueObject } from '../../domain/value-objects/uuid/uuid.value-object.js';
+import { FixedClock } from '../clock/fixed-clock.js';
 import { InMemoryEventStore } from './in-memory-event-store.js';
 import { InMemorySnapshotStore } from './in-memory-snapshot-store.js';
 import { EveryNEventsSnapshotPolicy } from './every-n-events-snapshot-policy.js';
@@ -143,19 +146,27 @@ describe('EventSourcedRepository', () => {
 });
 
 describe('EventSourcedRepository with snapshots', () => {
-  function setupWithSnapshots(every: number) {
+  function setupWithSnapshots(
+    every: number,
+    overrides: {
+      serialize?: (aggregate: Counter) => unknown;
+      store?: ISnapshotStore;
+      clock?: IClock;
+    } = {},
+  ) {
     const eventStore = new InMemoryEventStore();
     const snapshotStore = new InMemorySnapshotStore();
     const repository = new EventSourcedRepository<UuidValueObject, Counter>({
       eventStore,
       create: (id) => new Counter(id),
       snapshot: {
-        store: snapshotStore,
+        store: overrides.store ?? snapshotStore,
         policy: new EveryNEventsSnapshotPolicy(every),
-        serialize: (aggregate) => ({ value: aggregate.value }),
+        serialize: overrides.serialize ?? ((aggregate) => ({ value: aggregate.value })),
         restore: (aggregate, state) => {
           aggregate.value = (state as { value: number }).value;
         },
+        ...(overrides.clock !== undefined ? { clock: overrides.clock } : {}),
       },
     });
     return { repository, eventStore, snapshotStore };
@@ -225,6 +236,76 @@ describe('EventSourcedRepository with snapshots', () => {
       state: { value: 2 },
     });
     expect(snapshotStore.load(storageKey(new UuidValueObject(ID_A)))?.takenAt).toBeInstanceOf(Date);
+  });
+
+  it('resolves the save and keeps the events appended when the serialize step of the snapshot throws', async () => {
+    const { repository, eventStore, snapshotStore } = setupWithSnapshots(1, {
+      serialize: () => {
+        throw new Error('cannot serialize');
+      },
+    });
+    const stream = storageKey(new UuidValueObject(ID_A));
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+
+    await expect(repository.save(counter)).resolves.toBeUndefined();
+
+    expect(values(eventStore.read(stream, 0))).toEqual([1]);
+    expect(counter.peekDomainEvents()).toEqual([]);
+    expect(snapshotStore.load(stream)).toBeNull();
+  });
+
+  it('resolves the save and keeps the events appended when the snapshot store load throws', async () => {
+    const inner = new InMemorySnapshotStore();
+    const { repository, eventStore } = setupWithSnapshots(1, {
+      store: {
+        load: () => {
+          throw new Error('snapshot store unavailable');
+        },
+        save: (snapshot) => inner.save(snapshot),
+      },
+    });
+    const stream = storageKey(new UuidValueObject(ID_A));
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+
+    await expect(repository.save(counter)).resolves.toBeUndefined();
+
+    expect(values(eventStore.read(stream, 0))).toEqual([1]);
+    expect(counter.peekDomainEvents()).toEqual([]);
+  });
+
+  it('resolves the save and keeps the events appended when the snapshot store save throws', async () => {
+    const inner = new InMemorySnapshotStore();
+    const { repository, eventStore } = setupWithSnapshots(1, {
+      store: {
+        load: (stream) => inner.load(stream),
+        save: () => {
+          throw new Error('snapshot store unavailable');
+        },
+      },
+    });
+    const stream = storageKey(new UuidValueObject(ID_A));
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+
+    await expect(repository.save(counter)).resolves.toBeUndefined();
+
+    expect(values(eventStore.read(stream, 0))).toEqual([1]);
+    expect(counter.peekDomainEvents()).toEqual([]);
+    expect(inner.load(stream)).toBeNull();
+  });
+
+  it('stamps the snapshot takenAt from the injected clock', async () => {
+    const clock = new FixedClock(new Date('2026-03-01T12:00:00Z'));
+    const { repository, snapshotStore } = setupWithSnapshots(1, { clock });
+    const stream = storageKey(new UuidValueObject(ID_A));
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(2);
+
+    await repository.save(counter);
+
+    expect(snapshotStore.load(stream)?.takenAt?.toISOString()).toBe('2026-03-01T12:00:00.000Z');
   });
 
   it('leaves the stored snapshot unchanged when the save is rejected by a version conflict', async () => {

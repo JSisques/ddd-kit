@@ -1,3 +1,4 @@
+import type { IClock } from '../../application/clock/clock.js';
 import { EventSourcedAggregateRoot } from '../../domain/aggregate-root/event-sourced-aggregate-root.js';
 import type { DomainEvent } from '../../domain/events/domain-event.js';
 import type { IEventStore } from '../../domain/events/event-store.js';
@@ -5,6 +6,7 @@ import type { ISnapshotPolicy } from '../../domain/events/snapshot-policy.js';
 import type { ISnapshotStore } from '../../domain/events/snapshot-store.js';
 import type { IWriteRepository } from '../../domain/repositories/write.repository.js';
 import type { ValueObject } from '../../domain/value-objects/value-object.js';
+import { SystemClock } from '../clock/system-clock.js';
 import { storageKey } from '../repositories/storage-key.js';
 
 /**
@@ -22,6 +24,11 @@ export interface ISnapshotOptions<TAggregate> {
   serialize(aggregate: TAggregate): unknown;
   /** Restores a stored state into an aggregate built by `create`, before replaying the later events. */
   restore(aggregate: TAggregate, state: unknown): void;
+  /**
+   * Supplies the present stamped into the snapshot's `takenAt`. Defaults to the system clock, so
+   * existing usage keeps working; inject a `FixedClock` to make the stamp deterministic in tests.
+   */
+  clock?: IClock;
 }
 
 export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
@@ -56,7 +63,10 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
  * replays only the events after it (`read` is inclusive, so from `version + 1`), and `save` takes a
  * snapshot per the policy after a successful append. Snapshots only skip replay: the event store
  * stays the source of truth, and the expected version stays correct because the rehydrated
- * aggregate carries the snapshot's version.
+ * aggregate carries the snapshot's version. The snapshot step is best-effort: it runs after the
+ * events are durable, so any failure in it (`serialize`, the store's load or save) is swallowed and
+ * never turns the committed save into a reported failure — the events stay the source of truth and
+ * the next save simply takes no snapshot from a failed one.
  */
 export class EventSourcedRepository<
   TId extends ValueObject<unknown, unknown>,
@@ -94,22 +104,32 @@ export class EventSourcedRepository<
     return aggregate;
   }
 
+  /**
+   * Takes the snapshot when the policy is due. Best-effort: it runs after `save` appended the events
+   * and cleared the buffer, so the save is already committed; a throw from `serialize`, the store's
+   * load or the store's save is swallowed on purpose so a snapshot failure never rejects the save
+   * (a retry could not re-append the already-durable events).
+   */
   private takeSnapshotIfDue(stream: string, aggregate: TAggregate): void {
     const snapshots = this.options.snapshot;
     if (snapshots === undefined) {
       return;
     }
-    const last = snapshots.store.load(stream);
-    const eventsSinceLastSnapshot = aggregate.version - (last?.version ?? 0);
-    if (!snapshots.policy.shouldSnapshot(eventsSinceLastSnapshot)) {
-      return;
+    try {
+      const last = snapshots.store.load(stream);
+      const eventsSinceLastSnapshot = aggregate.version - (last?.version ?? 0);
+      if (!snapshots.policy.shouldSnapshot(eventsSinceLastSnapshot)) {
+        return;
+      }
+      snapshots.store.save({
+        stream,
+        version: aggregate.version,
+        state: snapshots.serialize(aggregate),
+        takenAt: (snapshots.clock ?? new SystemClock()).now(),
+      });
+    } catch {
+      // Snapshots are a pure optimization; the appended events are already durable.
     }
-    snapshots.store.save({
-      stream,
-      version: aggregate.version,
-      state: snapshots.serialize(aggregate),
-      takenAt: new Date(),
-    });
   }
 
   async delete(): Promise<void> {
