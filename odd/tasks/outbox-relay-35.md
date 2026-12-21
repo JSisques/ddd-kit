@@ -34,9 +34,11 @@ User request verbatim (issue #35 body):
 
 ## Tasks
 
-- T1 (S1, S4): `IOutbox` port + `OutboxEntry` + `InMemoryOutbox` wired to `InMemoryUnitOfWork` (atomic commit, discard on rollback, not-active exception) + collocated spec. Route: writer. Commit: pending.
-- T2 (S2, S3, S4): `OutboxRelay` (pending → publish with retry → markSent; final failure → DLQ + discard) + collocated spec (retry exhaustion reaches DLQ with correct `attempts` and `lastError`; success path marks sent; failed unit of work leaves nothing pending). Route: writer. Commit: pending.
-- T3 (S1–S4): re-exports in layer index files; `pnpm check` green. Route: writer. Commit: pending (same unit as T1–T2).
+- T1 (S1, S4): `IOutbox` port + `OutboxEntry` + `InMemoryOutbox` wired to `InMemoryUnitOfWork` (atomic commit, discard on rollback, not-active exception) + collocated spec. Route: writer. Commit: c20199a.
+- T2 (S2, S3, S4): `OutboxRelay` (pending → publish with retry → markSent; final failure → DLQ + discard) + collocated spec (retry exhaustion reaches DLQ with correct `attempts` and `lastError`; success path marks sent; failed unit of work leaves nothing pending). Route: writer. Commit: c20199a.
+- T3 (S1–S4): re-exports in layer index files; `pnpm check` green. Route: writer. Commit: c20199a (same unit as T1–T2).
+
+Risk: none (purely additive: new port, implementations and re-exports; no shared code changed, no consumer of these contracts exists yet). Slice note: 617 authored lines in one commit — above the ~400-line guideline because the unit is one behavior (port + adapter + relay + their 20 tests) owned by a single writer; kept as one commit deliberately.
 
 ## Log
 
