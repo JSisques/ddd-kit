@@ -176,6 +176,32 @@ describe('InMemoryCommandBus', () => {
     await expect(bus.dispatch(new PlaceOrder('book'))).rejects.toBe(failure);
     expect(log).toEqual(['before']);
   });
+
+  it('rejects a command with no handler even with middlewares registered', async () => {
+    const bus = new InMemoryCommandBus();
+    const log: string[] = [];
+    bus.use({
+      handle: async (message, next) => {
+        log.push('before');
+        const result = await next();
+        log.push('after');
+        return result;
+      },
+    });
+
+    await expect(bus.dispatch(new CancelOrder())).rejects.toMatchObject({
+      code: HandlerNotFoundException.CODE,
+      message: 'No handler registered for CancelOrder',
+    });
+    expect(log).toEqual(['before']);
+  });
+
+  it('lets a short-circuiting middleware hide a missing handler', async () => {
+    const bus = new InMemoryCommandBus();
+    bus.use({ handle: async () => 'blocked' });
+
+    await expect(bus.dispatch(new CancelOrder())).resolves.toBe('blocked');
+  });
 });
 
 describe('InMemoryQueryBus', () => {
@@ -188,6 +214,22 @@ describe('InMemoryQueryBus', () => {
 
   it('rejects a query with no handler', async () => {
     await expect(new InMemoryQueryBus().ask(new CountOrders())).rejects.toBeInstanceOf(HandlerNotFoundException);
+  });
+
+  it('rejects a query with no handler even with middlewares registered', async () => {
+    const bus = new InMemoryQueryBus();
+    const log: string[] = [];
+    bus.use({
+      handle: async (message, next) => {
+        log.push('before');
+        const result = await next();
+        log.push('after');
+        return result;
+      },
+    });
+
+    await expect(bus.ask(new CountOrders())).rejects.toBeInstanceOf(HandlerNotFoundException);
+    expect(log).toEqual(['before']);
   });
 
   it('refuses a second handler for the same query', () => {
