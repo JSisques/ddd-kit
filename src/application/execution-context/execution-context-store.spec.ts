@@ -103,6 +103,20 @@ describe('default execution context store', () => {
     expect(currentHandledMessage()).toBeUndefined();
   });
 
+  it('leaves nothing current once overlapping runs that finish in start order have both settled', async () => {
+    let finishFirst: () => void = () => undefined;
+    let finishSecond: () => void = () => undefined;
+    const first = runWithMessage(MESSAGE, () => new Promise<void>((resolve) => (finishFirst = resolve)));
+    const second = runWithMessage(OTHER_MESSAGE, () => new Promise<void>((resolve) => (finishSecond = resolve)));
+
+    finishFirst();
+    await first;
+    finishSecond();
+    await second;
+
+    expect(currentHandledMessage()).toBeUndefined();
+  });
+
   it('reads the context of the message being handled', () => {
     runWithMessage(MESSAGE, () => {
       expect(currentExecutionContext()).toEqual(CONTEXT);

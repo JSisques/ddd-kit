@@ -106,8 +106,9 @@ that message's id, or a fresh context when nothing is being handled.
 While a message is being handled, `InMemoryWriteRepository.save` stamps the recorded events before
 publishing: each takes the context's `correlationId` and the handled message's id as `causationId`.
 
-The store behind it is a port (`IExecutionContextStore`). The default store is a plain slot — portable and
-nesting-safe — and a Node composition root configures the isolating one:
+The store behind it is a port (`IExecutionContextStore`). The default store is portable and nesting-safe, and
+nothing stays current once every run has settled; while runs overlap, a run can read the message of one that
+started after it. A Node composition root configures the isolating one:
 
 ```ts
 import { configureExecutionContextStore, AsyncLocalStorageExecutionContextStore } from '@jsisques/ddd-kit/infrastructure';

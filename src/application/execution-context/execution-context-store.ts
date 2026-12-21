@@ -3,7 +3,7 @@ import type { IExecutionContext, IHandledMessage } from './execution-context.js'
 /**
  * Port that carries the handled message around the execution of a handler, so events and
  * middlewares read the context through `currentHandledMessage()` / `currentExecutionContext()`
- * instead of receiving it by hand. The default store is portable (a plain slot); runtimes with
+ * instead of receiving it by hand. The default store is portable (a list of the runs in progress); runtimes with
  * `AsyncLocalStorage`, such as Node, can configure a store that also isolates concurrent runs.
  */
 export interface IExecutionContextStore {
@@ -14,35 +14,37 @@ export interface IExecutionContextStore {
 }
 
 /**
- * Default portable store: one slot that saves the previous message, sets the new one, runs `fn`
- * and restores the previous value in `finally`, so nested runs are safe. Limitation: interleaved
- * concurrent dispatches share the slot, so a run can misattribute another run's message outside
- * Node; configure an `AsyncLocalStorage` store on runtimes that have one.
+ * Default portable store: it keeps the runs still in progress, in start order, and reports the
+ * message of the latest one. Each run removes its own entry when it settles, whatever the order, so
+ * nested runs restore the enclosing message and nothing stays current once every run has settled.
+ * Limitation: overlapping runs share one list, so while they overlap a run can read the message of
+ * another run that started after it; configure an `AsyncLocalStorage` store on runtimes that have one.
  */
 class SlotExecutionContextStore implements IExecutionContextStore {
-  private message: IHandledMessage | undefined;
+  private readonly active: { readonly message: IHandledMessage }[] = [];
 
   run<T>(message: IHandledMessage, fn: () => T | Promise<T>): T | Promise<T> {
-    const previous = this.message;
-    this.message = message;
+    // A fresh entry per run, so a run removes its own entry even when another run carries the same message.
+    const entry = { message };
+    this.active.push(entry);
+    const settle = (): void => {
+      const index = this.active.lastIndexOf(entry);
+      if (index !== -1) this.active.splice(index, 1);
+    };
     let result: T | Promise<T>;
     try {
       result = fn();
     } catch (error) {
-      this.message = previous;
+      settle();
       throw error;
     }
-    if (result instanceof Promise) {
-      return result.finally(() => {
-        this.message = previous;
-      });
-    }
-    this.message = previous;
+    if (result instanceof Promise) return result.finally(settle);
+    settle();
     return result;
   }
 
   current(): IHandledMessage | undefined {
-    return this.message;
+    return this.active.at(-1)?.message;
   }
 }
 
