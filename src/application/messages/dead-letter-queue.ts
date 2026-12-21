@@ -41,3 +41,18 @@ export interface IDeadLetterQueue {
    */
   readAll(): readonly IDeadLetterMessage[];
 }
+
+/**
+ * Validates a message against the port contract: it must carry an integration event and `attempts`
+ * must be an integer >= 1. Implementations may use it in `record` to reject invalid input with a
+ * `TypeError` before storing anything, leaving the queue unchanged: losing the message would swallow
+ * the failure.
+ */
+export function assertValidDeadLetterMessage(message: IDeadLetterMessage): void {
+  if (message === null || typeof message !== 'object' || message.event === undefined || typeof message.event !== 'object') {
+    throw new TypeError('assertValidDeadLetterMessage: requires a message with an integration event');
+  }
+  if (!Number.isInteger(message.attempts) || message.attempts < 1) {
+    throw new TypeError('assertValidDeadLetterMessage: requires attempts to be an integer >= 1');
+  }
+}
