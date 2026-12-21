@@ -28,4 +28,6 @@ L4 (verify dispositions): RDD assess on 2741bc6..HEAD: risk high, reviewDue true
 
 L5 (delivery): PR JSisques/ddd-kit#87 opened against main with `Refs #47` (user-pre-authorized: «abre PR cuando acabes»); CI watched; merge remains the owner's decision.
 
+L6 (CI fix): the matrix broke branch protection — main requires the status-check context exactly `check` (strict), and the matrix renamed it to `check (16)`/`check (17)`, leaving PR #87 BLOCKED (0 approvals required; the missing context was the only gate). Fix: `ci.yml` restructured into two explicit jobs — `check` (graphql 17, original pipeline, satisfies protection) and `check-graphql-16` (same pipeline + `pnpm add -D graphql@^16`). js-yaml parse validated; publish/release-please untouched. S4 restated as two jobs instead of a matrix.
+
 Risk: item 5 (peer range and CI matrix change; install and delivery surface)
