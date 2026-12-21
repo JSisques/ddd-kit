@@ -29,6 +29,12 @@ export interface ISnapshotOptions<TAggregate> {
    * existing usage keeps working; inject a `FixedClock` to make the stamp deterministic in tests.
    */
   clock?: IClock;
+  /**
+   * Optional hook invoked with the caught error whenever the best-effort snapshot step fails, before
+   * the error is swallowed, so failures stay observable. The hook must not affect the save: an error
+   * thrown by the hook is swallowed too and the committed save still resolves.
+   */
+  onSnapshotError?: (error: unknown) => void;
 }
 
 export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
@@ -66,7 +72,8 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
  * aggregate carries the snapshot's version. The snapshot step is best-effort: it runs after the
  * events are durable, so any failure in it (`serialize`, the store's load or save) is swallowed and
  * never turns the committed save into a reported failure — the events stay the source of truth and
- * the next save simply takes no snapshot from a failed one.
+ * the next save simply takes no snapshot from a failed one. When configured, the caught error is
+ * reported to the optional `snapshot.onSnapshotError` hook before being swallowed.
  */
 export class EventSourcedRepository<
   TId extends ValueObject<unknown, unknown>,
@@ -108,7 +115,8 @@ export class EventSourcedRepository<
    * Takes the snapshot when the policy is due. Best-effort: it runs after `save` appended the events
    * and cleared the buffer, so the save is already committed; a throw from `serialize`, the store's
    * load or the store's save is swallowed on purpose so a snapshot failure never rejects the save
-   * (a retry could not re-append the already-durable events).
+   * (a retry could not re-append the already-durable events). When `onSnapshotError` is configured,
+   * the caught error is reported to it first; a throw from the hook is swallowed too.
    */
   private takeSnapshotIfDue(stream: string, aggregate: TAggregate): void {
     const snapshots = this.options.snapshot;
@@ -127,8 +135,13 @@ export class EventSourcedRepository<
         state: snapshots.serialize(aggregate),
         takenAt: (snapshots.clock ?? new SystemClock()).now(),
       });
-    } catch {
+    } catch (error) {
       // Snapshots are a pure optimization; the appended events are already durable.
+      try {
+        snapshots.onSnapshotError?.(error);
+      } catch {
+        // The hook must never change the save's outcome.
+      }
     }
   }
 

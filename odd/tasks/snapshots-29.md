@@ -110,6 +110,20 @@ Open points for the writer (decide from ADR-0015 and existing conventions, then 
     stays the kit's one place that reads the clock (`takenAt` no longer comes from a raw
     `new Date()`). Pinned by a test asserting `takenAt` equals a `FixedClock` instant's ISO string.
 
+- L7 (writer, follow-up: make swallowed snapshot failures observable via an optional error hook, approved design decision):
+  - **`onSnapshotError?: (error: unknown) => void`** added to the grouped `ISnapshotOptions` (same
+    grouped-option design as `clock`, so no partial configuration is possible and there is no
+    top-level dead configuration). In `takeSnapshotIfDue`'s best-effort catch the hook is called with
+    the caught error before it is swallowed; the hook call is itself wrapped in a `try/catch`, so a
+    throwing hook never changes `save()`'s resolution and the committed save still succeeds. Class
+    and method JSDoc updated to state that failures are reported to `onSnapshotError` when
+    configured. No other behavior changed.
+  - **Tests** (behavior, through `save()`): (a) throwing `serialize` + `onSnapshotError` collector →
+    `save()` resolves, the hook received the exact `Error('cannot serialize')`, events stay appended,
+    buffer cleared, no partial snapshot; (b) throwing `onSnapshotError` → `save()` still resolves and
+    events stay appended. RED: focused spec 1 failed | 15 passed (`expected [] to have a length of 1`
+    — hook never called); GREEN: 16 passed.
+
 ### T2 verification (advisory findings fix)
 
 - Writer RED: repository spec → 4 failed | 10 passed before implementation (rejections through `takeSnapshotIfDue`; wall-clock `takenAt`). GREEN: 14 passed.

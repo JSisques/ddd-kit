@@ -152,6 +152,7 @@ describe('EventSourcedRepository with snapshots', () => {
       serialize?: (aggregate: Counter) => unknown;
       store?: ISnapshotStore;
       clock?: IClock;
+      onSnapshotError?: (error: unknown) => void;
     } = {},
   ) {
     const eventStore = new InMemoryEventStore();
@@ -167,6 +168,7 @@ describe('EventSourcedRepository with snapshots', () => {
           aggregate.value = (state as { value: number }).value;
         },
         ...(overrides.clock !== undefined ? { clock: overrides.clock } : {}),
+        ...(overrides.onSnapshotError !== undefined ? { onSnapshotError: overrides.onSnapshotError } : {}),
       },
     });
     return { repository, eventStore, snapshotStore };
@@ -294,6 +296,49 @@ describe('EventSourcedRepository with snapshots', () => {
     expect(values(eventStore.read(stream, 0))).toEqual([1]);
     expect(counter.peekDomainEvents()).toEqual([]);
     expect(inner.load(stream)).toBeNull();
+  });
+
+  it('reports the swallowed snapshot failure to onSnapshotError while the save still resolves and the events stay appended', async () => {
+    const reported: unknown[] = [];
+    const { repository, eventStore, snapshotStore } = setupWithSnapshots(1, {
+      serialize: () => {
+        throw new Error('cannot serialize');
+      },
+      onSnapshotError: (error) => {
+        reported.push(error);
+      },
+    });
+    const stream = storageKey(new UuidValueObject(ID_A));
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+
+    await expect(repository.save(counter)).resolves.toBeUndefined();
+
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toBeInstanceOf(Error);
+    expect((reported[0] as Error).message).toBe('cannot serialize');
+    expect(values(eventStore.read(stream, 0))).toEqual([1]);
+    expect(counter.peekDomainEvents()).toEqual([]);
+    expect(snapshotStore.load(stream)).toBeNull();
+  });
+
+  it('resolves the save even when onSnapshotError itself throws', async () => {
+    const { repository, eventStore } = setupWithSnapshots(1, {
+      serialize: () => {
+        throw new Error('cannot serialize');
+      },
+      onSnapshotError: () => {
+        throw new Error('hook failure');
+      },
+    });
+    const stream = storageKey(new UuidValueObject(ID_A));
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+
+    await expect(repository.save(counter)).resolves.toBeUndefined();
+
+    expect(values(eventStore.read(stream, 0))).toEqual([1]);
+    expect(counter.peekDomainEvents()).toEqual([]);
   });
 
   it('stamps the snapshot takenAt from the injected clock', async () => {
