@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { Command } from '../../application/commands/command.js';
 import type { IExecutionContext, IHandledMessage } from '../../application/execution-context/execution-context.js';
 import {
+  configureExecutionContextStore,
   currentExecutionContext,
   currentHandledMessage,
   runWithMessage,
 } from '../../application/execution-context/execution-context-store.js';
-import { configureExecutionContextStore } from '../../application/execution-context/execution-context-store.js';
 import { Query } from '../../application/queries/query.js';
 import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
 import { AsyncLocalStorageExecutionContextStore } from '../execution-context/async-local-storage-execution-context-store.js';
@@ -328,35 +328,6 @@ describe('InMemoryCommandBus', () => {
     });
   });
 
-  // Last in the file on purpose: it swaps the store and never restores it, the way a composition root does.
-  it('keeps concurrent dispatches on the configured store apart, each deriving from its own message', async () => {
-    configureExecutionContextStore(new AsyncLocalStorageExecutionContextStore());
-    const bus = new InMemoryCommandBus();
-    const seen: { correlationId: string | undefined; causationId: string | null | undefined }[] = [];
-    bus.register(PlaceOrder, {
-      execute: async () => {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-        seen.push({
-          correlationId: currentExecutionContext()?.correlationId,
-          causationId: currentHandledMessage()?.context.causationId,
-        });
-        return 'ok';
-      },
-    });
-
-    const first = new PlaceOrder('book');
-    const second = new PlaceOrder('pen');
-    const results = await Promise.all([
-      bus.dispatch(first, { correlationId: 'corr-a', causationId: null, userId: 'user-a', tenantId: 'tenant-a' }),
-      bus.dispatch(second, { correlationId: 'corr-b', causationId: null, userId: 'user-b', tenantId: 'tenant-b' }),
-    ]);
-
-    expect(results).toEqual(['ok', 'ok']);
-    expect(seen).toContainEqual({ correlationId: 'corr-a', causationId: null });
-    expect(seen).toContainEqual({ correlationId: 'corr-b', causationId: null });
-    expect(currentHandledMessage()).toBeUndefined();
-  });
-
   it('derives a fresh context when no message is being handled', async () => {
     const bus = new InMemoryCommandBus();
     const seen: (IExecutionContext | undefined)[] = [];
@@ -424,6 +395,33 @@ describe('InMemoryCommandBus', () => {
 
     expect(outerCorrelationId).toBeDefined();
     expect(innerContext).toMatchObject({ correlationId: outerCorrelationId, causationId: command.id });
+  });
+
+  // Last in this block on purpose: it swaps the global store and never restores it, the way a composition root does.
+  it('keeps concurrent dispatches on the configured store apart, each deriving from its own message', async () => {
+    configureExecutionContextStore(new AsyncLocalStorageExecutionContextStore());
+    const bus = new InMemoryCommandBus();
+    const seen: { correlationId: string | undefined; causationId: string | null | undefined }[] = [];
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        seen.push({
+          correlationId: currentExecutionContext()?.correlationId,
+          causationId: currentHandledMessage()?.context.causationId,
+        });
+        return 'ok';
+      },
+    });
+
+    const results = await Promise.all([
+      bus.dispatch(new PlaceOrder('book'), { correlationId: 'corr-a', causationId: null, userId: 'user-a', tenantId: 'tenant-a' }),
+      bus.dispatch(new PlaceOrder('pen'), { correlationId: 'corr-b', causationId: null, userId: 'user-b', tenantId: 'tenant-b' }),
+    ]);
+
+    expect(results).toEqual(['ok', 'ok']);
+    expect(seen).toContainEqual({ correlationId: 'corr-a', causationId: null });
+    expect(seen).toContainEqual({ correlationId: 'corr-b', causationId: null });
+    expect(currentHandledMessage()).toBeUndefined();
   });
 });
 

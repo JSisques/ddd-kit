@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { Command } from '../../application/commands/command.js';
 import type { IExecutionContext } from '../../application/execution-context/execution-context.js';
-import { currentExecutionContext } from '../../application/execution-context/execution-context-store.js';
+import {
+  currentExecutionContext,
+  runWithMessage,
+} from '../../application/execution-context/execution-context-store.js';
 import { InMemoryCommandBus } from '../buses/in-memory-command-bus.js';
 import { InMemoryEventBus } from '../buses/in-memory-event-bus.js';
 import { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
@@ -49,6 +52,30 @@ class Counter extends AggregateRoot<UuidValueObject> {
   increment(): void {
     this.value += 1;
     this.record(new CounterIncremented(this.value, this.id.value, this.version));
+  }
+}
+
+class PreStampedIncremented extends DomainEvent {
+  static readonly EVENT_NAME = 'PRE_STAMPED_INCREMENTED';
+
+  constructor(correlationId: string, causationId: string) {
+    super(
+      generateEventMetadata({
+        occurredAt: new Date('2026-01-01T00:00:00Z'),
+        aggregateId: ID_A,
+        aggregateType: 'Counter',
+        aggregateVersion: 0,
+      }),
+    );
+    const envelope = this as { correlationId: string; causationId: string | null };
+    envelope.correlationId = correlationId;
+    envelope.causationId = causationId;
+  }
+}
+
+class IncrementingCounter extends Counter {
+  recordPreStamped(correlationId: string, causationId: string): void {
+    this.record(new PreStampedIncremented(correlationId, causationId));
   }
 }
 
@@ -225,6 +252,31 @@ describe('InMemoryWriteRepository', () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
     expect(published[0]?.causationId).toBeNull();
+  });
+
+  it('does not erase the causation of a pre-stamped event when the handled message has no id', async () => {
+    const eventBus = new InMemoryEventBus();
+    const published: DomainEvent[] = [];
+    eventBus.subscribe(PreStampedIncremented, {
+      handle: async (event) => {
+        published.push(event);
+      },
+    });
+    const repository = new InMemoryWriteRepository<UuidValueObject, Counter, ICounterSnapshot>({
+      eventBus,
+      toSnapshot: (counter) => ({ id: counter.id.value, value: counter.value }),
+      fromSnapshot: (snapshot, version) => new Counter(new UuidValueObject(snapshot.id), snapshot.value, version),
+    });
+    const counter = new IncrementingCounter(new UuidValueObject(ID_A), 0);
+    counter.recordPreStamped('corr-recorded', 'cause-recorded');
+
+    await runWithMessage({ context: { correlationId: 'corr-handled', causationId: null, userId: null, tenantId: null }, messageId: null }, () =>
+      repository.save(counter),
+    );
+
+    expect(published).toHaveLength(1);
+    expect(published[0]?.correlationId).toBe('corr-handled');
+    expect(published[0]?.causationId).toBe('cause-recorded');
   });
 });
 

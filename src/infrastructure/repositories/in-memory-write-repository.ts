@@ -19,15 +19,16 @@ export interface IInMemoryWriteRepositoryOptions<TAggregate, TSnapshot> {
 
 /**
  * Stamps the envelope of a recorded event with the ambient handled message: the event takes the
- * context's `correlationId` and the handled message's id as `causationId`. The envelope fields
- * are readonly by design (an event keeps the envelope it was recorded with), so this contained
- * cast is the single place in the kit that rewrites a recorded event, and it only runs while a
- * message is being handled.
+ * context's `correlationId` and the handled message's id as `causationId`. A context that does not
+ * travel with a bus dispatch has no message id, so it leaves the event's `causationId` as it was
+ * recorded. The envelope fields are readonly by design (an event keeps the envelope it was recorded
+ * with), so this contained cast is the single place in the kit that rewrites a recorded event, and
+ * it only runs while a message is being handled.
  */
 function stampEventEnvelope(event: DomainEvent, handled: IHandledMessage): void {
   const envelope = event as { correlationId: string; causationId: string | null };
   envelope.correlationId = handled.context.correlationId;
-  envelope.causationId = handled.messageId;
+  if (handled.messageId !== null) envelope.causationId = handled.messageId;
 }
 
 interface IStored<TSnapshot> {
