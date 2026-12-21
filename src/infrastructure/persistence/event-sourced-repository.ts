@@ -32,7 +32,8 @@ export interface ISnapshotOptions<TAggregate> {
   /**
    * Optional hook invoked with the caught error whenever the best-effort snapshot step fails, before
    * the error is swallowed, so failures stay observable. The hook must not affect the save: an error
-   * thrown by the hook is swallowed too and the committed save still resolves.
+   * thrown by the hook — or a rejected promise it returns, for an async hook — is swallowed too and
+   * the committed save still resolves.
    */
   onSnapshotError?: (error: unknown) => void;
 }
@@ -73,7 +74,9 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
  * events are durable, so any failure in it (`serialize`, the store's load or save) is swallowed and
  * never turns the committed save into a reported failure — the events stay the source of truth and
  * the next save simply takes no snapshot from a failed one. When configured, the caught error is
- * reported to the optional `snapshot.onSnapshotError` hook before being swallowed.
+ * reported to the optional `snapshot.onSnapshotError` hook before being swallowed, and the containment
+ * covers async hooks too: a rejected promise returned by the hook is swallowed as well, never becoming
+ * an unhandled rejection outside `save()`.
  */
 export class EventSourcedRepository<
   TId extends ValueObject<unknown, unknown>,
@@ -116,7 +119,8 @@ export class EventSourcedRepository<
    * and cleared the buffer, so the save is already committed; a throw from `serialize`, the store's
    * load or the store's save is swallowed on purpose so a snapshot failure never rejects the save
    * (a retry could not re-append the already-durable events). When `onSnapshotError` is configured,
-   * the caught error is reported to it first; a throw from the hook is swallowed too.
+   * the caught error is reported to it first; a throw from the hook — or a rejected promise returned
+   * by an async hook — is swallowed too.
    */
   private takeSnapshotIfDue(stream: string, aggregate: TAggregate): void {
     const snapshots = this.options.snapshot;
@@ -138,7 +142,11 @@ export class EventSourcedRepository<
     } catch (error) {
       // Snapshots are a pure optimization; the appended events are already durable.
       try {
-        snapshots.onSnapshotError?.(error);
+        const reported: unknown = snapshots.onSnapshotError?.(error);
+        if (isThenable(reported)) {
+          // Contain an async hook rejection too, keeping the best-effort guarantee.
+          reported.then(undefined, () => undefined);
+        }
       } catch {
         // The hook must never change the save's outcome.
       }
@@ -148,4 +156,8 @@ export class EventSourcedRepository<
   async delete(): Promise<void> {
     throw new Error('EventSourcedRepository does not support delete: the event store has no delete operation');
   }
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return typeof value === 'object' && value !== null && 'then' in value && typeof value.then === 'function';
 }

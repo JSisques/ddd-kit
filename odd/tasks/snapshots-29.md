@@ -124,6 +124,22 @@ Open points for the writer (decide from ADR-0015 and existing conventions, then 
     events stay appended. RED: focused spec 1 failed | 15 passed (`expected [] to have a length of 1`
     — hook never called); GREEN: 16 passed.
 
+- L8 (writer, follow-up to the native review of the `onSnapshotError` hook (`fcd58df`): harden the hook against async rejection):
+  - **Async-hook containment**: the hook's return value is captured; if it is a thenable (module-level
+    `isThenable` guard), a rejection handler is attached via `then(undefined, () => undefined)` so a
+    rejected promise from an async hook is swallowed, while the synchronous `try/catch` stays for sync
+    throws. The best-effort guarantee now covers async hooks: a rejecting hook produces no unhandled
+    rejection outside `save()` and never rejects the committed save. The public option type
+    `(error: unknown) => void` is unchanged (TypeScript already accepts an async hook for a `void`
+    return); no other behavior changed. Option, class and `takeSnapshotIfDue` JSDoc updated to state
+    the containment covers async hooks too.
+  - **Tests** (behavior, through `save()`): (a) rejecting async `onSnapshotError` → `save()` resolves
+    and no unhandled rejection is produced (asserted with a process-level `unhandledRejection` listener;
+    events stay appended, buffer cleared); (b) a non-rejecting async `onSnapshotError` still receives
+    the exact `Error('cannot serialize')`. RED: focused spec 1 failed | 17 passed (`expected
+    [ Error: async hook failure ] to have a length of +0 but got 1`); GREEN: 18 passed. Test (b) passes
+    pre-fix and pins the delivery path the containment change must preserve.
+
 ### T2 verification (advisory findings fix)
 
 - Writer RED: repository spec → 4 failed | 10 passed before implementation (rejections through `takeSnapshotIfDue`; wall-clock `takenAt`). GREEN: 14 passed.

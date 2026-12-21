@@ -341,6 +341,59 @@ describe('EventSourcedRepository with snapshots', () => {
     expect(counter.peekDomainEvents()).toEqual([]);
   });
 
+  it('resolves the save and produces no unhandled rejection when onSnapshotError returns a rejected promise', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandledRejection = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandledRejection);
+    try {
+      const { repository, eventStore } = setupWithSnapshots(1, {
+        serialize: () => {
+          throw new Error('cannot serialize');
+        },
+        onSnapshotError: async () => {
+          throw new Error('async hook failure');
+        },
+      });
+      const stream = storageKey(new UuidValueObject(ID_A));
+      const counter = new Counter(new UuidValueObject(ID_A));
+      counter.incrementBy(1);
+
+      await expect(repository.save(counter)).resolves.toBeUndefined();
+      // Give a rejected hook promise a tick to surface as an unhandled rejection.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      expect(unhandled).toHaveLength(0);
+      expect(values(eventStore.read(stream, 0))).toEqual([1]);
+      expect(counter.peekDomainEvents()).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandledRejection);
+    }
+  });
+
+  it('delivers the snapshot failure to an async onSnapshotError, which still receives the error', async () => {
+    const reported: unknown[] = [];
+    const { repository } = setupWithSnapshots(1, {
+      serialize: () => {
+        throw new Error('cannot serialize');
+      },
+      onSnapshotError: async (error) => {
+        reported.push(error);
+      },
+    });
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+
+    await expect(repository.save(counter)).resolves.toBeUndefined();
+    // Let the async hook run to completion.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toBeInstanceOf(Error);
+    expect((reported[0] as Error).message).toBe('cannot serialize');
+  });
+
   it('stamps the snapshot takenAt from the injected clock', async () => {
     const clock = new FixedClock(new Date('2026-03-01T12:00:00Z'));
     const { repository, snapshotStore } = setupWithSnapshots(1, { clock });
