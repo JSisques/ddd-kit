@@ -33,4 +33,6 @@ L4 (implementation, writer evidence): RED observed (4 spec files failed on missi
 
 L5 (slice boundary): 569 authored lines across 3 commits since origin/main — 7af4108 (docs), 1beaf51 (packaging, isolated for the item-5 Risk line), 7e80b5e (implementation + arch test + README). Parent spot check: `pnpm vitest run src/graphql tests/architecture/graphql.spec.ts` → 4 files/32 tests passed.
 
+L6 (verify and review dispositions): RDD assess on 027ee3a..HEAD: risk high, reviewDue true (item-5 escalation applied), plan writer self-verification + independent verifier. Native review consent was declined for this candidate in the host UI (declined-this-candidate, target sha256:562fe6f2…, no lineage created). The independent verifier run failed on a transient provider rate limit (429); per policy it is not auto-retried — a new attempt needs an explicit user request. The outside view is deferred: tracking issue JSisques/ddd-kit#85 opened at the user's request.
+
 Risk: item 5 (adds `graphql` as an optional peer dependency and a devDependency; install surface changes, but the peer is optional so root installs are unaffected)
