@@ -11,6 +11,9 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        graphql-version: ['16', '17']
     steps:
       - uses: actions/checkout@v4
 
@@ -22,4 +25,8 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      - run: pnpm add -D graphql@^16
+        if: matrix.graphql-version == '16'
+
       - run: pnpm check
