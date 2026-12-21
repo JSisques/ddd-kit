@@ -5,6 +5,8 @@ import { EventSourcedAggregateRoot } from '../../domain/aggregate-root/event-sou
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { UuidValueObject } from '../../domain/value-objects/uuid/uuid.value-object.js';
 import { InMemoryEventStore } from './in-memory-event-store.js';
+import { InMemorySnapshotStore } from './in-memory-snapshot-store.js';
+import { EveryNEventsSnapshotPolicy } from './every-n-events-snapshot-policy.js';
 import { EventSourcedRepository } from './event-sourced-repository.js';
 import { storageKey } from '../repositories/storage-key.js';
 
@@ -136,6 +138,111 @@ describe('EventSourcedRepository', () => {
     await expect(conflict).rejects.toMatchObject({ code: VersionConflictException.CODE, expectedVersion: 1, actualVersion: 2 });
     expect(values(eventStore.read(stream, 0))).toEqual([1, 2]);
     expect(eventStore.readAll(0)).toHaveLength(2);
+    expect(second?.peekDomainEvents()).toHaveLength(1);
+  });
+});
+
+describe('EventSourcedRepository with snapshots', () => {
+  function setupWithSnapshots(every: number) {
+    const eventStore = new InMemoryEventStore();
+    const snapshotStore = new InMemorySnapshotStore();
+    const repository = new EventSourcedRepository<UuidValueObject, Counter>({
+      eventStore,
+      create: (id) => new Counter(id),
+      snapshot: {
+        store: snapshotStore,
+        policy: new EveryNEventsSnapshotPolicy(every),
+        serialize: (aggregate) => ({ value: aggregate.value }),
+        restore: (aggregate, state) => {
+          aggregate.value = (state as { value: number }).value;
+        },
+      },
+    });
+    return { repository, eventStore, snapshotStore };
+  }
+
+  it('loads from the latest snapshot and replays only the events after it', async () => {
+    const { repository, snapshotStore } = setupWithSnapshots(3);
+    const stream = storageKey(new UuidValueObject(ID_A));
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+    counter.incrementBy(2);
+    counter.incrementBy(3);
+    await repository.save(counter);
+
+    const reloaded = await repository.findById(new UuidValueObject(ID_A));
+    reloaded?.incrementBy(4);
+    reloaded?.incrementBy(5);
+    await repository.save(reloaded as Counter);
+
+    const found = await repository.findById(new UuidValueObject(ID_A));
+
+    expect(found?.value).toBe(15);
+    expect(found?.version).toBe(5);
+    expect(found?.peekDomainEvents()).toEqual([]);
+    expect(snapshotStore.load(stream)?.version).toBe(3);
+  });
+
+  it('keeps the snapshot version when no event follows it, so the next save expects the right version', async () => {
+    const { repository, eventStore } = setupWithSnapshots(2);
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+    counter.incrementBy(2);
+    await repository.save(counter);
+
+    const found = await repository.findById(new UuidValueObject(ID_A));
+
+    expect(found?.version).toBe(2);
+    expect(found?.value).toBe(3);
+
+    found?.incrementBy(3);
+    await repository.save(found as Counter);
+
+    expect(values(eventStore.read(storageKey(new UuidValueObject(ID_A)), 0))).toEqual([1, 2, 3]);
+  });
+
+  it('takes no snapshot before the policy threshold', async () => {
+    const { repository, snapshotStore } = setupWithSnapshots(3);
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+    counter.incrementBy(2);
+
+    await repository.save(counter);
+
+    expect(snapshotStore.load(storageKey(new UuidValueObject(ID_A)))).toBeNull();
+  });
+
+  it('stores the snapshot with the stream key, the aggregate version, the serialized state and a takenAt', async () => {
+    const { repository, snapshotStore } = setupWithSnapshots(1);
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(2);
+
+    await repository.save(counter);
+
+    expect(snapshotStore.load(storageKey(new UuidValueObject(ID_A)))).toMatchObject({
+      stream: storageKey(new UuidValueObject(ID_A)),
+      version: 1,
+      state: { value: 2 },
+    });
+    expect(snapshotStore.load(storageKey(new UuidValueObject(ID_A)))?.takenAt).toBeInstanceOf(Date);
+  });
+
+  it('leaves the stored snapshot unchanged when the save is rejected by a version conflict', async () => {
+    const { repository, snapshotStore } = setupWithSnapshots(1);
+    const stream = storageKey(new UuidValueObject(ID_A));
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+    await repository.save(counter);
+    const first = await repository.findById(new UuidValueObject(ID_A));
+    const second = await repository.findById(new UuidValueObject(ID_A));
+    first?.incrementBy(2);
+    await repository.save(first as Counter);
+    second?.incrementBy(3);
+
+    const conflict = repository.save(second as Counter);
+
+    await expect(conflict).rejects.toBeInstanceOf(VersionConflictException);
+    expect(snapshotStore.load(stream)?.version).toBe(2);
     expect(second?.peekDomainEvents()).toHaveLength(1);
   });
 });
