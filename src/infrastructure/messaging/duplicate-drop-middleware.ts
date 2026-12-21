@@ -9,7 +9,14 @@ import type { IBusMiddleware } from '../../application/middleware/bus-middleware
  * event. A fresh event passes through; its `eventId` is marked processed only once the rest of the
  * chain and the handler succeed (`next` resolves), which is how the bus reports handler success. A
  * failing handler propagates its error unchanged and leaves the id unmarked, so a redelivery
- * retries it instead of dropping it.
+ * retries it instead of dropping it. The same holds if `markProcessed` itself fails after the
+ * handler succeeded: its rejection propagates and the id stays unmarked, so the redelivery
+ * re-runs the handler — at-least-once semantics, and another reason handlers should be idempotent.
+ *
+ * Sequential-delivery assumption: the drop guarantee covers sequential redeliveries. Concurrent
+ * deliveries of the same `eventId` may both pass `isProcessed` before either is marked, and both
+ * reach the handler; handlers should be idempotent, or the inbox adapter must provide atomic
+ * claim semantics.
  *
  * The middleware carries one `IntegrationEvent` per invocation, not the batch the event bus hands
  * to `publish` middleware: the chain's `next` takes no arguments and closes over the original

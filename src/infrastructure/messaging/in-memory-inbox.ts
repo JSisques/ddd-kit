@@ -5,6 +5,10 @@ import type { IInbox } from '../../application/messages/inbox.js';
  * one process, nothing survives a restart. Ids live in a set, so marking is idempotent by
  * construction — a redelivered event that arrives after its first delivery was marked is
  * recognized as already processed and the duplicate-dropping middleware drops it.
+ *
+ * The set never prunes: it grows with every distinct `eventId` it sees. That is fine for tests and
+ * prototypes; a production adapter must persist the processed ids or bound their growth (for
+ * example with a time-windowed or capped store), or memory grows without limit.
  */
 export class InMemoryInbox implements IInbox {
   private readonly processedEventIds = new Set<string>();
