@@ -30,13 +30,13 @@ failing handler error that always reaches the caller. Depends on #31 (already sh
 
 - T1 (S1): Ports `IMessagePublisher`, `IMessageConsumer` + handler type in
   `src/application/messages/`; type-level spec colocated with existing
-  `src/application/messages.spec.ts` pattern. Route: worker. Commit: pending.
+  `src/application/messages.spec.ts` pattern. Route: worker. Commit: d081eb3.
 - T2 (S2, S3): `InMemoryMessagePublisher` and `InMemoryMessageConsumer` adapters in
   `src/infrastructure/` with colocated specs; error-propagation test asserts
-  `rejects.toBe(failure)` and that stored data is unaffected on failure. Route: worker. Commit: pending.
+  `rejects.toBe(failure)` and that stored data is unaffected on failure. Route: worker. Commit: d081eb3.
 - T3 (S1-S3): Barrel exports (`src/application/index.ts`, `src/infrastructure/index.ts`),
   docs touch if `docs/features/messaging/README.md` enumerates messaging ports, and
-  `pnpm check` green. Route: worker. Commit: pending.
+  `pnpm check` green. Route: worker. Commit: d081eb3.
 
 ## Log
 
