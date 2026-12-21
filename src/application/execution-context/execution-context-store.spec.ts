@@ -37,7 +37,7 @@ describe('default execution context store', () => {
     expect(currentExecutionContext()).toBeUndefined();
   });
 
-  it('sets the message current for the whole synchronous run and restores nothing afterwards', () => {
+  it('sets the message current for the whole synchronous run and clears it afterwards', () => {
     const seen: (IHandledMessage | undefined)[] = [];
     const result = runWithMessage(MESSAGE, () => {
       seen.push(currentHandledMessage());
