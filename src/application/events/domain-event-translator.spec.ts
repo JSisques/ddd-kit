@@ -35,6 +35,9 @@ class SampleTranslator implements IDomainEventTranslator {
 const integrationEvent = (name: string): IntegrationEvent =>
   generateIntegrationEvent({ name, occurredAt: OCCURRED_AT, payload: {} });
 
+// `IDomainEventTranslator` is an interface: these tests document the port's shape for
+// implementers (zero, one or many integration events in contract order, and error
+// propagation) and exercise no production code beyond the test doubles above.
 describe('IDomainEventTranslator', () => {
   it('translates one domain event into zero integration events', async () => {
     const translator = new SampleTranslator([]);
@@ -54,5 +57,16 @@ describe('IDomainEventTranslator', () => {
     const translator = new SampleTranslator(outputs);
 
     await expect(translator.translate(new SampleDomainEvent())).resolves.toEqual(outputs);
+  });
+
+  it('propagates a rejection of translate through the awaited promise, with the same error', async () => {
+    const rejection = new Error('translator failed');
+    const translator: IDomainEventTranslator = {
+      translate: async (): Promise<readonly IntegrationEvent[]> => {
+        throw rejection;
+      },
+    };
+
+    await expect(translator.translate(new SampleDomainEvent())).rejects.toBe(rejection);
   });
 });

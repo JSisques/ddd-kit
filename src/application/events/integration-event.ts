@@ -35,13 +35,38 @@ export interface IIntegrationEventInput<TPayload = unknown> {
   version?: number;
 }
 
-/** Builds a fresh integration event, following the domain event envelope conventions: the event id defaults to a UUID v7 and the version to 1. */
+// Any RFC 9562 version, same shape the domain's UuidValueObject validates, without pinning the version:
+// the factory default is UUID v7, but callers may bring any well-formed id.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Builds a fresh integration event, following the domain event envelope conventions: the event id defaults to a UUID v7 and the version to 1.
+ * `occurredAt` is defensively copied, so later caller mutation cannot change the event. The payload is kept by reference:
+ * the caller retains ownership of the payload object and must not mutate it once the event is published.
+ * Throws a `TypeError` on invalid input: a missing, non-string or blank `name`; a `version` that is not a positive integer;
+ * a missing or invalid `occurredAt` Date; or an explicit `eventId` that is not a well-formed UUID.
+ */
 export function generateIntegrationEvent<TPayload>(input: IIntegrationEventInput<TPayload>): IntegrationEvent<TPayload> {
+  if (typeof input.name !== 'string' || input.name.trim() === '') {
+    throw new TypeError('generateIntegrationEvent: name must be a non-empty string');
+  }
+  if (input.version !== undefined && (!Number.isInteger(input.version) || input.version < 1)) {
+    throw new TypeError('generateIntegrationEvent: version must be a positive integer');
+  }
+  if (!(input.occurredAt instanceof Date) || Number.isNaN(input.occurredAt.getTime())) {
+    throw new TypeError('generateIntegrationEvent: occurredAt must be a valid Date');
+  }
+  // An explicitly empty eventId means "no id supplied": generate one instead of keeping the empty string.
+  const providedEventId = input.eventId === undefined || input.eventId === '' ? undefined : input.eventId;
+  const eventId = providedEventId ?? generateUuidV7();
+  if (typeof eventId !== 'string' || !UUID_PATTERN.test(eventId)) {
+    throw new TypeError('generateIntegrationEvent: eventId must be a well-formed UUID');
+  }
   return {
-    eventId: input.eventId ?? generateUuidV7(),
+    eventId,
     name: input.name,
     version: input.version ?? DEFAULT_INTEGRATION_EVENT_VERSION,
-    occurredAt: input.occurredAt,
+    occurredAt: new Date(input.occurredAt.getTime()),
     payload: input.payload,
   };
 }
