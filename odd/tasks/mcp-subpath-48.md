@@ -43,4 +43,6 @@ L5 (slice boundary): single commit ab709b0 holds 611 authored lines (module + sp
 
 L6 (verification and review outcomes): independent verifier unavailable — gentle-ai-verify failed at launch with a provider 429 rate-limit error (request req_011CiFTUz6KTQLs3i5Pq4jTw); reported unavailable, not retried. Native review: RDD assess rated the candidate high risk (escalation item 5) and review became due, but START consent was declined for this candidate (declined_this_candidate, no lineage created); the decline is candidate-scoped. Parent-side evidence stands: writer ran pnpm test 825/825, typecheck, lint, build all exit 0; parent spot check 18/18.
 
+L7 (delivery): docs commit 4461cb1; PR JSisques/ddd-kit#84 opened against main with `Refs #48`; review tracking issue #83; CI pending at opening.
+
 Risk: item 5 (adds an optional peer dependency and a devDependency; install surface changes, but the peer is optional so root installs are unaffected)
