@@ -222,6 +222,28 @@ describe('InMemoryCommandBus', () => {
 
     await expect(bus.dispatch(new PlaceOrder('book'))).resolves.toBe('fallback');
   });
+
+  it('rejects when a middleware calls next more than once', async () => {
+    const bus = new InMemoryCommandBus();
+    let handled = 0;
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        handled += 1;
+        return 'ok';
+      },
+    });
+    bus.use({
+      handle: async (_message, next) => {
+        await next();
+        return next();
+      },
+    });
+
+    await expect(bus.dispatch(new PlaceOrder('book'))).rejects.toThrow(
+      'A middleware called next() more than once',
+    );
+    expect(handled).toBe(1);
+  });
 });
 
 describe('InMemoryQueryBus', () => {
