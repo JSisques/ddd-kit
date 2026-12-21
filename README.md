@@ -52,7 +52,7 @@ Composite value-object primitives must be declared with a `type` alias: an `inte
 | Queries | `Query<TResult>`, `QueryResult`, `IQueryHandler`, `IQueryBus` (`ask`) |
 | Events | `IEventHandler`, `IEventBus` (`publish`) |
 | Clock | `IClock` (`now`) |
-| Middleware | `IBusMiddleware` (`handle`), a cross-cutting concern that wraps every bus operation |
+| Middleware | `IBusMiddleware` (`handle`), a cross-cutting concern that wraps every bus operation. For `publish` the middleware receives the whole batch of events as one message, and `next` may be called at most once |
 | Exceptions | `ApplicationException`, with the same `static readonly CODE` pattern as `DomainException` |
 
 A command or query declares what its handler returns, so the bus returns that type. Handlers return their value and fail by throwing ([ADR-0003](docs/decisions/0003-handlers-fail-with-typed-exceptions.md)).
