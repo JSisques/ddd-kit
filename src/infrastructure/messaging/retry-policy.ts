@@ -33,28 +33,8 @@ export class RetryPolicy {
   private readonly random: () => number;
 
   constructor(options: IRetryPolicyOptions) {
+    validateRetryPolicyOptions(options);
     const { maxAttempts, baseDelayMs, maxDelayMs, jitterRatio = DEFAULT_JITTER_RATIO, sleep, random } = options;
-    if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
-      throw new Error('RetryPolicy requires maxAttempts to be an integer >= 1');
-    }
-    if (typeof baseDelayMs !== 'number' || !Number.isFinite(baseDelayMs) || baseDelayMs <= 0) {
-      throw new Error('RetryPolicy requires baseDelayMs to be a number > 0');
-    }
-    if (typeof maxDelayMs !== 'number' || !Number.isFinite(maxDelayMs) || maxDelayMs <= 0) {
-      throw new Error('RetryPolicy requires maxDelayMs to be a number > 0');
-    }
-    if (maxDelayMs < baseDelayMs) {
-      throw new Error('RetryPolicy requires maxDelayMs to be >= baseDelayMs');
-    }
-    if (typeof jitterRatio !== 'number' || !Number.isFinite(jitterRatio) || jitterRatio < 0 || jitterRatio >= 1) {
-      throw new Error('RetryPolicy requires jitterRatio to be a number in [0, 1)');
-    }
-    if (sleep !== undefined && typeof sleep !== 'function') {
-      throw new Error('RetryPolicy requires sleep to be a function when provided');
-    }
-    if (random !== undefined && typeof random !== 'function') {
-      throw new Error('RetryPolicy requires random to be a function when provided');
-    }
     this.maxAttempts = maxAttempts;
     this.baseDelayMs = baseDelayMs;
     this.maxDelayMs = maxDelayMs;
@@ -95,6 +75,31 @@ export class RetryPolicy {
         await this.sleep(this.delayBefore(attempt));
       }
     }
+  }
+}
+
+function validateRetryPolicyOptions(options: IRetryPolicyOptions): void {
+  const { maxAttempts, baseDelayMs, maxDelayMs, jitterRatio = DEFAULT_JITTER_RATIO, sleep, random } = options;
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
+    throw new Error('RetryPolicy requires maxAttempts to be an integer >= 1');
+  }
+  if (typeof baseDelayMs !== 'number' || !Number.isFinite(baseDelayMs) || baseDelayMs <= 0) {
+    throw new Error('RetryPolicy requires baseDelayMs to be a number > 0');
+  }
+  if (typeof maxDelayMs !== 'number' || !Number.isFinite(maxDelayMs) || maxDelayMs <= 0) {
+    throw new Error('RetryPolicy requires maxDelayMs to be a number > 0');
+  }
+  if (maxDelayMs < baseDelayMs) {
+    throw new Error('RetryPolicy requires maxDelayMs to be >= baseDelayMs');
+  }
+  if (typeof jitterRatio !== 'number' || !Number.isFinite(jitterRatio) || jitterRatio < 0 || jitterRatio >= 1) {
+    throw new Error('RetryPolicy requires jitterRatio to be a number in [0, 1)');
+  }
+  if (sleep !== undefined && typeof sleep !== 'function') {
+    throw new Error('RetryPolicy requires sleep to be a function when provided');
+  }
+  if (random !== undefined && typeof random !== 'function') {
+    throw new Error('RetryPolicy requires random to be a function when provided');
   }
 }
 
