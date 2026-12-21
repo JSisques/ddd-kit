@@ -12,8 +12,8 @@ S3: "`graphql` is an optional peer dependency; the root import does not need it.
 
 ## Tasks
 
-- T1 (S1, S2): Implement `src/graphql/` — pagination inputs over the kit's `Criteria`, and a mapper from the kit's exceptions to GraphQL errors driven by the transport status registry (`src/transport/errors/error-status-registry.ts`), with colocated vitest specs. Route: gentle-ai-worker. Commit: pending.
-- T2 (S1, S3): Packaging — `./graphql` export in `package.json`, `graphql` as optional peer dependency plus devDependency, architecture test keeping core layers from importing the subpath (ADR-0021), README subpath documentation. Route: gentle-ai-worker. Commit: pending.
+- T1 (S1, S2): Implement `src/graphql/` — pagination inputs over the kit's `Criteria`, and a mapper from the kit's exceptions to GraphQL errors driven by the transport status registry (`src/transport/errors/error-status-registry.ts`), with colocated vitest specs. Route: gentle-ai-worker. Done; commit 7e80b5e.
+- T2 (S1, S3): Packaging — `./graphql` export in `package.json`, `graphql` as optional peer dependency plus devDependency, architecture test keeping core layers from importing the subpath (ADR-0021), README subpath documentation. Route: gentle-ai-worker. Done; commits 1beaf51 (packaging, own commit for the Risk line) + 7e80b5e (arch test + README).
 
 ## Log
 
@@ -28,5 +28,9 @@ L2 (issue body, verbatim):
 - `graphql` is an optional peer dependency; the root import does not need it."
 
 L3 (routing evidence): precedent `src/mcp/` (PR #84, tool-registry + server-bridge with colocated specs); `src/domain/querying/criteria/criteria.ts`; `src/transport/errors/error-status-registry.ts`; `tests/architecture/`; ADR-0021 requires an architecture test keeping core layers from importing either subpath.
+
+L4 (implementation, writer evidence): RED observed (4 spec files failed on missing modules/export keys), GREEN after implementation (32 tests), full `pnpm check` exit 0 (typecheck, lint, 89 files/857 tests, build). graphql 17.1.0 as optional peer + devDep. Root barrel proven graphql-free at artifact level (grep 0 in dist/index.js, dist/domain/index.js). Writer judgment calls recorded: (a) `InvalidRequestException.issues` intentionally not carried into GraphQLError extensions (minimal `{ code, status }`, unlike problem-details `errors`); (b) filter-field whitelisting stays the caller's rule via FilterFieldRegistry, as in parseCriteria usage; (c) `HIDDEN_DETAIL` string duplicated locally in graphql-error.ts because transport is outside the writer's surfaces — export-from-transport is a one-line follow-up if a single source is wanted; (d) graphql 16 support would need a peer-range/CI decision (owner).
+
+L5 (slice boundary): 569 authored lines across 3 commits since origin/main — 7af4108 (docs), 1beaf51 (packaging, isolated for the item-5 Risk line), 7e80b5e (implementation + arch test + README). Parent spot check: `pnpm vitest run src/graphql tests/architecture/graphql.spec.ts` → 4 files/32 tests passed.
 
 Risk: item 5 (adds `graphql` as an optional peer dependency and a devDependency; install surface changes, but the peer is optional so root installs are unaffected)
