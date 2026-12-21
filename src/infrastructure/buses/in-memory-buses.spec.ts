@@ -88,6 +88,94 @@ describe('InMemoryCommandBus', () => {
 
     await expect(bus.dispatch(new PlaceOrder('book'))).rejects.toBe(failure);
   });
+
+  it('runs the middlewares in registration order, the first registered outermost', async () => {
+    const bus = new InMemoryCommandBus();
+    const log: string[] = [];
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        log.push('handler');
+        return 'ok';
+      },
+    });
+    bus.use({
+      handle: async (message, next) => {
+        log.push('a:before');
+        const result = await next();
+        log.push('a:after');
+        return result;
+      },
+    });
+    bus.use({
+      handle: async (message, next) => {
+        log.push('b:before');
+        const result = await next();
+        log.push('b:after');
+        return result;
+      },
+    });
+
+    await expect(bus.dispatch(new PlaceOrder('book'))).resolves.toBe('ok');
+    expect(log).toEqual(['a:before', 'b:before', 'handler', 'b:after', 'a:after']);
+  });
+
+  it('hands each middleware the dispatched command', async () => {
+    const bus = new InMemoryCommandBus();
+    const command = new PlaceOrder('book');
+    const seen: unknown[] = [];
+    bus.register(PlaceOrder, { execute: async () => 'ok' });
+    bus.use({
+      handle: async (message, next) => {
+        seen.push(message);
+        return next();
+      },
+    });
+
+    await bus.dispatch(command);
+    expect(seen).toEqual([command]);
+  });
+
+  it('short-circuits when a middleware does not call next', async () => {
+    const bus = new InMemoryCommandBus();
+    let handled = false;
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        handled = true;
+        return 'ok';
+      },
+    });
+    bus.use({ handle: async () => 'blocked' });
+    bus.use({
+      handle: async (_message, next) => {
+        return next();
+      },
+    });
+
+    await expect(bus.dispatch(new PlaceOrder('book'))).resolves.toBe('blocked');
+    expect(handled).toBe(false);
+  });
+
+  it('propagates what the handler throws through the middleware chain', async () => {
+    const bus = new InMemoryCommandBus();
+    const failure = new Error('out of stock');
+    const log: string[] = [];
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        throw failure;
+      },
+    });
+    bus.use({
+      handle: async (message, next) => {
+        log.push('before');
+        const result = await next();
+        log.push('after');
+        return result;
+      },
+    });
+
+    await expect(bus.dispatch(new PlaceOrder('book'))).rejects.toBe(failure);
+    expect(log).toEqual(['before']);
+  });
 });
 
 describe('InMemoryQueryBus', () => {
@@ -107,6 +195,67 @@ describe('InMemoryQueryBus', () => {
     bus.register(CountOrders, { execute: async () => 1 });
 
     expect(() => bus.register(CountOrders, { execute: async () => 2 })).toThrow(HandlerAlreadyRegisteredException);
+  });
+
+  it('runs the middlewares in registration order, the first registered outermost', async () => {
+    const bus = new InMemoryQueryBus();
+    const log: string[] = [];
+    bus.register(CountOrders, {
+      execute: async () => {
+        log.push('handler');
+        return 3;
+      },
+    });
+    bus.use({
+      handle: async (message, next) => {
+        log.push('a:before');
+        const result = await next();
+        log.push('a:after');
+        return result;
+      },
+    });
+    bus.use({
+      handle: async (message, next) => {
+        log.push('b:before');
+        const result = await next();
+        log.push('b:after');
+        return result;
+      },
+    });
+
+    await expect(bus.ask(new CountOrders())).resolves.toBe(3);
+    expect(log).toEqual(['a:before', 'b:before', 'handler', 'b:after', 'a:after']);
+  });
+
+  it('hands each middleware the asked query', async () => {
+    const bus = new InMemoryQueryBus();
+    const query = new CountOrders();
+    const seen: unknown[] = [];
+    bus.register(CountOrders, { execute: async () => 3 });
+    bus.use({
+      handle: async (message, next) => {
+        seen.push(message);
+        return next();
+      },
+    });
+
+    await bus.ask(query);
+    expect(seen).toEqual([query]);
+  });
+
+  it('short-circuits when a middleware does not call next', async () => {
+    const bus = new InMemoryQueryBus();
+    let handled = false;
+    bus.register(CountOrders, {
+      execute: async () => {
+        handled = true;
+        return 3;
+      },
+    });
+    bus.use({ handle: async () => 'blocked' });
+
+    await expect(bus.ask(new CountOrders())).resolves.toBe('blocked');
+    expect(handled).toBe(false);
   });
 });
 
@@ -137,6 +286,64 @@ describe('InMemoryEventBus', () => {
 
   it('accepts events nobody handles', async () => {
     await expect(new InMemoryEventBus().publish([new OrderCancelled()])).resolves.toBeUndefined();
+  });
+
+  it('runs the middlewares in registration order, the first registered outermost', async () => {
+    const bus = new InMemoryEventBus();
+    const log: string[] = [];
+    bus.subscribe(OrderPlaced, {
+      handle: async () => {
+        log.push('delivered');
+      },
+    });
+    bus.use({
+      handle: async (message, next) => {
+        log.push('a:before');
+        const result = await next();
+        log.push('a:after');
+        return result;
+      },
+    });
+    bus.use({
+      handle: async (message, next) => {
+        log.push('b:before');
+        const result = await next();
+        log.push('b:after');
+        return result;
+      },
+    });
+
+    await bus.publish([new OrderPlaced('a')]);
+    expect(log).toEqual(['a:before', 'b:before', 'delivered', 'b:after', 'a:after']);
+  });
+
+  it('hands each middleware the published events', async () => {
+    const bus = new InMemoryEventBus();
+    const events = [new OrderPlaced('a'), new OrderCancelled()];
+    const seen: unknown[] = [];
+    bus.use({
+      handle: async (message, next) => {
+        seen.push(message);
+        return next();
+      },
+    });
+
+    await bus.publish(events);
+    expect(seen).toEqual([events]);
+  });
+
+  it('short-circuits when a middleware does not call next', async () => {
+    const bus = new InMemoryEventBus();
+    const seen: string[] = [];
+    bus.subscribe(OrderPlaced, {
+      handle: async () => {
+        seen.push('delivered');
+      },
+    });
+    bus.use({ handle: async () => undefined });
+
+    await expect(bus.publish([new OrderPlaced('a')])).resolves.toBeUndefined();
+    expect(seen).toEqual([]);
   });
 
   it('stops at the first handler that throws and propagates its error', async () => {
