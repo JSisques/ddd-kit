@@ -202,6 +202,26 @@ describe('InMemoryCommandBus', () => {
 
     await expect(bus.dispatch(new CancelOrder())).resolves.toBe('blocked');
   });
+
+  it('lets a middleware catch and transform what the handler throws', async () => {
+    const bus = new InMemoryCommandBus();
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        throw new Error('out of stock');
+      },
+    });
+    bus.use({
+      handle: async (_message, next) => {
+        try {
+          return await next();
+        } catch {
+          return 'fallback';
+        }
+      },
+    });
+
+    await expect(bus.dispatch(new PlaceOrder('book'))).resolves.toBe('fallback');
+  });
 });
 
 describe('InMemoryQueryBus', () => {
@@ -298,6 +318,28 @@ describe('InMemoryQueryBus', () => {
 
     await expect(bus.ask(new CountOrders())).resolves.toBe('blocked');
     expect(handled).toBe(false);
+  });
+
+  it('propagates what the handler throws through the middleware chain', async () => {
+    const bus = new InMemoryQueryBus();
+    const failure = new Error('report unavailable');
+    const log: string[] = [];
+    bus.register(CountOrders, {
+      execute: async () => {
+        throw failure;
+      },
+    });
+    bus.use({
+      handle: async (message, next) => {
+        log.push('before');
+        const result = await next();
+        log.push('after');
+        return result;
+      },
+    });
+
+    await expect(bus.ask(new CountOrders())).rejects.toBe(failure);
+    expect(log).toEqual(['before']);
   });
 });
 
@@ -405,5 +447,26 @@ describe('InMemoryEventBus', () => {
 
     await expect(bus.publish([new OrderPlaced('a')])).rejects.toBe(failure);
     expect(seen).toEqual([]);
+  });
+
+  it('propagates what a handler throws through the middleware chain', async () => {
+    const bus = new InMemoryEventBus();
+    const failure = new Error('mail server down');
+    const log: string[] = [];
+    bus.subscribe(OrderPlaced, {
+      handle: async () => {
+        throw failure;
+      },
+    });
+    bus.use({
+      handle: async (message, next) => {
+        log.push('before');
+        await next();
+        log.push('after');
+      },
+    });
+
+    await expect(bus.publish([new OrderPlaced('a')])).rejects.toBe(failure);
+    expect(log).toEqual(['before']);
   });
 });
