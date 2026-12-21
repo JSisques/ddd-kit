@@ -40,12 +40,12 @@ S5 (user decisions via question UI, verbatim option labels): "Puerto de store am
 
 ## Tasks
 
-- T1 (S1, S3, S5): application execution-context module — `IExecutionContext`, `IHandledMessage`, `IExecutionContextStore`, accessors, default slot store + colocated spec — route: writer (background), RED→GREEN.
-- T2 (S1, S3, S5): infrastructure `AsyncLocalStorageExecutionContextStore` + spec proving concurrent-run isolation — route: writer (background).
-- T3 (S2, S5): `id` (uuid v7) on `Command`/`Query` + `src/application/messages.spec.ts` updates (`Object.keys` includes `id`, ids unique) — route: writer.
-- T4 (S1, S2, S5): bus integration — optional context parameter on `ICommandBus.dispatch` / `IQueryBus.ask` (ports + in-memory impls), derive/nest rules, handler and middleware visibility; extend `src/infrastructure/buses/in-memory-buses.spec.ts` — route: writer.
-- T5 (S2): `InMemoryWriteRepository.save` stamps recorded events from the ambient handled message + spec (stamped inside a dispatch: correlationId + causationId = command id; untouched outside handling) — route: writer.
-- T6 (S1–S5): flat re-exports (`src/application/index.ts`, `src/infrastructure/index.ts`), docs (ADR-0014 mechanism note, bus/context docs, README if applicable), `pnpm check` green, work-unit commit — route: parent inline.
+- T1 (S1, S3, S5): application execution-context module — `IExecutionContext`, `IHandledMessage`, `IExecutionContextStore`, accessors, default slot store + colocated spec — route: writer (background), done, RED→GREEN 8/8, commit: 011a96c.
+- T2 (S1, S3, S5): infrastructure `AsyncLocalStorageExecutionContextStore` + spec proving concurrent-run isolation — route: writer (background), done, RED→GREEN 4/4, commit: 011a96c.
+- T3 (S2, S5): `id` (uuid v7) on `Command`/`Query` + `src/application/messages.spec.ts` updates (`Object.keys` includes `id`, ids unique) — route: writer, done, RED→GREEN 7/7, commit: 011a96c.
+- T4 (S1, S2, S5): bus integration — optional context parameter on `ICommandBus.dispatch` / `IQueryBus.ask` (ports + in-memory impls), derive/nest rules, handler and middleware visibility; extend `src/infrastructure/buses/in-memory-buses.spec.ts` — route: writer, done, RED→GREEN 37/37 (file; +10 tests), commit: 011a96c.
+- T5 (S2): `InMemoryWriteRepository.save` stamps recorded events from the ambient handled message + spec (stamped inside a dispatch: correlationId + causationId = command id; untouched outside handling) — route: writer, done, RED→GREEN 15/15 (file; +2 tests), commit: 011a96c.
+- T6 (S1–S5): flat re-exports (`src/application/index.ts`, `src/infrastructure/index.ts`), docs (ADR-0014 mechanism note, glossary rows, messaging feature doc, root README), `pnpm check` green, work-unit commit — route: parent inline, done, commit: 011a96c (code) + this commit (docs).
 
 ## Log
 
@@ -54,3 +54,9 @@ L1 (user, verbatim): "Tenemos que hacer esta issue https://github.com/JSisques/d
 L2 (user decisions via question UI): propagation → "Puerto de store ambiental (recomendado)"; context entry → "Argumento opcional (recomendado)".
 
 L3 (evidence): baseline `pnpm vitest run` green on main `be48ac7`: 53 files / 576 tests. Depends-on issues #17 and #23 CLOSED. Issue #24 labels: infrastructure, application.
+
+L4 (slice boundary): commit 011a96c holds 858 authored changed lines (implementation + 26 new tests + this document), past the ~400-line guideline; kept as one commit following the repo's one-commit-per-piece convention (#22 held 856 lines the same way). Delivery shape (PR) is the user's call.
+
+L5 (verification): `pnpm check` green after T6 — typecheck OK, eslint OK (--max-warnings=0), vitest 55 files / 602 tests (576 baseline + 26 new, all baseline tests still pass), build OK. Writer TDD evidence: RED per task (module-not-found, Object.keys ['name'] vs ['id','name'], 10 bus tests, repository stamp mismatch) then GREEN; two spec-only typing slips fixed by the writer (no source impact).
+
+L6 (docs): ADR-0014 gained a "Mechanism (decided in issue #24)" section; glossary gained Middleware, Execution context, Correlation ID and Causation ID rows and the Bus row lost its stale "planned" note; messaging feature doc documents the execution context (components, section, shipped/planned split) with `verified: 011a96c`; root README Application and Infrastructure tables list the new exports.
