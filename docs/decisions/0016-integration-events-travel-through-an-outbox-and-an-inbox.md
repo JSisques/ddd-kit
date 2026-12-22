@@ -11,7 +11,7 @@
 | Serializer | An `IMessageSerializer` port with a JSON default, and a registry from `EVENT_NAME` to class to deserialize |
 | Broker | `IMessagePublisher` and `IMessageConsumer` ports with in-memory implementations |
 | Retry | A `RetryPolicy`: exponential backoff with jitter and a maximum of attempts, used by the relay, the consumer and any external call |
-| Dead letter | An `IDeadLetterQueue` port receives the messages that run out of attempts |
+| Dead letter | An `IDeadLetterQueue` port receives the messages that can never be published |
 | Outbox | An `IOutbox` port written inside the unit of work, and an `OutboxRelay` that reads pending entries, publishes them and marks them sent. Delivery is at least once |
 | Inbox | An `IInbox` port remembers processed `eventId`s, and an event-bus middleware drops duplicates |
 
@@ -21,6 +21,8 @@
 
 ## Consequences
 
-- No failure is swallowed: a message is published, retried, or sent to the dead letter queue.
+- No failure is swallowed: a message is published, kept pending, or sent to the dead letter queue.
+- The publisher says which failures belong to the message, with `MessageRejectedException`; only those go to the dead letter queue. The relay takes any other failure for an outage: it stops, rejects and leaves the entries pending. A publisher that never uses the exception loses nothing, but a message it cannot publish blocks the ones behind it (decided in issue [#173](https://github.com/JSisques/ddd-kit/issues/173)).
+- One `relay()` publishes in append order and never overtakes a pending entry. A dead-lettered message is the only gap in that order.
 - A domain model can change without breaking consumers, as long as the translator keeps the integration contract.
 - Kafka, RabbitMQ, Avro or a schema registry are adapters of the application.

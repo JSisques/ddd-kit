@@ -7,6 +7,8 @@ import { InMemoryUnitOfWork } from '../persistence/in-memory-unit-of-work.js';
 import { OutboxRelay } from './outbox-relay.js';
 import { RetryPolicy } from './retry-policy.js';
 import type { IMessagePublisher } from '../../application/messages/message-publisher.js';
+import { MessageRejectedException } from '../../application/messages/message-rejected.exception.js';
+import { CircuitBreaker, CircuitOpenException } from '../resilience/circuit-breaker.js';
 
 const OCCURRED_AT = new Date('2026-01-01T00:00:00Z');
 
@@ -114,51 +116,123 @@ describe('OutboxRelay', () => {
     expect(publisher.published).toHaveLength(1);
   });
 
-  it('records the dead letter message with the publisher error and the final attempt count, then discards the entry, without rejecting', async () => {
+  it('records a rejected message without retrying it, discards the entry and publishes the ones behind it', async () => {
     const uow = new InMemoryUnitOfWork();
     const outbox = new InMemoryOutbox(uow);
-    const failure = new Error('broker down');
-    const publisher = new StubPublisher(() => {
-      throw failure;
+    const rejection = new MessageRejectedException('too large');
+    const publisher = new StubPublisher((attempt) => {
+      if (attempt === 1) throw rejection;
     });
     const dlq = new InMemoryDeadLetterQueue();
     const relay = new OutboxRelay(outbox, publisher, deterministicRetryPolicy(3, async () => undefined), dlq);
-    const event = integrationEvent('ORDER_PLACED');
-    await uow.run(() => outbox.append(event));
+    await appendEntries(2, outbox, uow);
+    const [first] = await outbox.readPending();
 
     await expect(relay.relay()).resolves.toBeUndefined();
 
-    expect(publisher.published).toHaveLength(3);
-    const recorded = dlq.readAll();
-    expect(recorded).toHaveLength(1);
-    const [message] = recorded;
-    if (message === undefined) throw new Error('expected one dead letter message');
-    expect(message.event).toBe(event);
-    expect(message.lastError).toBe(failure);
-    expect(message.attempts).toBe(3);
+    expect(publisher.published.map((event) => event.name)).toEqual(['ORDER_PLACED_1', 'ORDER_PLACED_2']);
+    expect(dlq.readAll()).toEqual([{ event: first?.event, lastError: rejection, attempts: 1 }]);
+    expect(dlq.readAll()[0]?.lastError).toBe(rejection);
     expect(await outbox.readPending()).toEqual([]);
   });
 
-  it('preserves a failure that is not an Error in the dead letter message', async () => {
+  it('counts the transient attempts made before the message was rejected', async () => {
     const uow = new InMemoryUnitOfWork();
     const outbox = new InMemoryOutbox(uow);
-    const failure = 'broker exploded';
-    const publisher = new StubPublisher(() => {
-      throw failure;
+    const publisher = new StubPublisher((attempt) => {
+      throw attempt === 1 ? new Error('broker down') : new MessageRejectedException('too large');
     });
     const dlq = new InMemoryDeadLetterQueue();
-    const relay = new OutboxRelay(outbox, publisher, deterministicRetryPolicy(2, async () => undefined), dlq);
+    const relay = new OutboxRelay(outbox, publisher, deterministicRetryPolicy(3, async () => undefined), dlq);
     await appendEntries(1, outbox, uow);
 
     await relay.relay();
 
-    const recorded = dlq.readAll();
-    expect(recorded).toHaveLength(1);
-    const [message] = recorded;
-    if (message === undefined) throw new Error('expected one dead letter message');
-    expect(message.lastError).toBe(failure);
-    expect(message.attempts).toBe(2);
-    expect(await outbox.readPending()).toEqual([]);
+    expect(dlq.readAll().map((message) => message.attempts)).toEqual([2]);
+  });
+
+  it.each([new Error('broker down'), 'broker exploded'])(
+    'stops the batch and leaves every entry pending when the publisher keeps failing with %s',
+    async (failure) => {
+      const uow = new InMemoryUnitOfWork();
+      const outbox = new InMemoryOutbox(uow);
+      let isDown = true;
+      const publisher = new StubPublisher(() => {
+        if (isDown) throw failure;
+      });
+      const dlq = new InMemoryDeadLetterQueue();
+      const relay = new OutboxRelay(outbox, publisher, deterministicRetryPolicy(3, async () => undefined), dlq);
+      await appendEntries(10, outbox, uow);
+      const pending = await outbox.readPending();
+
+      await expect(relay.relay()).rejects.toBe(failure);
+
+      expect(publisher.published.map((event) => event.name)).toEqual(Array(3).fill('ORDER_PLACED_1'));
+      expect(dlq.readAll()).toEqual([]);
+      expect(await outbox.readPending()).toEqual(pending);
+
+      isDown = false;
+      await relay.relay();
+
+      expect(publisher.published.slice(3)).toEqual(pending.map((entry) => entry.event));
+      expect(await outbox.readPending()).toEqual([]);
+    },
+  );
+
+  it('does not touch the entries published before the outage', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow);
+    const failure = new Error('broker down');
+    const publisher = new StubPublisher((attempt) => {
+      if (attempt > 1) throw failure;
+    });
+    const dlq = new InMemoryDeadLetterQueue();
+    const relay = new OutboxRelay(outbox, publisher, deterministicRetryPolicy(2, async () => undefined), dlq);
+    await appendEntries(3, outbox, uow);
+
+    await expect(relay.relay()).rejects.toBe(failure);
+
+    expect((await outbox.readPending()).map((entry) => entry.event.name)).toEqual(['ORDER_PLACED_2', 'ORDER_PLACED_3']);
+    expect(dlq.readAll()).toEqual([]);
+  });
+
+  it('leaves every entry pending when a circuit breaker around the publisher opens', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow);
+    const broker = new StubPublisher(() => {
+      throw new Error('broker down');
+    });
+    const breaker = new CircuitBreaker({
+      failureThreshold: 2,
+      windowMs: 1_000,
+      cooldownMs: 1_000,
+      clock: { now: () => OCCURRED_AT },
+    });
+    const publisher: IMessagePublisher = { publish: (event) => breaker.execute(() => broker.publish(event)) };
+    const dlq = new InMemoryDeadLetterQueue();
+    const relay = new OutboxRelay(outbox, publisher, deterministicRetryPolicy(3, async () => undefined), dlq);
+    await appendEntries(10, outbox, uow);
+
+    await expect(relay.relay()).rejects.toBeInstanceOf(CircuitOpenException);
+
+    expect(broker.published).toHaveLength(2);
+    expect(dlq.readAll()).toEqual([]);
+    expect(await outbox.readPending()).toHaveLength(10);
+  });
+
+  it('propagates a rejected message and leaves the entry pending when no dead letter queue is configured', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow);
+    const rejection = new MessageRejectedException('too large');
+    const publisher = new StubPublisher(() => {
+      throw rejection;
+    });
+    const relay = new OutboxRelay(outbox, publisher, deterministicRetryPolicy(3, async () => undefined));
+    await appendEntries(1, outbox, uow);
+
+    await expect(relay.relay()).rejects.toBe(rejection);
+
+    expect(await outbox.readPending()).toHaveLength(1);
   });
 
   it('never publishes an entry whose unit of work was rolled back', async () => {
