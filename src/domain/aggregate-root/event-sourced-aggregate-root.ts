@@ -16,8 +16,10 @@ export abstract class EventSourcedAggregateRoot<TId extends ValueObject<unknown,
 
   /**
    * Changes the state and records the event together: `handleChange` runs first, so if it throws
-   * nothing is recorded and the version is untouched. Throws `RangeError` before changing anything
-   * when the event's `aggregateVersion` is not `version + 1`.
+   * nothing is recorded and the version is untouched. The event must carry `this.version + 1` as
+   * its `aggregateVersion`: the event store takes a stream's version from its last event, which
+   * optimistic locking compares against on the next save. Any other version throws `RangeError`
+   * before anything changes.
    */
   apply(event: DomainEvent): void {
     const nextVersion = this.version + 1;

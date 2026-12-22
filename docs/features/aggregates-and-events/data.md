@@ -68,7 +68,7 @@ classDiagram
 | `correlationId` | Groups the events of one business operation | A random UUID |
 | `causationId` | Message that caused the event | `null` |
 | `aggregateId`, `aggregateType` | Producer | Required from the caller |
-| `aggregateVersion` | Aggregate version for this event | Required from the caller |
+| `aggregateVersion` | Version of the aggregate after the event | Required from the caller |
 | `occurredAt` | When it happened | Required from the caller |
 
 Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization.
@@ -78,7 +78,8 @@ Each subclass declares `static readonly EVENT_NAME`, the stable name for seriali
 In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. `apply`
 throws `RangeError` for any other version, before changing anything. The event store takes a stream's version
 from its last event, so `append` also rejects with `RangeError`, storing nothing, a batch whose versions are not
-consecutive from `expectedVersion + 1`.
+consecutive from `expectedVersion + 1`. In a state-stored aggregate `record` does not advance the version and
+each save stores `version + 1` once, so every event recorded before one save carries that same `version + 1`.
 
 ### Stored records
 

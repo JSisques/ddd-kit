@@ -51,7 +51,7 @@ class Counter extends AggregateRoot<UuidValueObject> {
 
   increment(): void {
     this.value += 1;
-    this.record(new CounterIncremented(this.value, this.id.value, this.version));
+    this.record(new CounterIncremented(this.value, this.id.value, this.version + 1));
   }
 }
 

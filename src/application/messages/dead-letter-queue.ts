@@ -1,11 +1,11 @@
 import type { IntegrationEvent } from '../events/integration-event.js';
 
 /**
- * A message that ran out of attempts, as recorded in the dead letter queue
+ * A message that was given up, as recorded in the dead letter queue
  * ([ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)).
  */
 export interface IDeadLetterMessage {
-  /** The integration event that ran out of attempts. */
+  /** The integration event that was given up. */
   readonly event: IntegrationEvent;
   /**
    * The error of the last failed attempt, propagated unwrapped: typed as `unknown`, as `catch` sees
@@ -20,11 +20,11 @@ export interface IDeadLetterMessage {
 }
 
 /**
- * Port that receives the integration events that run out of attempts
+ * Port that receives the integration events that are given up
  * ([ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)):
- * a message is published, retried, or dead lettered, so no failure is swallowed. The relay (#35)
- * and the consumer record through this port once a `RetryPolicy` exhausts its attempts; tests and
- * later inbox work read the recorded entries to inspect what never got through.
+ * a message is published, kept pending, or dead lettered, so no failure is swallowed. The relay (#35)
+ * records through this port the messages rejected with `MessageRejectedException`; tests and later
+ * inbox work read the recorded entries to inspect what never got through.
  */
 export interface IDeadLetterQueue {
   /**
