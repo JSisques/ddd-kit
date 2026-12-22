@@ -356,6 +356,25 @@ describe('InMemoryWriteRepository', () => {
     expect(published[0]?.correlationId).toBe('corr-handled');
     expect(published[0]?.causationId).toBe('cause-recorded');
   });
+
+  it('stores nothing when a recorded event is frozen and cannot be stamped', async () => {
+    const { repository, published } = setupEventsCapture();
+    const counter = new Counter(new UuidValueObject(ID_A), 0);
+    counter.increment();
+    counter.peekDomainEvents().forEach((event) => Object.freeze(event));
+
+    await expect(
+      runWithMessage(
+        { context: { correlationId: 'corr-handled', causationId: null, userId: null, tenantId: null }, messageId: null },
+        () => repository.save(counter),
+      ),
+    ).rejects.toThrow(TypeError);
+
+    await expect(repository.findById(new UuidValueObject(ID_A))).resolves.toBeNull();
+    expect(published).toEqual([]);
+    expect(counter.version).toBe(0);
+    expect(counter.peekDomainEvents()).toHaveLength(1);
+  });
 });
 
 interface ICounterView {
