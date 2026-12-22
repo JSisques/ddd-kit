@@ -86,13 +86,15 @@ with that signal's reason; if it was already aborted, the work does not run.
 ## Health
 
 - The report is `unhealthy` if any indicator is. With no indicators it is `healthy`.
-- An indicator whose `check()` fails is reported `unhealthy`, with the error message in `details.error`.
+- An indicator whose `check()` fails is reported `unhealthy` with no `details`. What it threw is in the report
+  `errors`, keyed by indicator name, so the server can log it.
 - Results are keyed by `name`. With two indicators of the same name only one result is listed, although both count
   towards the overall status.
 - The aggregator puts no time limit on a check, so a check that never settles blocks the report. Wrap it in a
   `Timeout` inside the indicator.
 - Both responses answer 200 when healthy and 503 when unhealthy. Liveness sends the status only. Readiness also
-  sends every indicator result, including its `details`.
+  sends the `status` and `details` of every indicator, and nothing else of the report: a thrown error never
+  reaches the body. The `details` an indicator returns on purpose are sent as they are.
 
 ## Depends on / used by
 
@@ -114,7 +116,7 @@ No `data.md`: nothing here is persisted.
 
 - Every rejection counts against the circuit breaker, including a domain or validation error thrown by the work.
   Should the caller be able to choose which errors count? `TBD (owner: Javier Plaza Sisqués)`
-- Readiness returns indicator `details`, including raw error messages. Is that endpoint meant to be private?
+- Readiness returns the `details` indicators give. Is that endpoint meant to be private?
   `TBD (owner: Javier Plaza Sisqués)`
 - Liveness uses the same report as readiness, so a failing dependency also fails liveness unless the application
   builds it from a separate aggregator. Is that intended? `TBD (owner: Javier Plaza Sisqués)`
