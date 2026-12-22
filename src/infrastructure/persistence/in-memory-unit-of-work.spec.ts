@@ -234,3 +234,122 @@ describe('InMemoryUnitOfWork', () => {
     expect(log).toEqual(['next']);
   });
 });
+
+describe('InMemoryUnitOfWork change objects', () => {
+  it('checks every change, then commits in order, then runs the after-commit actions', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const change = (name: string) => ({
+      check: () => log.push(`check ${name}`),
+      commit: () => log.push(`commit ${name}`),
+      afterCommit: async () => {
+        log.push(`after ${name}`);
+      },
+    });
+
+    await uow.run(() => {
+      uow.registerChange(change('a'));
+      uow.registerChange(() => log.push('plain'));
+      uow.registerChange(change('b'));
+    });
+
+    expect(log).toEqual(['check a', 'check b', 'commit a', 'plain', 'commit b', 'after a', 'after b']);
+  });
+
+  it('applies nothing when a check throws', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const failure = new Error('check failed');
+
+    await expect(
+      uow.run(() => {
+        uow.registerChange(() => log.push('plain'));
+        uow.registerChange({
+          check: () => {
+            throw failure;
+          },
+          commit: () => log.push('commit'),
+          afterCommit: async () => {
+            log.push('after');
+          },
+        });
+      }),
+    ).rejects.toBe(failure);
+
+    expect(log).toEqual([]);
+  });
+
+  it('gives each check the changes that commit before it', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const first = () => undefined;
+    let earlier: readonly unknown[] = [];
+
+    await uow.run(() => {
+      uow.registerChange(first);
+      uow.registerChange({ check: (changes) => (earlier = changes), commit: () => undefined });
+    });
+
+    expect(earlier).toEqual([first]);
+  });
+
+  it('runs every after-commit action and rejects with all their errors', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const errors = [new Error('one'), new Error('two')];
+
+    const result = uow.run(() => {
+      for (const error of errors) {
+        uow.registerChange({
+          commit: () => log.push('commit'),
+          afterCommit: async () => {
+            throw error;
+          },
+        });
+      }
+      uow.registerChange({
+        commit: () => log.push('commit'),
+        afterCommit: async () => {
+          log.push('after');
+        },
+      });
+    });
+
+    await expect(result).rejects.toBeInstanceOf(AggregateError);
+    await expect(result).rejects.toMatchObject({ errors });
+    expect(log).toEqual(['commit', 'commit', 'commit', 'after']);
+  });
+
+  it('starts a new top-level run from an after-commit action', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+
+    await uow.run(() => {
+      uow.registerChange({
+        commit: () => log.push('commit'),
+        afterCommit: async () => {
+          expect(uow.pendingChanges()).toBeUndefined();
+          await uow.run(() => uow.registerChange(() => log.push('next')));
+          log.push('after');
+        },
+      });
+    });
+
+    expect(log).toEqual(['commit', 'next', 'after']);
+  });
+
+  it('lists the pending changes of the running scope and its outer ones, outer first', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const outer = () => undefined;
+    const inner = () => undefined;
+
+    expect(uow.pendingChanges()).toBeUndefined();
+    await uow.run(async () => {
+      uow.registerChange(outer);
+      await uow.run(() => {
+        uow.registerChange(inner);
+        expect(uow.pendingChanges()).toEqual([outer, inner]);
+      });
+      expect(uow.pendingChanges()).toEqual([outer, inner]);
+    });
+  });
+});

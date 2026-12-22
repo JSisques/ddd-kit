@@ -82,6 +82,10 @@ The write repository is the usual publisher: `save` stores the aggregate, publis
 then calls `clearDomainEvents()` (`src/infrastructure/repositories/in-memory-write-repository.ts:save`).
 The diagram leaves out the middlewares, which wrap the whole batch.
 
+If the repository has a `unitOfWork` and a run is active, `save` stores and publishes nothing yet. Handlers run
+after the outermost run commits, so a handler that throws rejects `run`, the aggregate stays stored and it no
+longer holds its events. Append to the outbox in the command handler, not in a domain event handler.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -132,8 +136,9 @@ What the code does when an event handler throws
 
 The application translates a domain event and appends the result inside a
 [unit of work](../aggregates-and-events/README.md). `InMemoryOutbox.append` throws
-`UnitOfWorkNotActiveException` outside one, and a work that throws discards the entry. It does not undo an
-aggregate already saved: `InMemoryWriteRepository` stores at once, without registering with the unit of work.
+`UnitOfWorkNotActiveException` outside one, and a work that throws discards the entry. It also discards the
+aggregate writes when the repository or event store was given the same unit of work
+([what the unit of work covers](../aggregates-and-events/README.md)).
 
 ```mermaid
 sequenceDiagram

@@ -41,6 +41,10 @@ sequenceDiagram
     end
 ```
 
+This is the flow without a unit of work, or outside a run. Inside a run of its `unitOfWork`, `save` checks the
+version, stages the snapshot and clears the events. The outermost run stores it at commit and publishes
+afterwards: see [Run a command in a unit of work](#run-a-command-in-a-unit-of-work).
+
 On a conflict the caller reloads and retries, or gives up. After a failed publish, saving the same instance
 again conflicts, because the stored version has moved. `findById` builds a new instance with `fromSnapshot`,
 or returns `null`. `save` makes one attempt. Retries are in [resilience](../resilience/README.md), and reliable
@@ -107,6 +111,9 @@ failure of that hook is swallowed too. The policy receives `version` minus the l
 The repository awaits both stores. An event recorded on the aggregate while `append` is pending stays in the
 buffer for the next save, and no snapshot is taken until the buffer is empty.
 
+When the stores have a unit of work, inside a run "appended" and "save(snapshot)" mean staged: they are stored
+at commit, or not at all.
+
 ## Run a command in a unit of work
 
 ```mermaid
@@ -120,16 +127,23 @@ sequenceDiagram
     B->>M: handle(command, next)
     M->>U: run(next)
     U->>H: execute
-    H->>U: registerChange(commit), through an adapter
+    H->>U: registerChange(change), through an adapter
     alt handler throws
         U-->>B: same error, registered changes discarded
     else handler succeeds
-        U->>U: run commits in registration order
-        U-->>B: result
+        U->>U: run every check
+        alt a check throws, for example VersionConflictException
+            U-->>B: same error, nothing applied
+        else all checks pass
+            U->>U: run commits in registration order
+            U->>U: await every afterCommit, which publishes domain events
+            U-->>B: result, or the afterCommit errors
+        end
     end
 ```
 
-A commit that throws stops the remaining ones and does not undo the earlier ones. See
+A commit that throws stops the remaining ones and does not undo the earlier ones. An `afterCommit` that fails
+does not stop the next ones; several errors arrive as an `AggregateError`. See
 [what the unit of work covers](README.md).
 
 ## Consume and rebuild a projection

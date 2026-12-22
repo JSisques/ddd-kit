@@ -87,7 +87,9 @@ that message's id, or starts a fresh context. `publish` does not establish a con
 handlers see the one that was current when the events were published.
 
 While a message is being handled, `InMemoryWriteRepository.save` stamps the recorded events with its
-correlation and id before publishing them.
+correlation and id before publishing them. With a unit of work it stamps at `save` and publishes after the
+commit, in the context of the message handled at `save`
+([what the unit of work covers](../aggregates-and-events/README.md)).
 
 | Component | Responsibility | Code |
 |---|---|---|
