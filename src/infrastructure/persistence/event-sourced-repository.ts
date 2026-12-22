@@ -118,7 +118,7 @@ export class EventSourcedRepository<
     if (snapshot !== null && snapshots !== undefined) {
       const aggregate = this.options.create(id);
       snapshots.restore(aggregate, snapshot.state);
-      aggregate.restoreVersion(snapshot.version);
+      EventSourcedAggregateRoot.restoreVersion(aggregate, snapshot.version);
       // `read` is inclusive, so replay resumes after the version the snapshot represents.
       aggregate.rehydrate(await this.options.eventStore.read(stream, snapshot.version + 1));
       return aggregate;
