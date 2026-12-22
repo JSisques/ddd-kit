@@ -1,6 +1,6 @@
 import type { IEventBus } from '../../application/events/event-bus.js';
 import { currentHandledMessage, runWithMessage } from '../../application/execution-context/execution-context-store.js';
-import type { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
+import { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import type { IWriteRepository } from '../../domain/repositories/write.repository.js';
 import type { ValueObject } from '../../domain/value-objects/value-object.js';
@@ -77,7 +77,7 @@ export class InMemoryWriteRepository<
     stampEventEnvelopes(events, handled);
     if (unitOfWork === undefined || pending === undefined) {
       this.stored.set(key, next);
-      aggregate.restoreVersion(next.version);
+      AggregateRoot.restoreVersion(aggregate, next.version);
       await eventBus.publish(events);
       aggregate.clearDomainEvents(events.length);
       return;
@@ -89,7 +89,7 @@ export class InMemoryWriteRepository<
         : runWithMessage(handled, () => eventBus.publish(events)));
     };
     unitOfWork.registerChange({ ...this.stage(key, { expectedVersion: storedVersion, next }), afterCommit: publish });
-    aggregate.restoreVersion(next.version);
+    AggregateRoot.restoreVersion(aggregate, next.version);
     aggregate.clearDomainEvents();
   }
 
