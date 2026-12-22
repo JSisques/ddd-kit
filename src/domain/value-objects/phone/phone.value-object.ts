@@ -1,9 +1,15 @@
 import { ValueObject } from '../value-object.js';
 import { InvalidPhoneException } from './invalid-phone.exception.js';
 
-/** Phone number: normalized to E.164-style storage before validation, with nestjs-kit's rules. */
+/**
+ * Phone number with its country code, stored as E.164: a mandatory `+` and 7 to 15 digits. Spaces, `.`,
+ * `-` and parentheses are removed. Anything else is rejected, so it never stores a different number
+ * ([ADR-0026](../../../../docs/decisions/0026-a-phone-number-needs-its-country-code.md)).
+ */
 export class PhoneValueObject extends ValueObject<string> {
   private static readonly PHONE_PATTERN = /^\+[1-9]\d{1,14}$/;
+  private static readonly SEPARATORS = /[\s.()-]/g;
+  private static readonly TRUNK_PREFIX = /\(\s*0\s*\)/;
 
   constructor(value: string) {
     // Nullish input coerces to '' so validation fails with the format error instead of a TypeError.
@@ -22,8 +28,9 @@ export class PhoneValueObject extends ValueObject<string> {
   }
 
   private static normalize(value: string): string {
-    const digits = value.replace(/[^\d+]/g, '');
-    return digits.startsWith('+') ? digits : `+${digits}`;
+    // Left as it is, a trunk prefix fails validation: its 0 is not part of the international number.
+    if (PhoneValueObject.TRUNK_PREFIX.test(value)) return value;
+    return value.replace(PhoneValueObject.SEPARATORS, '');
   }
 
   toPrimitives(): string {
