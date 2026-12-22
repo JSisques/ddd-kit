@@ -1,3 +1,4 @@
+import { isErrorStatus } from './is-error-status.js';
 import { UNKNOWN_ERROR_CODE } from './unknown-error-code.constants.js';
 
 /** One problem of an invalid request, as `transport` writes it in the `errors` member. */
@@ -83,7 +84,8 @@ export class ProblemDetailsError extends Error {
 
 /**
  * Reads the parsed JSON body of an error response. A body with a string `code` is read as problem
- * details; anything else becomes `UNKNOWN_ERROR` with the response status, so callers always get a
+ * details, and its `status` counts only when it is an integer in 400-599; otherwise the response status
+ * is used. Anything else becomes `UNKNOWN_ERROR` with the response status, so callers always get a
  * `ProblemDetailsError`.
  */
 export function toProblemDetailsError(body: unknown, responseStatus: number): ProblemDetailsError {
@@ -101,7 +103,7 @@ export function toProblemDetailsError(body: unknown, responseStatus: number): Pr
   return new ProblemDetailsError({
     type: text(body, 'type') ?? 'about:blank',
     title,
-    status: typeof body.status === 'number' ? body.status : responseStatus,
+    status: isErrorStatus(body.status) ? body.status : responseStatus,
     detail: text(body, 'detail') ?? title,
     instance: text(body, 'instance'),
     code,
