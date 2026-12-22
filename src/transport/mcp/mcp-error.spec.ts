@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ApplicationException } from '../../application/exceptions/application.exception.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { ErrorStatusRegistry } from '../errors/error-status-registry.js';
+import { InvalidRequestException } from '../errors/invalid-request.exception.js';
 import { toMcpErrorResult } from './mcp-error.js';
 
 class OrderNotFoundException extends ApplicationException<typeof OrderNotFoundException.CODE> {
@@ -37,6 +38,15 @@ describe('toMcpErrorResult', () => {
       toMcpErrorResult(new OrderNotFoundException(), new ErrorStatusRegistry({ ORDER_NOT_FOUND: status }));
     expect(at(499)).toEqual(errorResult('ORDER_NOT_FOUND', 499, 'Order not found: 42'));
     expect(at(500)).toEqual(errorResult('ORDER_NOT_FOUND', 500, 'An unexpected error occurred.'));
+  });
+
+  it('adds the issues of an invalid request as errors below 500, and nothing from 500 on', () => {
+    const issues = [{ pointer: '#/sku', detail: 'must be a string' }, { detail: 'unknown', parameter: 'page' }];
+    const at = (status: number) =>
+      toMcpErrorResult(new InvalidRequestException(issues), new ErrorStatusRegistry({ INVALID_REQUEST: status }));
+    const text = { code: 'INVALID_REQUEST', status: 499, message: 'The request is not valid: 2 problems', errors: issues };
+    expect(at(499)).toEqual({ isError: true, content: [{ type: 'text', text: JSON.stringify(text) }] });
+    expect(at(500)).toEqual(errorResult('INVALID_REQUEST', 500, 'An unexpected error occurred.'));
   });
 
   it('hides the message of a kit exception whose code the registry does not know', () => {

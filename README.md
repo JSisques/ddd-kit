@@ -200,7 +200,7 @@ const statuses = new ErrorStatusRegistry({ OUT_OF_STOCK: 409 }); // the codes of
 registerMcpTools(registry, server, statuses);
 ```
 
-A tool that fails answers a result with `isError: true` whose text is the JSON of `{ code, status, message }`. The status comes from the `ErrorStatusRegistry`, which is optional and defaults to the kit's own codes: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. An unregistered code counts as 500. An unknown tool is a request error, `-32602`.
+A tool that fails answers a result with `isError: true` whose text is the JSON of `{ code, status, message }`. The status comes from the `ErrorStatusRegistry`, which is optional and defaults to the kit's own codes: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. Below 500 an `InvalidRequestException` adds its issues as `errors`, the member `toProblemDetails` uses, so the model knows which argument to correct. An unregistered code counts as 500. An unknown tool is a request error, `-32602`.
 
 ## GraphQL
 

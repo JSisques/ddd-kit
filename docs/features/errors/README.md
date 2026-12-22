@@ -26,7 +26,7 @@ Main use cases:
 - `transport` validates a request with `validateInput` and answers 400 with every failing field.
 - `transport` turns anything thrown into a Problem Details body with `toProblemDetails`.
 - `toGraphQLError` maps anything thrown to a `GraphQLError` with `code` and `status` extensions.
-- `registerMcpTools` turns the failure of an MCP tool into a result with `isError: true` that follows the same rules ([ADR-0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md)).
+- `registerMcpTools` turns the failure of an MCP tool into a result with `isError: true` that follows the same rules ([ADR-0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [ADR-0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md)).
 - A client turns a REST or GraphQL error response into a `ProblemDetailsError`, grouped per field for forms.
 
 ## Components (C4 level 3)
@@ -136,7 +136,7 @@ All three edges take the status from an `ErrorStatusRegistry`, keep the exceptio
 | Edge | Shape | Invalid request issues | Code |
 |---|---|---|---|
 | GraphQL | `GraphQLError` with `extensions: { code, status }` | `extensions.errors`, below 500 only | `graphql-error.ts:toGraphQLError` |
-| MCP | Tool result with `isError: true`; one text content holding the JSON of `{ code, status, message }` | not sent | `mcp-error.ts:toMcpErrorResult` |
+| MCP | Tool result with `isError: true`; one text content holding the JSON of `{ code, status, message }` | `errors` in that JSON, below 500 only | `mcp-error.ts:toMcpErrorResult` |
 
 `toGraphQLError` also has these rules:
 
@@ -162,7 +162,7 @@ The contract test `tests/contracts/problem-details.spec.ts` round-trips a thrown
 
 ## See also
 
-[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md)
+[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0024](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md)
 
 No `data.md` or `states.md`: exceptions are thrown and discarded, they are not persisted and have no lifecycle.
 
@@ -170,4 +170,3 @@ No `data.md` or `states.md`: exceptions are thrown and discarded, they are not p
 
 - Should a context publish a `type` URI per code through `typeFor`, and if so under what convention? `TBD (owner: Javier Plaza Sisqués)`
 - None of the error mappings logs. Who records the hidden detail of a 500, and should that use the `ILogger` port ([observability](../observability/README.md))? `TBD (owner: Javier Plaza Sisqués)`
-- Should an MCP tool result carry the issues of an invalid request, as REST and GraphQL do? [ADR-0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md) fixes the text to `{ code, status, message }`. `TBD (owner: Javier Plaza Sisqués)`

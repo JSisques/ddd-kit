@@ -27,3 +27,4 @@ Each file records one decision: what was decided, why, and what it costs.
 | [0021](0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) | GraphQL and MCP ship as subpaths with optional peer dependencies | Accepted |
 | [0022](0022-mcp-tool-failures-are-results-that-hide-internals.md) | An MCP tool failure is a result that hides internals | Accepted |
 | [0023](0023-locale-timezone-and-ip-follow-their-standards.md) | Locale, timezone and IP follow their standards, not nestjs-kit's rules | Accepted |
+| [0025](0025-mcp-tool-failures-carry-the-invalid-fields.md) | An invalid MCP tool call says which fields are wrong | Accepted |
