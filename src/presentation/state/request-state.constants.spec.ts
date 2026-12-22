@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { ProblemDetailsError, toProblemDetailsError } from '../errors/problem-details-error.js';
-import { REQUEST_STATE } from './request-state.constants.js';
+import { REQUEST_STATE, type RequestState } from './request-state.constants.js';
 
 describe('RequestState', () => {
   it('builds each state', () => {
