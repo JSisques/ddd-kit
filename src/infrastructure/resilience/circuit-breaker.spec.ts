@@ -145,6 +145,80 @@ describe('CircuitBreaker closed state', () => {
   });
 });
 
+describe('CircuitBreaker with isFailure', () => {
+  class OutOfStock extends Error {}
+  const reject = (error: Error) => async (): Promise<never> => {
+    throw error;
+  };
+
+  function businessAwareBreaker(clock: IClock): CircuitBreaker {
+    return new CircuitBreaker({
+      failureThreshold: 2,
+      windowMs: 1_000,
+      cooldownMs: 5_000,
+      clock,
+      isFailure: (error) => !(error instanceof OutOfStock),
+    });
+  }
+
+  it('hands the caller an error it refuses without counting it, and counts the others', async () => {
+    const breaker = businessAwareBreaker(new AdvanceableClock(BASE_MS));
+    const outOfStock = new OutOfStock();
+
+    for (let call = 0; call < 3; call += 1) {
+      await expect(breaker.execute(reject(outOfStock))).rejects.toBe(outOfStock);
+    }
+    await expect(breaker.execute(reject(new Error('boom')))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('closed');
+
+    await expect(breaker.execute(reject(new Error('boom')))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+  });
+
+  it('closes when the probe rejects with an error it refuses: the dependency answered', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = businessAwareBreaker(clock);
+    await expect(breaker.execute(reject(new Error('boom')))).rejects.toThrow('boom');
+    await expect(breaker.execute(reject(new Error('boom')))).rejects.toThrow('boom');
+    clock.advanceBy(5_000);
+    const outOfStock = new OutOfStock();
+
+    await expect(breaker.execute(reject(outOfStock))).rejects.toBe(outOfStock);
+
+    expect(breaker.state).toBe('closed');
+  });
+
+  it('lets another call probe when isFailure throws during a probe', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    let isBroken = false;
+    const breaker = new CircuitBreaker({
+      failureThreshold: 1,
+      windowMs: 1_000,
+      cooldownMs: 5_000,
+      clock,
+      isFailure: () => {
+        if (isBroken) throw new Error('broken predicate');
+        return true;
+      },
+    });
+    await expect(breaker.execute(reject(new Error('boom')))).rejects.toThrow('boom');
+    clock.advanceBy(5_000);
+    isBroken = true;
+    await expect(breaker.execute(reject(new Error('boom')))).rejects.toThrow('broken predicate');
+
+    await expect(breaker.execute(async () => 'ok')).resolves.toBe('ok');
+    expect(breaker.state).toBe('closed');
+  });
+
+  it('rejects an isFailure that is not a function', () => {
+    const options = { failureThreshold: 2, windowMs: 1_000, cooldownMs: 5_000, clock: new AdvanceableClock(BASE_MS) };
+
+    expect(() => new CircuitBreaker({ ...options, isFailure: true as unknown as () => boolean })).toThrowError(
+      'CircuitBreaker requires isFailure to be a function when provided',
+    );
+  });
+});
+
 describe('CircuitBreaker open state and cool-down', () => {
   async function tripOpen(breaker: CircuitBreaker, calls: { count: number }): Promise<void> {
     await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
