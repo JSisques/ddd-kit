@@ -27,7 +27,8 @@ export function toGraphQLError(error: unknown, registry: ErrorStatusRegistry): G
   const status = known ? registry.statusOf(code) : 500;
   const message = known && status < 500 ? cause.message : HIDDEN_DETAIL;
   const errors = cause instanceof InvalidRequestException && status < 500 ? { errors: cause.issues } : {};
-  const { nodes, source, positions, path } = error instanceof GraphQLError ? error : {};
+  // The option types of graphql 16 accept null but not undefined.
+  const { nodes = null, source = null, positions = null, path = null } = error instanceof GraphQLError ? error : {};
   return new GraphQLError(message, { nodes, source, positions, path, extensions: { code, status, ...errors } });
 }
 
