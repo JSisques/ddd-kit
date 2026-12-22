@@ -130,9 +130,6 @@ the projection contract ships and sagas do not.
 
 ## Findings
 
-- `readAll` includes the position it is given. `IProjection` documents resuming with
-  `readAll(projection.checkpoint)`, which delivers the last consumed event again. Read from `checkpoint + 1`
-  until this is fixed (`src/application/projections/projection.ts`).
 - `InMemoryEventStore.append` passes the versions to `VersionConflictException` in the opposite order from
   `InMemoryWriteRepository`, so its `expectedVersion`, `actualVersion` and message are swapped
   (`src/infrastructure/persistence/in-memory-event-store.ts`).

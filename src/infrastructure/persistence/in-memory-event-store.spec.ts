@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import type { IProjection } from '../../application/projections/projection.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
+import type { IStoredEvent } from '../../domain/events/event-store.js';
 import { InMemoryEventStore } from './in-memory-event-store.js';
 
 class TestEvent extends DomainEvent {
@@ -27,6 +29,24 @@ function event(streamVersion: number, value: number): TestEvent {
     },
     value,
   );
+}
+
+/** Records the value of every event it is given, so an event applied twice shows up twice. */
+class RecordingProjection implements IProjection {
+  readonly applied: number[] = [];
+  checkpoint = 0;
+
+  project(events: readonly IStoredEvent[]): void {
+    for (const { event, position } of events) {
+      this.applied.push((event as TestEvent).value);
+      this.checkpoint = position;
+    }
+  }
+
+  rebuild(): void {
+    this.applied.length = 0;
+    this.checkpoint = 0;
+  }
 }
 
 function values(events: readonly DomainEvent[]): number[] {
@@ -100,15 +120,40 @@ describe('InMemoryEventStore', () => {
     expect(all.map((stored) => stored.position)).toEqual([1, 2, 3]);
   });
 
-  it('readAll skips the stored events before fromPosition', async () => {
+  it('readAll returns only the stored events after afterPosition, excluding the event at that position', async () => {
     const store = new InMemoryEventStore();
     await store.append('orders-1', [event(1, 1)], 0);
     await store.append('orders-2', [event(1, 2)], 0);
     await store.append('orders-1', [event(2, 3)], 1);
 
-    const from = await store.readAll(2);
-    expect(from.map((stored) => (stored.event as TestEvent).value)).toEqual([2, 3]);
-    expect(from.map((stored) => stored.position)).toEqual([2, 3]);
-    expect(await store.readAll(4)).toEqual([]);
+    const after = await store.readAll(1);
+    expect(after.map((stored) => (stored.event as TestEvent).value)).toEqual([2, 3]);
+    expect(after.map((stored) => stored.position)).toEqual([2, 3]);
+    expect(await store.readAll(3)).toEqual([]);
+  });
+
+  it('applies each event once to a projection that polls readAll from its checkpoint, and every event again after a rebuild', async () => {
+    const store = new InMemoryEventStore();
+    const projection = new RecordingProjection();
+    const poll = async () => projection.project(await store.readAll(projection.checkpoint));
+    await store.append('orders-1', [event(1, 1), event(2, 2)], 0);
+
+    await poll();
+    await poll();
+    await poll();
+
+    expect(projection.applied).toEqual([1, 2]);
+    expect(projection.checkpoint).toBe(2);
+
+    await store.append('orders-2', [event(1, 3)], 0);
+    await poll();
+
+    expect(projection.applied).toEqual([1, 2, 3]);
+    expect(projection.checkpoint).toBe(3);
+
+    projection.rebuild();
+    await poll();
+
+    expect(projection.applied).toEqual([1, 2, 3]);
   });
 });
