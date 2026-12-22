@@ -229,6 +229,22 @@ describe('McpToolRegistry', () => {
     ]);
   });
 
+  it('lists the input schema of a tool that declares one, without validating the input against it', async () => {
+    const inputSchema = { type: 'object' as const, properties: { sku: { type: 'string' } }, required: ['sku'] };
+    const commandBus = new StubCommandBus('order-1');
+    const registry = new McpToolRegistry(commandBus, new StubQueryBus());
+    registry.register<string>({
+      name: 'place-order',
+      description: 'Places an order',
+      inputSchema,
+      createMessage: () => new PlaceOrder('book'),
+    });
+
+    expect(registry.list()).toEqual([{ name: 'place-order', description: 'Places an order', inputSchema }]);
+    await registry.dispatch('place-order', {});
+    expect(commandBus.dispatched).toHaveLength(1);
+  });
+
   it('rejects dispatch of a tool that is not registered without touching the buses', async () => {
     const commandBus = new StubCommandBus();
     const queryBus = new StubQueryBus();

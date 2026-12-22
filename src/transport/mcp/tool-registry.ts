@@ -1,3 +1,5 @@
+import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+
 import { Command } from '../../application/commands/command.js';
 import type { ICommandBus } from '../../application/commands/command-bus.js';
 import { Query } from '../../application/queries/query.js';
@@ -12,6 +14,12 @@ export interface IMcpTool<TResult = unknown> {
   readonly name: string;
   /** What the tool does, shown to MCP clients when they list the tools. */
   readonly description: string;
+  /**
+   * JSON Schema of the arguments, with `type: 'object'` at its root, sent to MCP clients in `tools/list`;
+   * without it any object is announced. The kit does not validate the input against it: `createMessage`
+   * has to check what it receives.
+   */
+  readonly inputSchema?: Tool['inputSchema'];
   /** Builds the command or query from the serialized MCP tool input; may be async, for example to use `validateInput`. */
   readonly createMessage: (
     input: unknown,
@@ -20,17 +28,20 @@ export interface IMcpTool<TResult = unknown> {
   readonly serializeResult?: (result: TResult) => string;
 }
 
-/** The minimum a tool advertises to an MCP client: its name and description. */
+/** What a tool advertises to an MCP client: its name, description and input schema, if it declares one. */
 export interface IMcpToolInfo {
   /** Unique tool name. */
   readonly name: string;
   /** What the tool does. */
   readonly description: string;
+  /** JSON Schema of the arguments; absent when the tool declares none. */
+  readonly inputSchema?: Tool['inputSchema'];
 }
 
 /** What the registry keeps per tool: the message factory and a result serializer already bound to the tool. */
 interface IRegisteredTool {
   readonly description: string;
+  readonly inputSchema: Tool['inputSchema'] | undefined;
   readonly createMessage: IMcpTool['createMessage'];
   readonly serializeResult: (result: unknown) => string;
 }
@@ -64,6 +75,7 @@ export class McpToolRegistry {
     const serializeResult = tool.serializeResult?.bind(tool);
     this.tools.set(tool.name, {
       description: tool.description,
+      inputSchema: tool.inputSchema,
       createMessage: (input: unknown) => tool.createMessage(input),
       serializeResult:
         serializeResult === undefined
@@ -79,9 +91,11 @@ export class McpToolRegistry {
     });
   }
 
-  /** The registered tools, in registration order, with the name and description they advertise. */
+  /** The registered tools, in registration order, with what they advertise. */
   list(): readonly IMcpToolInfo[] {
-    return [...this.tools.entries()].map(([name, tool]) => ({ name, description: tool.description }));
+    return [...this.tools.entries()].map(([name, { description, inputSchema }]) =>
+      inputSchema === undefined ? { name, description } : { name, description, inputSchema },
+    );
   }
 
   /** Whether a tool is registered under `name`. */
