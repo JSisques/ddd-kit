@@ -3,7 +3,10 @@ import { InvalidColorException } from './invalid-color.exception.js';
 
 type RgbChannels = readonly [number, number, number];
 
-/** Color: hex, rgb, hsl or named colors; trimmed and lowercased before validation. Ported from nestjs-kit. */
+/**
+ * Color: hex, rgb, hsl or named colors; trimmed and lowercased before validation. The rgb channels go from 0
+ * to 255, the hue from 0 to 360, and the saturation and lightness from 0% to 100%.
+ */
 export class ColorValueObject extends ValueObject<string> {
   private static readonly HEX_PATTERN = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
   private static readonly RGB_PATTERN = /^rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/;
@@ -48,6 +51,20 @@ export class ColorValueObject extends ValueObject<string> {
     if (!isKnownFormat) {
       throw new InvalidColorException(
         'Invalid color format. Supported formats: hex (#fff, #ffffff), rgb(r,g,b), hsl(h,s%,l%), or named colors',
+      );
+    }
+    this.checkRanges();
+  }
+
+  private checkRanges(): void {
+    const [, ...channels] = ColorValueObject.RGB_CAPTURE_PATTERN.exec(this._value) ?? [];
+    if (channels.some((channel) => Number(channel) > 255)) {
+      throw new InvalidColorException('rgb channels must be between 0 and 255');
+    }
+    const hsl = ColorValueObject.HSL_CAPTURE_PATTERN.exec(this._value);
+    if (hsl !== null && (Number(hsl[1]) > 360 || Number(hsl[2]) > 100 || Number(hsl[3]) > 100)) {
+      throw new InvalidColorException(
+        'hue must be between 0 and 360, and saturation and lightness between 0% and 100%',
       );
     }
   }

@@ -88,8 +88,7 @@ an `OrderId` is expected does not compile.
 
 ## Open questions
 
-- `ColorValueObject` checks the shape of `rgb()` and `hsl()` but not their ranges, so `rgb(999,0,0)` is valid and
-  `toHex()` returns a malformed string. Is that intended? `TBD (owner: Javier Plaza Sisqués)`
+None.
 
 ## See also
 

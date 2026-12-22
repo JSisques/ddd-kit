@@ -48,7 +48,7 @@ All extend the abstract `DomainException`, which has no code of its own.
 |---|---|---|---|---|
 | `FieldIsRequiredException` | `FIELD_IS_REQUIRED` | a builder got `null` or `undefined` for a required field; carries `field` | `src/domain/builders/builder.ts` | 400 |
 | `InvalidBooleanException` | `INVALID_BOOLEAN` | value not a boolean | `src/domain/value-objects/boolean/boolean.value-object.ts` | 400 |
-| `InvalidColorException` | `INVALID_COLOR` | empty, or neither hex (`#fff`, `#ffffff`), `rgb(r,g,b)`, `hsl(h,s%,l%)`, nor one of the fixed named colors | `src/domain/value-objects/color/color.value-object.ts` | 400 |
+| `InvalidColorException` | `INVALID_COLOR` | empty, or neither hex (`#fff`, `#ffffff`), `rgb(r,g,b)`, `hsl(h,s%,l%)`, nor one of the fixed named colors; an `rgb` or `hsl` component out of range | `src/domain/value-objects/color/color.value-object.ts` | 400 |
 | `InvalidDateException` | `INVALID_DATE` | invalid Date, before `min`, after `max`; bad bounds | `src/domain/value-objects/date/date.value-object.ts` | 400 |
 | `InvalidDimensionsException` | `INVALID_DIMENSIONS` | a missing or non-finite dimension, one not greater than 0, outside `min`/`max`, or against `allowDecimals`/`precision`; missing or unknown unit | `src/domain/value-objects/dimensions/dimensions.value-object.ts` | 400 |
 | `InvalidEmailException` | `INVALID_EMAIL` | empty, malformed, more than 254 characters, or a local part over 64 characters | `src/domain/value-objects/email/email.value-object.ts` | 400 |

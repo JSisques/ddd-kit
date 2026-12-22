@@ -82,6 +82,12 @@ describe('ColorValueObject', () => {
     ['a 5-digit hex color', '#12345'],
     ['a malformed rgb color', 'rgb(1,2)'],
     ['an invalid hex digit', '#gg0000'],
+    ['a red channel over 255', 'rgb(256, 0, 0)'],
+    ['a green channel over 255', 'rgb(0, 300, 0)'],
+    ['a blue channel over 255', 'rgb(0, 0, 999)'],
+    ['a hue over 360', 'hsl(361, 100%, 50%)'],
+    ['a saturation over 100', 'hsl(0, 101%, 50%)'],
+    ['a lightness over 100', 'hsl(0, 0%, 200%)'],
   ])('rejects %s', (_label, value) => {
     expect(() => new ColorValueObject(value)).toThrow(InvalidColorException);
   });
@@ -92,7 +98,16 @@ describe('ColorValueObject', () => {
     );
   });
 
+  it('accepts the largest hue, saturation and lightness', () => {
+    expect(new ColorValueObject('hsl(360, 100%, 50%)').toHex()).toBe('#ff0000');
+    expect(new ColorValueObject('hsl(360, 100%, 100%)').toHex()).toBe('#ffffff');
+  });
+
   it('describes the failure reason', () => {
+    expect(() => new ColorValueObject('rgb(300, 0, 0)')).toThrow('Invalid color: rgb channels must be between 0 and 255');
+    expect(() => new ColorValueObject('hsl(800, 100%, 50%)')).toThrow(
+      'Invalid color: hue must be between 0 and 360, and saturation and lightness between 0% and 100%',
+    );
     expect(() => new ColorValueObject('')).toThrow('Invalid color: Color cannot be empty');
     expect(() => new ColorValueObject('notacolor')).toThrow(
       'Invalid color: Invalid color format. Supported formats: hex (#fff, #ffffff), rgb(r,g,b), hsl(h,s%,l%), or named colors',
