@@ -79,7 +79,8 @@ without options.
 | `JsonValueObject` | parses a string; `undefined` or `null` becomes `{}` | A JSON object, not an array or primitive, that passes the options below. Every value in it must be a string, finite number, boolean, `null`, array or plain object: `undefined`, `NaN`, a `Date`, a class instance or a circular reference is rejected. Copied on the way in and frozen at every level | compact JSON string | `INVALID_JSON` |
 
 `ColorValueObject.toHex()`, `toRgb()` and `toHsl()` return named colors unchanged.
-`HexValueObject.toNumber()` parses base 16.
+`HexValueObject.toNumber()` parses base 16 and throws `INVALID_HEX` above `Number.MAX_SAFE_INTEGER`;
+`toBigInt()` has no limit.
 
 `JsonValueObject` options:
 

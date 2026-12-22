@@ -25,9 +25,18 @@ export class HexValueObject extends ValueObject<string> {
     }
   }
 
-  /** The hex value parsed as a base-16 number. */
+  /** The hex value parsed as a base-16 number. Throws above `Number.MAX_SAFE_INTEGER`; see `toBigInt()`. */
   toNumber(): number {
-    return parseInt(this._value, 16);
+    const number = parseInt(this._value, 16);
+    if (!Number.isSafeInteger(number)) {
+      throw new InvalidHexException('value is too large for a number without losing precision; use toBigInt()');
+    }
+    return number;
+  }
+
+  /** The hex value parsed as a base-16 integer of any size. */
+  toBigInt(): bigint {
+    return BigInt(`0x${this._value}`);
   }
 
   toPrimitives(): string {

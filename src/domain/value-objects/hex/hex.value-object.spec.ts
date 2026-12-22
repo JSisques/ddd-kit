@@ -14,6 +14,20 @@ describe('HexValueObject', () => {
   it('converts to a number', () => {
     expect(new HexValueObject('ff').toNumber()).toBe(255);
     expect(new HexValueObject('1a').toNumber()).toBe(26);
+    expect(new HexValueObject('1fffffffffffff').toNumber()).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('refuses to convert to a number that would lose precision', () => {
+    expect(() => new HexValueObject('20000000000000').toNumber()).toThrow(InvalidHexException);
+    expect(() => new HexValueObject('20000000000001').toNumber()).toThrow(
+      'Invalid hex: value is too large for a number without losing precision; use toBigInt()',
+    );
+  });
+
+  it('converts to a bigint of any size', () => {
+    expect(new HexValueObject('ff').toBigInt()).toBe(255n);
+    expect(new HexValueObject('20000000000001').toBigInt()).toBe(9007199254740993n);
+    expect(new HexValueObject('f'.repeat(64)).toBigInt()).toBe(2n ** 256n - 1n);
   });
 
   it.each([
