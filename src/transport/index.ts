@@ -2,6 +2,7 @@
 // Depends on domain and application; never on infrastructure or presentation.
 export * from './auth/authenticator.js';
 export * from './auth/authorizer.js';
+export * from './auth/forbidden.exception.js';
 export * from './auth/principal.js';
 export * from './auth/unauthenticated.exception.js';
 export * from './errors/error-status-registry.js';

@@ -10,7 +10,7 @@ export interface IAuthorizer {
    * Whether `userId` holds `permission` for `tenantId`. Resolves false when the permission is
    * not held. A null `tenantId` checks only the permissions the user holds outside any tenant,
    * never "any tenant": a permission held only inside some tenant resolves false, so a caller
-   * that loses the tenant is denied it.
+   * that loses the tenant is denied it. The caller answers a false with `ForbiddenException`.
    */
   can(userId: string, tenantId: string | null, permission: string): Promise<boolean>;
 }

@@ -143,7 +143,7 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 | `executionContextFromHeaders` | Takes the correlation id from a valid `x-correlation-id`, else the `traceparent` trace id, else a new one; returns it also as `responseCorrelationId`; user, tenant and causation are null | `src/transport/context/execution-context-headers.ts` |
 | `IAuthenticator`, `IPrincipal` | Port that turns a token into a user and tenant; a rejected token is `UnauthenticatedException` | `src/transport/auth/authenticator.ts`, `src/transport/auth/principal.ts`, `src/transport/auth/unauthenticated.exception.ts` |
 | `toAuthContext` | Takes `userId` and `tenantId` from a principal; the application merges them into the context | `src/transport/auth/principal.ts` |
-| `IAuthorizer` | Port that checks a permission per tenant; a null tenant never means any tenant | `src/transport/auth/authorizer.ts` |
+| `IAuthorizer` | Port that checks a permission per tenant; a null tenant never means any tenant. A denied permission is `ForbiddenException` | `src/transport/auth/authorizer.ts` |
 | `dispatchIdempotently` | Skips a request whose `Idempotency-Key` the inbox already holds | `src/transport/idempotency/idempotent-dispatch.ts` |
 | `withClientHeaders` | Front end helper that sets `x-correlation-id` and, when given, `Idempotency-Key` | `src/presentation/headers/client-headers.ts` |
 
