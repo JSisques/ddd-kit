@@ -68,7 +68,7 @@ classDiagram
 | `correlationId` | Groups the events of one business operation | A random UUID |
 | `causationId` | Message that caused the event | `null` |
 | `aggregateId`, `aggregateType` | Producer | Required from the caller |
-| `aggregateVersion` | Aggregate version for this event | Required from the caller |
+| `aggregateVersion` | Version of the aggregate after the event | Required from the caller |
 | `occurredAt` | When it happened | Required from the caller |
 
 Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization.
@@ -76,7 +76,9 @@ Each subclass declares `static readonly EVENT_NAME`, the stable name for seriali
 ([messaging](../messaging/README.md)). `EventSourcedRepository` does not.
 
 In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. The kit
-does not check it, and the event store takes a stream's version from its last event.
+does not check it, and the event store takes a stream's version from its last event. In a state-stored
+aggregate `record` does not advance the version and each save stores `version + 1` once, so every event
+recorded before one save carries that same `version + 1`.
 
 ### Stored records
 

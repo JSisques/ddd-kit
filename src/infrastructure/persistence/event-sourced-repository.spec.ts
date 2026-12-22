@@ -214,6 +214,25 @@ describe('EventSourcedRepository', () => {
     expect(values(await eventStore.read(COUNTER_STREAM, 0))).toEqual([1, 2]);
     expect(counter.peekDomainEvents()).toEqual([]);
   });
+
+  it('rejects a save from a second new instance with the same id and leaves the stream, the recorded event and the reloaded version intact', async () => {
+    const { repository, eventStore } = setup();
+    const stream = COUNTER_STREAM;
+    const first = new Counter(new UuidValueObject(ID_A));
+    first.incrementBy(1);
+    await repository.save(first);
+
+    const second = new Counter(new UuidValueObject(ID_A));
+    second.incrementBy(2);
+
+    const conflict = repository.save(second);
+
+    await expect(conflict).rejects.toBeInstanceOf(VersionConflictException);
+    expect(values(await eventStore.read(stream, 0))).toEqual([1]);
+    expect(await eventStore.readAll(0)).toHaveLength(1);
+    expect(second.peekDomainEvents()).toHaveLength(1);
+    expect((await repository.findById(new UuidValueObject(ID_A)))?.version).toBe(1);
+  });
 });
 
 describe('EventSourcedRepository with snapshots', () => {

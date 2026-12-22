@@ -16,7 +16,9 @@ export abstract class EventSourcedAggregateRoot<TId extends ValueObject<unknown,
 
   /**
    * Changes the state and records the event together: `handleChange` runs first, so if it throws
-   * nothing is recorded and the version is untouched.
+   * nothing is recorded and the version is untouched. The event must carry `this.version + 1` as
+   * its `aggregateVersion`: the event store takes a stream's version from its last event, which
+   * optimistic locking compares against on the next save.
    */
   apply(event: DomainEvent): void {
     this.handleChange(event);

@@ -41,8 +41,10 @@ class OrderPlaced extends DomainEvent {
   }
 }
 
-new OrderPlaced(clock.now(), order.id.value, 'Order', order.version);
+new OrderPlaced(clock.now(), order.id.value, 'Order', order.version + 1);
 ```
+
+`aggregateVersion` is the version the aggregate has after the event, so a new event carries `version + 1`.
 
 Composite value-object primitives must be declared with a `type` alias: an `interface` has no index signature and is rejected by `ValueObjectPrimitives`.
 
