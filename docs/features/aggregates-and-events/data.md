@@ -73,7 +73,8 @@ classDiagram
 
 Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization.
 Both write repositories overwrite `correlationId` and `causationId` on `save` while a message is being handled
-([messaging](../messaging/README.md)).
+([messaging](../messaging/README.md)), so a save rejects with `TypeError`, storing nothing, when a recorded event
+is frozen.
 
 In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. `apply`
 throws `RangeError` for any other version, before changing anything. The event store takes a stream's version
