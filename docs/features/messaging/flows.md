@@ -123,7 +123,8 @@ What the code does when an event handler throws
 - The remaining handlers **of that event** do not run: the loop `await`s each handler and lets the error escape.
 - Every **later event of the batch** does not run either: one event stops the whole `publish`.
 - The error reaches the caller as-is. With `InMemoryWriteRepository`, `clearDomainEvents()` never runs, so the
-  stored aggregate still holds its events. A second `save` of that same instance publishes them again.
+  stored aggregate still holds its events. A second `save` of that same instance publishes them again
+  ([how to recover the events](../aggregates-and-events/README.md#when-a-publish-fails-after-a-save)).
 - An event nobody subscribes to is accepted and ignored (`publish` resolves `undefined`).
 - Delivery order is: events in the given order, and within an event, handlers in subscription order, one at a
   time. There is no isolation between handlers and no dead-letter path.

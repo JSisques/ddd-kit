@@ -33,7 +33,7 @@ sequenceDiagram
         R->>B: publish(peekDomainEvents())
         alt a handler throws
             B-->>R: rejects
-            R-->>H: error, aggregate stays stored and keeps its events
+            R-->>H: error, aggregate stays stored and keeps its events for another save
         else all handlers succeed
             B-->>R: resolved
             R->>R: aggregate.clearDomainEvents()
@@ -47,6 +47,8 @@ version, stages the snapshot and clears the events. The outermost run stores it 
 afterwards: see [Run a command in a unit of work](#run-a-command-in-a-unit-of-work).
 
 The instance takes the stored version, so it can be changed and saved again without a reload.
+
+If the publish fails, see [how to recover the events](README.md#when-a-publish-fails-after-a-save).
 
 On a conflict the caller reloads and retries, or gives up. `findById` builds a new instance with `fromSnapshot`,
 or returns `null`. `save` makes one attempt. Retries are in [resilience](../resilience/README.md), and reliable
