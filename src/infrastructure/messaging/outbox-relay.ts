@@ -23,11 +23,13 @@ const DEFAULT_RETRY_POLICY = (): RetryPolicy =>
  *
  * Ordering: one `relay()` publishes in append order and never publishes an entry while an earlier one
  * is still pending. A dead-lettered message is the only gap; replaying it later publishes it out of
- * order. Overlapping `relay()` calls have no ordering guarantee.
+ * order. A `relay()` called while another runs on the same instance joins it. Two instances over the same
+ * outbox are not coordinated: they can publish an entry twice and out of order.
  */
 export class OutboxRelay {
   private readonly retryPolicy: RetryPolicy;
   private readonly deadLetterQueue: IDeadLetterQueue | undefined;
+  private running: Promise<void> | undefined;
 
   constructor(
     private readonly outbox: IOutbox,
@@ -43,9 +45,17 @@ export class OutboxRelay {
    * Publishes every pending entry in append order: success marks the entry sent; a rejected message
    * is recorded in the dead letter queue and discarded. Rejects with the last error, leaving the
    * remaining entries pending, when a publication fails for any other reason or no dead letter queue
-   * is configured.
+   * is configured. A call made while another one runs settles with it, and an entry appended meanwhile
+   * may have to wait for the next relay.
    */
-  async relay(): Promise<void> {
+  relay(): Promise<void> {
+    this.running ??= this.relayPending().finally(() => {
+      this.running = undefined;
+    });
+    return this.running;
+  }
+
+  private async relayPending(): Promise<void> {
     const pending = await this.outbox.readPending();
     for (const entry of pending) {
       let attempts = 0;
