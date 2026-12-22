@@ -74,4 +74,12 @@ describe('validateInput', () => {
       { pointer: '#/a~1b/c~0d/e%20f/Symbol(g)', detail: 'bad' },
     ]);
   });
+
+  it('replaces a lone surrogate, which a URI cannot carry, instead of failing', async () => {
+    const schema = failing([{ message: 'unknown key', path: ['\ud800', 'ok'] }]);
+
+    await expect(issuesOf(validateInput(schema, JSON.parse('{"\\ud800":"x"}')))).resolves.toEqual([
+      { pointer: '#/%EF%BF%BD/ok', detail: 'unknown key' },
+    ]);
+  });
 });
