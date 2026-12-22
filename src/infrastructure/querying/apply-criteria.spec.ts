@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
+import type { IFilter } from '../../domain/querying/filter/filter.js';
 import { applyCriteria } from './apply-criteria.js';
 
 interface IBook {
@@ -135,6 +136,39 @@ describe('applyCriteria', () => {
 
     expect(sorted('asc')).toEqual([9n, 10n, 100n]);
     expect(sorted('desc')).toEqual([100n, 10n, 9n]);
+  });
+
+  describe('with NaN and invalid dates', () => {
+    const rows = [1, Number.NaN, 9].map((n) => ({ n, at: new Date(n) }));
+    const matching = (filter: IFilter): number[] =>
+      applyCriteria(rows, new Criteria({ filters: [filter] })).items.map((row) => row.n);
+
+    it.each([
+      ['gt', [9]],
+      ['gte', [9]],
+      ['lt', [1]],
+      ['lte', [1]],
+    ] as const)('never matches them with %s', (operator, expected) => {
+      expect(matching({ field: 'n', operator, value: 5 })).toEqual(expected);
+      expect(matching({ field: 'at', operator, value: new Date(5) })).toEqual(expected);
+    });
+
+    it.each(['gt', 'gte', 'lt', 'lte'] as const)('matches nothing with %s NaN', (operator) => {
+      expect(matching({ field: 'n', operator, value: Number.NaN })).toEqual([]);
+      expect(matching({ field: 'at', operator, value: new Date(Number.NaN) })).toEqual([]);
+    });
+
+    it.each([
+      ['asc', [0, 1, 2, 3, 5, Number.NaN, Number.NaN]],
+      ['desc', [5, 3, 2, 1, 0, Number.NaN, Number.NaN]],
+    ] as const)('sorts them last, like missing values, in %s order', (direction, expected) => {
+      const unsorted = [3, Number.NaN, 1, 5, Number.NaN, 2, 0].map((n) => ({ n, at: new Date(n) }));
+
+      for (const field of ['n', 'at']) {
+        const { items } = applyCriteria(unsorted, new Criteria({ sorts: [{ field, direction }] }));
+        expect(items.map((row) => row.n)).toEqual(expected);
+      }
+    });
   });
 
   it('paginates after filtering and sorting, and counts every match', () => {

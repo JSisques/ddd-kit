@@ -115,7 +115,7 @@ the constructors and in `toPageViewModel` (`src/domain/querying/criteria/criteri
 |---|---|---|
 | `eq` | `Object.is(actual, value)` | Also matches when the item has no value (`undefined`) and the filter is `null`; dates compare by `getTime()` |
 | `neq` | the negation of `eq` | Includes items where the field is missing or `null` and the value is not `null` |
-| `gt`, `gte`, `lt`, `lte` | ordered comparison of `number` or `string` | Values of different types (after dates become numbers), or `null`/`undefined` on either side, never match |
+| `gt`, `gte`, `lt`, `lte` | ordered comparison of `number` or `string` | Values of different types (after dates become numbers), or `null`, `undefined`, `NaN` or an invalid date on either side, never match |
 | `in` | the value appears in the list | `FilterValue` allows only strings and numbers inside the list, so an item with `null` never matches; an empty list matches nothing |
 | `contains` | `actual.includes(value)` | Case-sensitive, and only when both sides are strings |
 
@@ -125,7 +125,7 @@ Dates are normalized to their epoch milliseconds before any comparison (`normali
 
 `compareForSort` (`src/infrastructure/querying/apply-criteria.ts`):
 
-- `null` and `undefined` go **last in both directions**.
+- `null`, `undefined`, `NaN` and invalid dates go **last in both directions**.
 - Values of the same primitive type compare directly; a `Date` compares by time.
 - Values of different types fall back to comparing `String(value)`; the filter step does **not** do that, it
   requires the same type.
