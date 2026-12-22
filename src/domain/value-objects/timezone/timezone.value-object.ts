@@ -4,6 +4,9 @@ import { InvalidTimezoneException } from './invalid-timezone.exception.js';
 /**
  * IANA timezone: trimmed before validation, case-sensitive, and kept as written (an alias such as
  * `Etc/UTC` is not replaced by its canonical zone). Zones are the ones the runtime's `Intl` knows.
+ *
+ * `Intl` cannot confirm the case of an alias, so an alias in the wrong case (`US/PACIFIC`) is accepted,
+ * and it is a different value from `US/Pacific`. Which names are aliases depends on the runtime.
  */
 export class TimezoneValueObject extends ValueObject<string> {
   // Every segment of a zone name starts with a capital. Intl ignores case and also takes UTC offsets
@@ -32,7 +35,8 @@ export class TimezoneValueObject extends ValueObject<string> {
 
     try {
       const { timeZone } = new Intl.DateTimeFormat('en', { timeZone: timezone }).resolvedOptions();
-      // An alias resolves to another name; the same name in another case ('EUROPE/MADRID') is a wrong spelling.
+      // The same name in another case ('EUROPE/MADRID') is a wrong spelling. An alias resolves to another
+      // name, so its case cannot be checked.
       return timeZone === timezone || timeZone.toLowerCase() !== timezone.toLowerCase();
     } catch {
       return false;
