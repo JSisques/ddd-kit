@@ -1,11 +1,10 @@
 import type { IEventBus } from '../../application/events/event-bus.js';
-import type { IHandledMessage } from '../../application/execution-context/execution-context.js';
 import { currentHandledMessage, runWithMessage } from '../../application/execution-context/execution-context-store.js';
 import type { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
-import type { DomainEvent } from '../../domain/events/domain-event.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import type { IWriteRepository } from '../../domain/repositories/write.repository.js';
 import type { ValueObject } from '../../domain/value-objects/value-object.js';
+import { stampEventEnvelopes } from '../execution-context/stamp-event-envelopes.js';
 import type { InMemoryUnitOfWork, UnitOfWorkChange } from '../persistence/in-memory-unit-of-work.js';
 import { type IStagedChange, stagedValues } from '../persistence/staged-values.js';
 import { storageKey } from './storage-key.js';
@@ -19,20 +18,6 @@ export interface IInMemoryWriteRepositoryOptions<TAggregate, TSnapshot> {
   fromSnapshot(snapshot: TSnapshot, version: number): TAggregate;
   /** Holds the writes made inside its runs until they commit. Without it they apply at once. */
   unitOfWork?: InMemoryUnitOfWork;
-}
-
-/**
- * Stamps the envelope of a recorded event with the ambient handled message: the event takes the
- * context's `correlationId` and the handled message's id as `causationId`. A context that does not
- * travel with a bus dispatch has no message id, so it leaves the event's `causationId` as it was
- * recorded. The envelope fields are readonly by design (an event keeps the envelope it was recorded
- * with), so this contained cast is the single place in the kit that rewrites a recorded event, and
- * it only runs while a message is being handled.
- */
-function stampEventEnvelope(event: DomainEvent, handled: IHandledMessage): void {
-  const envelope = event as { correlationId: string; causationId: string | null };
-  envelope.correlationId = handled.context.correlationId;
-  if (handled.messageId !== null) envelope.causationId = handled.messageId;
 }
 
 interface IStored<TSnapshot> {
@@ -89,9 +74,7 @@ export class InMemoryWriteRepository<
     const next = { snapshot: this.options.toSnapshot(aggregate), version: storedVersion + 1 };
     const events = aggregate.peekDomainEvents();
     const handled = currentHandledMessage();
-    if (handled !== undefined) {
-      for (const event of events) stampEventEnvelope(event, handled);
-    }
+    stampEventEnvelopes(events, handled);
     if (unitOfWork === undefined || pending === undefined) {
       this.stored.set(key, next);
       aggregate.restoreVersion(next.version);
