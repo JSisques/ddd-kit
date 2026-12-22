@@ -19,7 +19,7 @@ status: current
 
 | Tool | Version | Source |
 |---|---|---|
-| Node.js | `^20.19.0 \|\| ^22.13.0 \|\| >=24` (CI uses 26) | `package.json:engines`, `.github/workflows/ci.yml` |
+| Node.js | `^20.19.0 \|\| ^22.13.0 \|\| >=24` (CI uses 26, and the lowest version of each line) | `package.json:engines`, `.github/workflows/ci.yml` |
 | pnpm | `12.30.1` | `package.json:packageManager` |
 
 ## Install and check
@@ -31,7 +31,9 @@ pnpm check
 
 `pnpm check` is what CI runs (`.github/workflows/ci.yml`). It chains the scripts below in order and stops at the first failure.
 
-CI also runs it in the `check-graphql-16` job, once with `graphql` 16.9.0 (the lower bound of the peer range) and once with the latest 16.x; the `check` job uses the installed 17.x. To reproduce it, run `pnpm add -D graphql@16.9.0` and `pnpm check`, then restore `package.json` and `pnpm-lock.yaml`.
+CI also runs it in the `check-node` job, on Node 20.19.0, 22.13.0 and 24.0.0: the lowest version of each line in `engines`. Change its matrix when `engines` changes.
+
+It runs in the `check-graphql-16` job too, once with `graphql` 16.9.0 (the lower bound of the peer range) and once with the latest 16.x; the `check` job uses the installed 17.x. To reproduce it, run `pnpm add -D graphql@16.9.0` and `pnpm check`, then restore `package.json` and `pnpm-lock.yaml`.
 
 | Script | Command | Does |
 |---|---|---|

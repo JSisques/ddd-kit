@@ -38,7 +38,7 @@ flowchart LR
 |---|---|---|---|
 | Consuming application | Imports the layers it needs | `pnpm add @jsisques/ddd-kit`, ESM imports by subpath | `package.json:exports`, `README.md` "Install" |
 | npm registry | Distributes the package; only `dist` is shipped | `npm publish --access public` through trusted publishing | `package.json:files`, `.github/workflows/publish.yml` |
-| GitHub Actions | Runs `pnpm check` on every PR and push to `main` (also against graphql 16), scans the code with CodeQL on the same events and weekly, cuts releases, publishes | `ci.yml`, `codeql.yml`, `release-please.yml`, `publish.yml` | `.github/workflows/` |
+| GitHub Actions | Runs `pnpm check` on every PR and push to `main` (also on the lowest supported Node.js versions and against graphql 16), scans the code with CodeQL on the same events and weekly, cuts releases, publishes | `ci.yml`, `codeql.yml`, `release-please.yml`, `publish.yml` | `.github/workflows/` |
 | `uuid` | The only runtime dependency | npm dependency `^14.0.3` | `package.json:dependencies`, `src/domain/value-objects/uuid/generate-uuid-v7.ts` |
 | `graphql` | Needed only by `@jsisques/ddd-kit/graphql` | Optional peer dependency `^16.9.0 \|\| ^17.0.0` | `package.json:peerDependencies` |
 | `@modelcontextprotocol/sdk` | Needed only by `@jsisques/ddd-kit/mcp` | Optional peer dependency `^1.32.3` | `package.json:peerDependencies` |
