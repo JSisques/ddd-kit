@@ -46,7 +46,8 @@ export interface IToProblemDetailsOptions {
 
 /**
  * Describes anything thrown as RFC 9457 problem details. The status comes from the registry. Below 500
- * the exception message is the `detail`; from 500 on, the detail is generic so internals do not leak.
+ * the exception message is the `detail` and an invalid request lists its `errors`; from 500 on, the
+ * detail is generic and `errors` is left out, so internals do not leak.
  * Anything that is not a kit exception is a 500 with code `INTERNAL_ERROR`.
  */
 export function toProblemDetails(error: unknown, options: IToProblemDetailsOptions): IProblemDetails {
@@ -60,6 +61,6 @@ export function toProblemDetails(error: unknown, options: IToProblemDetailsOptio
     detail: known && status < 500 ? error.message : HIDDEN_DETAIL,
     ...(options.instance === undefined ? {} : { instance: options.instance }),
     code,
-    ...(error instanceof InvalidRequestException ? { errors: error.issues } : {}),
+    ...(error instanceof InvalidRequestException && status < 500 ? { errors: error.issues } : {}),
   };
 }
