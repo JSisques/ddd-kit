@@ -189,6 +189,8 @@ const registry = new McpToolRegistry(commandBus, queryBus);
 registry.register<string>({
   name: 'place-order',
   description: 'Places an order',
+  // Optional, sent in tools/list so the model knows the arguments. The kit does not validate against it.
+  inputSchema: { type: 'object', properties: { sku: { type: 'string' } }, required: ['sku'] },
   // May be async: invalid input fails the call with INVALID_REQUEST and nothing is dispatched.
   createMessage: async (input) => new PlaceOrder((await validateInput(placeOrderSchema, input)).sku),
 });

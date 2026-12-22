@@ -96,6 +96,32 @@ describe('registerMcpTools', () => {
     ]);
   });
 
+  it('sends the input schema of a tool, and any object for a tool without one', async () => {
+    const inputSchema = {
+      type: 'object' as const,
+      properties: { sku: { type: 'string', description: 'Stock keeping unit' } },
+      required: ['sku'],
+      additionalProperties: false,
+    };
+    const registry = new McpToolRegistry(new StubCommandBus(), new StubQueryBus());
+    registry.register<string>({
+      name: 'place-order',
+      description: 'Places an order',
+      inputSchema,
+      createMessage: () => new PlaceOrder('book'),
+    });
+    registry.register<string>({
+      name: 'cancel-order',
+      description: 'Cancels an order',
+      createMessage: () => new PlaceOrder('book'),
+    });
+
+    const client = await connectPair(registry);
+
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.inputSchema)).toStrictEqual([inputSchema, { type: 'object' }]);
+  });
+
   it('routes a tools/call through the registry to the command bus and returns the serialized result', async () => {
     const commandBus = new StubCommandBus('order-1');
     const registry = new McpToolRegistry(commandBus, new StubQueryBus());

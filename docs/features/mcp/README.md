@@ -59,16 +59,17 @@ flowchart TB
 
 | Component | Responsibility | Code |
 |---|---|---|
-| `IMcpTool` | A tool the application writes: name, description, how to build the command or query from the arguments, and optionally how to serialize the result | `src/transport/mcp/tool-registry.ts:IMcpTool` |
+| `IMcpTool` | A tool the application writes: name, description, optionally an input schema, how to build the command or query from the arguments, and optionally how to serialize the result | `src/transport/mcp/tool-registry.ts:IMcpTool` |
 | `McpToolRegistry` | Holds the tools, rejects a blank or repeated name, and dispatches a `Command` to the command bus and anything else to the query bus | `src/transport/mcp/tool-registry.ts:McpToolRegistry` |
-| `IMcpToolInfo` | What `list()` returns per tool: name and description | `src/transport/mcp/tool-registry.ts:IMcpToolInfo` |
+| `IMcpToolInfo` | What `list()` returns per tool: name, description and, when declared, input schema | `src/transport/mcp/tool-registry.ts:IMcpToolInfo` |
 | `registerMcpTools` | Sets the `tools/list` and `tools/call` handlers on the SDK `Server`; without a status registry it uses the kit's own codes | `src/transport/mcp/server-bridge.ts:registerMcpTools` |
 | `toMcpErrorResult` | Maps a thrown value to a result with `isError: true` ([errors](../errors/README.md)) | `src/transport/mcp/mcp-error.ts:toMcpErrorResult` |
 
 ## Input
 
-`tools/list` advertises every tool with the input schema `{ type: 'object' }`, so a client learns nothing about
-a tool's arguments beyond its description. The bridge does not validate them: `createMessage` receives them as
+`tools/list` advertises the `inputSchema` of each tool, a JSON Schema with `type: 'object'` at its root. A tool
+without one is announced as `{ type: 'object' }`, so a client learns nothing about its arguments beyond its
+description. Neither the bridge nor the registry validates the arguments against the schema: `createMessage` receives them as
 `unknown` (an empty object when the call has none) and has to check them itself. It may return the message or a
 promise of it, which the registry awaits before dispatching, so it can use `validateInput`
 (`src/transport/validation/validate-input.ts`):
@@ -93,8 +94,6 @@ Invalid input then fails the call with `INVALID_REQUEST`, and nothing is dispatc
 
 ## Open questions
 
-- A tool cannot declare an input schema. Should `IMcpTool` allow it?
-  `TBD (owner: Javier Plaza Sisqués)`
 - The registry dispatches without an execution context, and the bridge authenticates nothing. How should a tool
   call get its user and tenant? `TBD (owner: Javier Plaza Sisqués)`
 - An `InvalidRequestException` reaches the client without its issues, only its message. Should the result carry
