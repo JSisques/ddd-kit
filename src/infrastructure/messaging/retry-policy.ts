@@ -1,10 +1,15 @@
+import { assertTimerDelay } from '../resilience/assert-timer-delay.js';
+
 /** Options that configure a {@link RetryPolicy}. */
 export interface IRetryPolicyOptions {
   /** Total number of attempts, including the first one. Must be an integer >= 1. */
   readonly maxAttempts: number;
   /** Delay in milliseconds before the first retry; each later retry doubles it. Must be a number > 0. */
   readonly baseDelayMs: number;
-  /** Upper bound in milliseconds for the exponential growth. Must be a number > 0 and >= `baseDelayMs`. */
+  /**
+   * Upper bound in milliseconds for the exponential growth. Must be a number > 0, >= `baseDelayMs`
+   * and <= 2147483647, the longest delay a timer can hold.
+   */
   readonly maxDelayMs: number;
   /** Fraction in [0, 1) of the delay that jitter removes at random. Defaults to 0.5 (equal jitter). */
   readonly jitterRatio?: number;
@@ -99,6 +104,7 @@ function validateRetryPolicyOptions(options: IRetryPolicyOptions): void {
   if (typeof maxDelayMs !== 'number' || !Number.isFinite(maxDelayMs) || maxDelayMs <= 0) {
     throw new Error('RetryPolicy requires maxDelayMs to be a number > 0');
   }
+  assertTimerDelay('RetryPolicy requires maxDelayMs', maxDelayMs);
   if (maxDelayMs < baseDelayMs) {
     throw new Error('RetryPolicy requires maxDelayMs to be >= baseDelayMs');
   }
