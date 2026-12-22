@@ -8,10 +8,14 @@ export interface IUuidValueObjectOptions {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-([1-8])[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Validates format only. Generating UUIDs is out of scope. */
+/**
+ * Validates format only. Generating UUIDs is out of scope. The value is stored in lowercase, as RFC 9562
+ * writes UUIDs, so the same UUID in another case is the same identity.
+ */
 export class UuidValueObject extends ValueObject<string, IUuidValueObjectOptions> {
   constructor(value: string, options: IUuidValueObjectOptions = {}) {
-    super(value, options);
+    // Input that is not a string reaches validate(), which rejects it with the typed exception.
+    super(typeof value === 'string' ? value.toLowerCase() : value, options);
   }
 
   get value(): string {

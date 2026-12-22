@@ -24,7 +24,7 @@ Input is stored as given.
 | `BooleanValueObject` | none | A boolean | the boolean | `INVALID_BOOLEAN` |
 | `DateValueObject` | `min?`, `max?` | A valid `Date` within the inclusive bounds. Copied on the way in and out | ISO 8601 string | `INVALID_DATE` |
 | `EnumValueObject<T>` | `values` (required, non-empty, unique) | One of `values` | the value | `INVALID_ENUM` |
-| `UuidValueObject` | `version?` (1 to 8) | RFC 9562 text form with version 1 to 8 and variant `8`-`b`, in either case; the given version if set. The nil UUID is rejected | the string as given | `INVALID_UUID` |
+| `UuidValueObject` | `version?` (1 to 8) | RFC 9562 text form with version 1 to 8 and variant `8`-`b`, in either case; the given version if set. The nil UUID is rejected | the string in lowercase | `INVALID_UUID` |
 
 ## Web and file value objects
 
