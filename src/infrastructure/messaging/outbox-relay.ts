@@ -39,8 +39,10 @@ export class OutboxRelay {
   /**
    * Publishes every pending entry in append order: success marks the entry sent; a rejected message
    * is recorded in the dead letter queue and discarded. Rejects with the last error, leaving the
-   * remaining entries pending, when a publication fails for any other reason. A call made while another
-   * one runs settles with it, and an entry appended meanwhile may have to wait for the next relay.
+   * remaining entries pending, when a publication fails for any other reason, and with an
+   * `AggregateError` of the rejection and the queue's error when the dead letter cannot be
+   * recorded. A call made while another one runs settles with it, and an entry appended meanwhile may
+   * have to wait for the next relay.
    */
   relay(): Promise<void> {
     this.running ??= this.relayPending().finally(() => {
@@ -65,7 +67,14 @@ export class OutboxRelay {
         }
       });
       if (rejection !== undefined) {
-        await this.deadLetterQueue.record({ event: entry.event, lastError: rejection, attempts });
+        try {
+          await this.deadLetterQueue.record({ event: entry.event, lastError: rejection, attempts });
+        } catch (error) {
+          throw new AggregateError(
+            [rejection, error],
+            'OutboxRelay: a rejected message could not be recorded in the dead letter queue',
+          );
+        }
         await this.outbox.discard(entry.id);
         continue;
       }
