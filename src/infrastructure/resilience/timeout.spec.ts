@@ -188,4 +188,16 @@ describe('Timeout with an external signal', () => {
     await expect(pending).rejects.toThrow('caller cancelled');
     expect(captured.signal?.aborted).toBe(true);
   });
+
+  it('rejects with the reason of a signal that was already aborted, without running the work', async () => {
+    const timeout = new Timeout({ timeoutMs: 10_000, signal: AbortSignal.abort(new Error('caller cancelled')) });
+    let runs = 0;
+
+    await expect(timeout.execute(async () => {
+      runs += 1;
+      return 'ok';
+    })).rejects.toThrow('caller cancelled');
+
+    expect(runs).toBe(0);
+  });
 });
