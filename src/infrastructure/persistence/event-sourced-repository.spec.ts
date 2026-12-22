@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { IClock } from '../../application/clock/clock.js';
+import { runWithMessage } from '../../application/execution-context/execution-context-store.js';
 import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
 import { EventSourcedAggregateRoot } from '../../domain/aggregate-root/event-sourced-aggregate-root.js';
 import type { ISnapshotStore } from '../../domain/events/snapshot-store.js';
@@ -160,6 +161,35 @@ describe('EventSourcedRepository', () => {
     expect((await eventStore.readAll(0)).map((stored) => stored.position)).toEqual([1, 2, 3]);
     expect(reloaded?.peekDomainEvents()).toEqual([]);
     expect(reloaded?.version).toBe(3);
+  });
+
+  it('stamps the recorded events with the context of the handled message before appending them', async () => {
+    const { repository, eventStore } = setup();
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+    counter.incrementBy(2);
+    const context = { correlationId: 'corr-1', causationId: null, userId: null, tenantId: null };
+
+    await runWithMessage({ context, messageId: 'message-1' }, () => repository.save(counter));
+
+    const stored = await eventStore.read(COUNTER_STREAM, 0);
+    expect(stored.map(({ correlationId, causationId }) => ({ correlationId, causationId }))).toEqual([
+      { correlationId: 'corr-1', causationId: 'message-1' },
+      { correlationId: 'corr-1', causationId: 'message-1' },
+    ]);
+  });
+
+  it('leaves the envelope of the recorded events as it was outside any handled message', async () => {
+    const { repository, eventStore } = setup();
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+    const recorded = counter.peekDomainEvents().map((event) => event.correlationId);
+
+    await repository.save(counter);
+
+    const stored = await eventStore.read(COUNTER_STREAM, 0);
+    expect(stored.map((event) => event.correlationId)).toEqual(recorded);
+    expect(stored[0]?.causationId).toBeNull();
   });
 
   it('surfaces the store VersionConflictException on a stale save and leaves the stored stream and recorded events unchanged', async () => {
