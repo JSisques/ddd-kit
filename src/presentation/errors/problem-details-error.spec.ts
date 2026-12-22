@@ -77,6 +77,14 @@ describe('toProblemDetailsError', () => {
     },
   );
 
+  it.each([200, 0, 399, 600, 404.5, Number.NaN])('ignores the status %s of the body, which is not an error status', (status) => {
+    expect(toProblemDetailsError({ code: 'X', status }, 500)).toMatchObject({ code: 'X', status: 500 });
+  });
+
+  it.each([400, 599])('takes the error status %s of the body over the one of the response', (status) => {
+    expect(toProblemDetailsError({ code: 'X', status }, 502).status).toBe(status);
+  });
+
   it('ignores malformed entries in errors', () => {
     const error = toProblemDetailsError(
       { status: 400, code: 'INVALID_REQUEST', errors: [{ pointer: '#/a' }, 'x', { detail: 'no target' }] },
