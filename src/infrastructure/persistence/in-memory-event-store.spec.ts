@@ -141,6 +141,16 @@ describe('InMemoryEventStore', () => {
     expect(all.map((stored) => stored.position)).toEqual([1, 2, 3]);
   });
 
+  it('readAll returns frozen records, so a reader cannot change the global order', async () => {
+    const store = new InMemoryEventStore();
+    await store.append(STREAM, [event(1, 1)], 0);
+    const [record] = await store.readAll(0);
+
+    expect(() => Object.assign(record as IStoredEvent, { position: 99 })).toThrow(TypeError);
+
+    expect((await store.readAll(0)).map((stored) => stored.position)).toEqual([1]);
+  });
+
   it('readAll returns only the stored events after afterPosition, excluding the event at that position', async () => {
     const store = new InMemoryEventStore();
     await store.append('orders-1', [event(1, 1)], 0);
