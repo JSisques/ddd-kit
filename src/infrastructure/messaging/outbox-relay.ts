@@ -16,8 +16,8 @@ const DEFAULT_RETRY_POLICY = (): RetryPolicy =>
  * depends on the failure:
  *
  * - `MessageRejectedException`: the message itself cannot be published. It is not retried; it goes to
- *   the dead letter queue, the entry is discarded and the relay goes on with the next one. Without a
- *   dead letter queue it is handled like any other failure, because dropping it would swallow it.
+ *   the dead letter queue, the entry is discarded and the relay goes on with the next one. That is why
+ *   the queue is required: without one the message would block every entry behind it, or be swallowed.
  * - Any other failure, once the attempts run out, is taken for an outage: `relay()` stops and rejects
  *   with the last error, and that entry and the ones behind it stay pending for the next relay.
  *
@@ -27,26 +27,20 @@ const DEFAULT_RETRY_POLICY = (): RetryPolicy =>
  * outbox are not coordinated: they can publish an entry twice and out of order.
  */
 export class OutboxRelay {
-  private readonly retryPolicy: RetryPolicy;
-  private readonly deadLetterQueue: IDeadLetterQueue | undefined;
   private running: Promise<void> | undefined;
 
   constructor(
     private readonly outbox: IOutbox,
     private readonly publisher: IMessagePublisher,
-    retryPolicy: RetryPolicy = DEFAULT_RETRY_POLICY(),
-    deadLetterQueue?: IDeadLetterQueue,
-  ) {
-    this.retryPolicy = retryPolicy;
-    this.deadLetterQueue = deadLetterQueue;
-  }
+    private readonly deadLetterQueue: IDeadLetterQueue,
+    private readonly retryPolicy: RetryPolicy = DEFAULT_RETRY_POLICY(),
+  ) {}
 
   /**
    * Publishes every pending entry in append order: success marks the entry sent; a rejected message
    * is recorded in the dead letter queue and discarded. Rejects with the last error, leaving the
-   * remaining entries pending, when a publication fails for any other reason or no dead letter queue
-   * is configured. A call made while another one runs settles with it, and an entry appended meanwhile
-   * may have to wait for the next relay.
+   * remaining entries pending, when a publication fails for any other reason. A call made while another
+   * one runs settles with it, and an entry appended meanwhile may have to wait for the next relay.
    */
   relay(): Promise<void> {
     this.running ??= this.relayPending().finally(() => {
@@ -71,7 +65,6 @@ export class OutboxRelay {
         }
       });
       if (rejection !== undefined) {
-        if (this.deadLetterQueue === undefined) throw rejection;
         await this.deadLetterQueue.record({ event: entry.event, lastError: rejection, attempts });
         await this.outbox.discard(entry.id);
         continue;
