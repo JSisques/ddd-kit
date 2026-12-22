@@ -46,6 +46,20 @@ new OrderPlaced(clock.now(), order.id.value, 'Order', order.version + 1);
 
 `aggregateVersion` is the version the aggregate has after the event, so a new event carries `version + 1`.
 
+TypeScript compares types by structure, so two ids that extend `UuidValueObject` are the same type unless each one declares a brand. `declare` leaves nothing in the compiled code:
+
+```ts
+class OrderId extends UuidValueObject {
+  protected declare readonly brand: 'OrderId';
+}
+
+class UserId extends UuidValueObject {
+  protected declare readonly brand: 'UserId';
+}
+
+const id: OrderId = new UserId(value); // does not compile
+```
+
 Composite value-object primitives must be declared with a `type` alias: an `interface` has no index signature and is rejected by `ValueObjectPrimitives`.
 
 ## Application

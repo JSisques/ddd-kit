@@ -55,6 +55,10 @@ flowchart TB
 with `Object.is`: directly for a scalar, element by element for an array and key by key for a flat record. So `0`
 and `-0` differ. `toPrimitives()` can't return nested structures, which is why `JsonValueObject` returns a string.
 
+`equals` tells classes apart at runtime, but the compiler does not: two subclasses with the same members are the same
+type. Give each id class a brand, `protected declare readonly brand: 'OrderId';`, so that passing a `UserId` where
+an `OrderId` is expected does not compile.
+
 ## Depends on / used by
 
 - Uses the `uuid` package (`generateUuidV7` only) and the runtime's `Intl` (locale and timezone).
