@@ -67,23 +67,23 @@ export class Timeout {
       }, this.timeoutMs);
     });
 
-    const races: Array<Promise<T>> = [work(signal), timeoutPromise];
     const externalSignal = this.signal;
     let onExternalAbort: (() => void) | undefined;
-    if (externalSignal !== undefined) {
-      races.push(
-        new Promise<never>((_resolve, reject) => {
-          if (externalSignal.aborted) {
-            reject(externalSignal.reason);
-            return;
-          }
-          onExternalAbort = () => reject(externalSignal.reason);
-          externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-        }),
-      );
-    }
-
     try {
+      // Inside the try: work that throws before returning a promise must clear the timer too.
+      const races: Array<Promise<T>> = [work(signal), timeoutPromise];
+      if (externalSignal !== undefined) {
+        races.push(
+          new Promise<never>((_resolve, reject) => {
+            if (externalSignal.aborted) {
+              reject(externalSignal.reason);
+              return;
+            }
+            onExternalAbort = () => reject(externalSignal.reason);
+            externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+          }),
+        );
+      }
       return await Promise.race(races);
     } finally {
       if (timer !== undefined) {

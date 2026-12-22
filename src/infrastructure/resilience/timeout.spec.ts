@@ -98,6 +98,23 @@ describe('Timeout cutting slow calls (S1)', () => {
     })).rejects.toThrow('boom');
   });
 
+  it('leaves no unhandled rejection behind when the work throws synchronously', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await expect(new Timeout({ timeoutMs: 10 }).execute(() => {
+        throw new Error('sync');
+      })).rejects.toThrow('sync');
+      await sleep(30);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+    expect(unhandled).toEqual([]);
+  });
+
   it('does not let a late settlement rescue a call the timeout already cut', async () => {
     const timeout = new Timeout({ timeoutMs: 10 });
     await expect(timeout.execute(async () => {
