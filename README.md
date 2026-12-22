@@ -60,7 +60,7 @@ class UserId extends UuidValueObject {
 const id: OrderId = new UserId(value); // does not compile
 ```
 
-Composite value-object primitives must be declared with a `type` alias: an `interface` has no index signature and is rejected by `ValueObjectPrimitives`.
+The primitives of a value object can be scalars, `null`, and arrays and records of them at any depth. Composite value-object primitives must be declared with a `type` alias: an `interface` has no index signature and is rejected by `ValueObjectPrimitives`.
 
 ## Application
 

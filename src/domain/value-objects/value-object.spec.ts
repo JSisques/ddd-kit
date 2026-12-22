@@ -81,6 +81,49 @@ describe('ValueObject with array primitives', () => {
   });
 });
 
+// A composite with an optional field, another composite inside and a list of records.
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+type AddressPrimitives = {
+  street: string;
+  extra: string | null;
+  location: { x: number; y: number };
+  contacts: { name: string; phones: string[] }[];
+};
+
+class Address extends ValueObject<AddressPrimitives> {
+  protected validate(): void {}
+
+  toPrimitives(): AddressPrimitives {
+    return this._value;
+  }
+}
+
+describe('ValueObject with null and nested primitives', () => {
+  const address = (changes: Partial<AddressPrimitives> = {}): Address =>
+    new Address({
+      street: 'Main',
+      extra: null,
+      location: { x: 1, y: 2 },
+      contacts: [{ name: 'ana', phones: ['1', '2'] }],
+      ...changes,
+    });
+
+  it('is equal when every nested field is equal', () => {
+    expect(address().equals(address())).toBe(true);
+    expect(address({ location: { y: 2, x: 1 } }).equals(address())).toBe(true);
+  });
+
+  it.each<[string, Partial<AddressPrimitives>]>([
+    ['null and a text', { extra: '' }],
+    ['a field of a nested record', { location: { x: 1, y: 3 } }],
+    ['the length of a list', { contacts: [] }],
+    ['a value inside a list of records', { contacts: [{ name: 'ana', phones: ['1', '3'] }] }],
+  ])('is not equal when they differ in %s', (_label, changes) => {
+    expect(address(changes).equals(address())).toBe(false);
+    expect(address().equals(address(changes))).toBe(false);
+  });
+});
+
 describe('ValueObject with composite primitives', () => {
   it('is equal when every field of the primitives is equal', () => {
     expect(new Point({ x: 1, y: 2 }).equals(new Point({ x: 1, y: 2 }))).toBe(true);
