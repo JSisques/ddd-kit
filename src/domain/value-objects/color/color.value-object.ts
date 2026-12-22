@@ -1,3 +1,4 @@
+import { textOrEmpty } from '../text-or-empty.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidColorException } from './invalid-color.exception.js';
 
@@ -31,8 +32,8 @@ export class ColorValueObject extends ValueObject<string> {
   ];
 
   constructor(value: string) {
-    // Nullish input coerces to '' so validation fails with the empty-color error instead of a TypeError.
-    super((value ?? '').trim().toLowerCase());
+    // Input that is not a string becomes '' so validation fails with the empty-color error instead of a TypeError.
+    super(textOrEmpty(value).trim().toLowerCase());
   }
 
   get value(): string {

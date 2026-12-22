@@ -1,3 +1,4 @@
+import { textOrEmpty } from '../text-or-empty.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidSlugException } from './invalid-slug.exception.js';
 
@@ -7,8 +8,8 @@ export class SlugValueObject extends ValueObject<string> {
   private static readonly MAX_LENGTH = 100;
 
   constructor(value: string) {
-    // Nullish input coerces to '' so validation fails with the empty-slug error instead of a TypeError.
-    super((value ?? '').trim());
+    // Input that is not a string becomes '' so validation fails with the empty-slug error instead of a TypeError.
+    super(textOrEmpty(value).trim());
   }
 
   get value(): string {

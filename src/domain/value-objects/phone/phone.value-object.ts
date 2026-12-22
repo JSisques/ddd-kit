@@ -1,3 +1,4 @@
+import { textOrEmpty } from '../text-or-empty.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidPhoneException } from './invalid-phone.exception.js';
 
@@ -12,8 +13,8 @@ export class PhoneValueObject extends ValueObject<string> {
   private static readonly TRUNK_PREFIX = /\(\s*0\s*\)/;
 
   constructor(value: string) {
-    // Nullish input coerces to '' so validation fails with the format error instead of a TypeError.
-    super(PhoneValueObject.normalize(value ?? ''));
+    // Input that is not a string becomes '' so validation fails with the format error instead of a TypeError.
+    super(PhoneValueObject.normalize(textOrEmpty(value)));
   }
 
   get value(): string {

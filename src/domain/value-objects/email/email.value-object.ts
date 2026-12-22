@@ -1,11 +1,12 @@
+import { textOrEmpty } from '../text-or-empty.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidEmailException } from './invalid-email.exception.js';
 
 /** Email address: lowercased and trimmed before validation, with nestjs-kit's rules. */
 export class EmailValueObject extends ValueObject<string> {
   constructor(value: string) {
-    // Nullish input coerces to '' so validation fails with the empty-email error instead of a TypeError.
-    super((value ?? '').toLowerCase().trim());
+    // Input that is not a string becomes '' so validation fails with the empty-email error instead of a TypeError.
+    super(textOrEmpty(value).toLowerCase().trim());
   }
 
   get value(): string {

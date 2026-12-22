@@ -1,3 +1,4 @@
+import { textOrEmpty } from '../text-or-empty.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidUrlException } from './invalid-url.exception.js';
 
@@ -10,7 +11,7 @@ export class UrlValueObject extends ValueObject<string> {
 
   constructor(value: string) {
     // Input that is not a string becomes '' so validation fails with the empty-URL error instead of a TypeError.
-    super(typeof value === 'string' ? value.trim() : '');
+    super(textOrEmpty(value).trim());
   }
 
   get value(): string {
