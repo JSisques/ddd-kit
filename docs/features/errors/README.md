@@ -142,6 +142,7 @@ All three edges take the status from an `ErrorStatusRegistry`, keep the exceptio
 `toGraphQLError` also has these rules:
 
 - An error graphql-js wrapped is mapped from its innermost original error and keeps its path and locations.
+- What a custom scalar's `parseValue` or `parseLiteral` throws, for a variable or a literal, is the client's mistake: graphql-js wraps it with document nodes and no `path`. Unless it is a kit exception or a `GraphQLError`, it becomes `INVALID_REQUEST` with a generic message, so the thrown message stays on the server. An error with a `path` (a resolver, `serialize`, `subscribe`), or with no document node, is still a server error.
 - A `GraphQLError` that wraps no other kind of error is returned unchanged. Its message reaches the client, and the kit adds no `code` or `status`.
 - The mapped error keeps the source as a non-enumerable `cause` for server logs, and leaves `originalError` undefined so GraphQL Yoga and Envelop do not mask it.
 
@@ -149,7 +150,7 @@ On MCP, an unknown tool is not a tool result: the server answers the JSON-RPC er
 
 ## Client side
 
-`toProblemDetailsError(body, responseStatus)` reads the parsed JSON body: a body with a string `code` becomes a `ProblemDetailsError`; anything else becomes code `UNKNOWN_ERROR` with the response status. It groups the `errors` issues by field: `parameter` wins, else the pointer becomes a dotted path (`#/items/0/sku` -> `items.0.sku`, `#` -> empty, so the issue goes to `formErrors`) (`problem-details-error.ts:fieldOfPointer`). Malformed entries of `errors` are skipped.
+`toProblemDetailsError(body, responseStatus)` reads the parsed JSON body: a body with a string `code` becomes a `ProblemDetailsError`; anything else becomes code `UNKNOWN_ERROR` with the response status. It groups the `errors` issues by field: `parameter` wins, else the pointer becomes a dotted path (`#/items/0/sku` -> `items.0.sku`, `#` -> empty, so the issue goes to `formErrors`) (`problem-details-error.ts:fieldOfPointer`). Malformed entries of `errors` are skipped. `fieldErrors` has no prototype, so any field name, `constructor` and `__proto__` included, is an ordinary key; it has no `Object` methods, so read it with `Object.keys`, `Object.entries` or `Object.hasOwn`.
 
 `toProblemDetailsErrorFromGraphQL(body, responseStatus)` takes `code`, `status` and `detail` from the first error of the `errors` array, with `title` `Error` and `type` `about:blank`. Its `issues` are `extensions.errors` followed by the remaining GraphQL errors, whose response `path` becomes the field. Without a string `extensions.code` on the first error the result is `UNKNOWN_ERROR` (`graphql-response-error.ts`; contract test `tests/contracts/graphql-error.spec.ts`).
 

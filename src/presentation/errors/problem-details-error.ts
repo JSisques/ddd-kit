@@ -70,7 +70,8 @@ export class ProblemDetailsError extends Error {
     this.instance = problem.instance;
     this.code = problem.code;
     this.issues = Object.freeze([...(problem.issues ?? [])]);
-    const fieldErrors: Record<string, string[]> = {};
+    // No prototype: a field may be called `constructor`, `toString` or `__proto__`.
+    const fieldErrors = Object.create(null) as Record<string, string[]>;
     const formErrors: string[] = [];
     for (const issue of this.issues) {
       const field = issue.parameter ?? (issue.pointer === undefined ? '' : fieldOfPointer(issue.pointer));

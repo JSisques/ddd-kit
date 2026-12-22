@@ -124,7 +124,7 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 |---|---|---|
 | `IntegrationEvent`, `generateIntegrationEvent` | Versioned public contract, apart from `DomainEvent`; the factory validates name, version, date and id | `src/application/events/integration-event.ts` |
 | `IDomainEventTranslator` | Port: one domain event to zero or more integration events; the application implements it | `src/application/events/domain-event-translator.ts` |
-| `IMessageSerializer`, `JsonMessageSerializer` | Wire format; the JSON adapter rejects an unregistered name and unparseable JSON, does not check the other fields, and returns a plain object | `src/application/messages/message-serializer.ts`, `src/infrastructure/serialization/` |
+| `IMessageSerializer`, `JsonMessageSerializer` | Wire format; the JSON adapter rejects an unregistered name, unparseable JSON, an event with another name and an envelope that breaks the rules of `generateIntegrationEvent`. It does not check the payload, and returns a plain object | `src/application/messages/message-serializer.ts`, `src/infrastructure/serialization/` |
 | `EventNameRegistry` | Maps `EVENT_NAME` to a class and rejects a name reused by another class | `src/application/messages/event-name-registry.ts` |
 | `IMessagePublisher`, `InMemoryMessagePublisher` | Sends an event out; the in-memory one only records it | `src/application/messages/message-publisher.ts`, `src/infrastructure/messaging/in-memory-message-publisher.ts` |
 | `MessageRejectedException` | `MESSAGE_REJECTED`: the publisher throws it when the message itself can never be published, never for an outage | `src/application/messages/message-rejected.exception.ts` |

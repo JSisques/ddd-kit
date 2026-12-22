@@ -29,7 +29,7 @@ sequenceDiagram
         R-->>H: VersionConflictException, nothing stored or published
     else versions match
         R->>R: store toSnapshot(aggregate) at version + 1
-        R->>R: aggregate.restoreVersion(version + 1)
+        R->>R: AggregateRoot.restoreVersion(aggregate, version + 1)
         R->>B: publish(peekDomainEvents())
         alt a handler throws
             B-->>R: rejects

@@ -32,20 +32,12 @@ export interface IEventMetadataInput {
   causationId?: string | null;
 }
 
-function randomUuid(): string {
-  const runtimeCrypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-  if (runtimeCrypto?.randomUUID === undefined) {
-    throw new Error('crypto.randomUUID is not available in this runtime');
-  }
-  return runtimeCrypto.randomUUID();
-}
-
 /** Builds a fresh envelope. The time comes from the caller (an `IClock` in the application layer); the domain never reads the clock. */
 export function generateEventMetadata(input: IEventMetadataInput): IEventMetadata {
   return {
     eventId: input.eventId ?? generateUuidV7(),
     schemaVersion: input.schemaVersion ?? DEFAULT_EVENT_SCHEMA_VERSION,
-    correlationId: input.correlationId ?? randomUuid(),
+    correlationId: input.correlationId ?? generateUuidV7(),
     causationId: input.causationId ?? null,
     aggregateId: input.aggregateId,
     aggregateType: input.aggregateType,
