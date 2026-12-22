@@ -24,7 +24,9 @@ export interface IMessageConsumer {
    * Delivers `event` to the handler registered for `event.name` and resolves with nothing once the
    * handler settles. When no handler is registered for the name, `deliver` calls nothing and
    * resolves: a consumer tolerates events it is not interested in, as `IEventBus` accepts events
-   * nobody handles. When the handler throws or rejects, `deliver` rejects with the original error
+   * nobody handles. The handler runs with the event as the handled message
+   * (`runWithMessage(integrationEventToHandledMessage(event), ...)`), so it keeps the correlation and
+   * the tenant of the operation that produced it. When the handler throws or rejects, `deliver` rejects with the original error
    * object, unwrapped.
    */
   deliver(event: IntegrationEvent): Promise<void>;

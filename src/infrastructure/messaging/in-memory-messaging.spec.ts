@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { currentHandledMessage } from '../../application/execution-context/execution-context-store.js';
 import { generateIntegrationEvent, type IntegrationEvent } from '../../application/events/integration-event.js';
 import type { IMessageConsumer, MessageHandler } from '../../application/messages/message-consumer.js';
 import type { IMessagePublisher } from '../../application/messages/message-publisher.js';
@@ -66,6 +67,33 @@ describe('InMemoryMessageConsumer', () => {
     await expect(inMemory.deliver(event)).resolves.toBeUndefined();
     expect(delivered).toHaveLength(1);
     expect(delivered[0]).toBe(event);
+  });
+
+  it('restores the context of the event around its handler, without a user', async () => {
+    const inMemory = new InMemoryMessageConsumer();
+    const event = generateIntegrationEvent({
+      name: 'ORDER_PLACED',
+      occurredAt: OCCURRED_AT,
+      payload: {},
+      correlationId: 'corr-1',
+      causationId: 'command-1',
+      tenantId: 'tenant-1',
+    });
+    const seen: unknown[] = [];
+    inMemory.register('ORDER_PLACED', async () => {
+      await Promise.resolve();
+      seen.push(currentHandledMessage());
+    });
+
+    await inMemory.deliver(event);
+
+    expect(seen).toEqual([
+      {
+        context: { correlationId: 'corr-1', causationId: 'command-1', userId: null, tenantId: 'tenant-1' },
+        messageId: event.eventId,
+      },
+    ]);
+    expect(currentHandledMessage()).toBeUndefined();
   });
 
   it('delivers only to the handler of the event name, never to handlers of other names', async () => {

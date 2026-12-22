@@ -1,4 +1,5 @@
-import type { IntegrationEvent } from '../../application/events/integration-event.js';
+import { type IntegrationEvent, integrationEventToHandledMessage } from '../../application/events/integration-event.js';
+import { runWithMessage } from '../../application/execution-context/execution-context-store.js';
 import type { IMessageConsumer, MessageHandler } from '../../application/messages/message-consumer.js';
 import type { IBusMiddleware } from '../../application/middleware/bus-middleware.js';
 import { runWithMiddlewares } from '../buses/middleware-chain.js';
@@ -24,11 +25,14 @@ export class InMemoryMessageConsumer implements IMessageConsumer {
 
   /**
    * Delivers `event` through the middlewares to the handler registered for `event.name`. When there is
-   * none it resolves with nothing and runs no middleware, so an inbox never marks an ignored event. A handler that throws or rejects propagates its original error object, unwrapped.
+   * none it resolves with nothing and runs no middleware, so an inbox never marks an ignored event. The middlewares
+   * and the handler run in the context the event carries. A handler that throws or rejects propagates its original error object, unwrapped.
    */
   async deliver(event: IntegrationEvent): Promise<void> {
     const handler = this.handlers.get(event.name);
     if (handler === undefined) return;
-    await runWithMiddlewares(this.middlewares, event, async () => handler(event));
+    await runWithMessage(integrationEventToHandledMessage(event), () =>
+      runWithMiddlewares(this.middlewares, event, async () => handler(event)),
+    );
   }
 }

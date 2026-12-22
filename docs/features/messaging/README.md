@@ -126,15 +126,22 @@ The diagram has gaps on purpose: the kit does not connect the translator to the 
 consumer. The application does that wiring, wraps its consumer in `MessageConsumerPipeline`, and calls
 `relay()` itself. [Flows](flows.md) shows the behaviour and the failure paths.
 
+An integration event carries `correlationId`, `causationId` and `tenantId`, so tracing does not stop at the outbox.
+On the other side, a consumer adapter runs the handler with
+`runWithMessage(integrationEventToHandledMessage(event), …)`, as `InMemoryMessageConsumer` does: what the handler
+dispatches keeps the correlation and the tenant and is caused by the event. The user does not cross: another context
+must not act with an identity it did not authenticate. The tenant is the one the producer wrote, so consume only
+from trusted sources.
+
 | Component | Responsibility | Code |
 |---|---|---|
-| `IntegrationEvent`, `generateIntegrationEvent` | Versioned public contract, apart from `DomainEvent`; the factory validates name, version, date and id | `src/application/events/integration-event.ts` |
+| `IntegrationEvent`, `generateIntegrationEvent` | Versioned public contract, apart from `DomainEvent`; the factory validates name, version, date and id, and takes the correlation, cause and tenant from the message being handled | `src/application/events/integration-event.ts` |
 | `IDomainEventTranslator` | Port: one domain event to zero or more integration events; the application implements it | `src/application/events/domain-event-translator.ts` |
 | `IMessageSerializer`, `JsonMessageSerializer` | Wire format; the JSON adapter rejects an unregistered name, unparseable JSON, an event with another name and an envelope that breaks the rules of `generateIntegrationEvent`. It does not check the payload, and returns a plain object | `src/application/messages/message-serializer.ts`, `src/infrastructure/serialization/` |
 | `EventNameRegistry` | Maps `EVENT_NAME` to a class and rejects a name reused by another class | `src/application/messages/event-name-registry.ts` |
 | `IMessagePublisher`, `InMemoryMessagePublisher` | Sends an event out; the in-memory one only records it | `src/application/messages/message-publisher.ts`, `src/infrastructure/messaging/in-memory-message-publisher.ts` |
 | `MessageRejectedException` | `MESSAGE_REJECTED`: the publisher throws it when the message itself can never be published, never for an outage | `src/application/messages/message-rejected.exception.ts` |
-| `IMessageConsumer`, `InMemoryMessageConsumer` | One handler per event name; an unknown name is ignored, a handler error propagates, with no retry or dead letter. The in-memory one takes middleware with `use`, first added outermost, and runs it only for events that have a handler | `src/application/messages/message-consumer.ts`, `src/infrastructure/messaging/in-memory-message-consumer.ts` |
+| `IMessageConsumer`, `InMemoryMessageConsumer` | One handler per event name, run in the context the event carries; an unknown name is ignored, a handler error propagates, with no retry or dead letter. The in-memory one takes middleware with `use`, first added outermost, and runs it only for events that have a handler | `src/application/messages/message-consumer.ts`, `src/infrastructure/messaging/in-memory-message-consumer.ts` |
 | `MessageConsumerPipeline` | Wraps an `IMessageConsumer` with the inbox, the retry policy and the dead letter queue, in that order | `src/infrastructure/messaging/message-consumer-pipeline.ts` |
 | `RetryPolicy` | Exponential backoff with jitter and a maximum of attempts; an optional `shouldRetry(error)` stops at an error not worth retrying. `maxDelayMs` cannot exceed 2147483647, the longest delay a Node.js timer can hold | `src/infrastructure/messaging/retry-policy.ts` |
 | `IDeadLetterQueue`, `InMemoryDeadLetterQueue` | Keeps the event, last error and attempt count of a message that was given up, with an id and the time it was recorded; `remove` takes an entry out | `src/application/messages/dead-letter-queue.ts`, `src/infrastructure/messaging/in-memory-dead-letter-queue.ts` |
