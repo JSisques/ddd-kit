@@ -51,9 +51,9 @@ flowchart TB
 
 ## Equality
 
-`ValueObject.equals` is false for `null`, `undefined` or another class. Otherwise it compares `toPrimitives()`
-with `Object.is`: directly for a scalar, element by element for an array and key by key for a flat record. So `0`
-and `-0` differ. `toPrimitives()` can't return nested structures, which is why `JsonValueObject` returns a string.
+`ValueObject.equals` is false for `null`, `undefined` or another class. Otherwise it compares `toPrimitives()`:
+directly for a scalar, element by element for an array and key by key for a flat record. `0` equals `-0`, which
+becomes `0` in JSON, and `NaN` equals `NaN`. `toPrimitives()` can't return nested structures, which is why `JsonValueObject` returns a string.
 
 `equals` tells classes apart at runtime, but the compiler does not: two subclasses with the same members are the same
 type. Give each id class a brand, `protected declare readonly brand: 'OrderId';`, so that passing a `UserId` where
