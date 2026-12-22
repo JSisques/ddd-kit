@@ -14,7 +14,7 @@ export class InMemoryDeadLetterQueue implements IDeadLetterQueue {
   }
 
   /** Snapshot of the recorded messages, in record order; later records do not change earlier snapshots. */
-  readAll(): readonly IDeadLetterMessage[] {
+  async readAll(): Promise<readonly IDeadLetterMessage[]> {
     return [...this.entries];
   }
 }
