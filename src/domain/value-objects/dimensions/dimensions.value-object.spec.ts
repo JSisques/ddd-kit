@@ -175,4 +175,23 @@ describe('DimensionsValueObject', () => {
   ])('accepts %d, which has at most %i decimal places', (length, precision) => {
     expect(() => new DimensionsValueObject({ length, width: 1, height: 1, unit: 'METER' }, { precision })).not.toThrow();
   });
+
+  it.each([
+    [{ min: Number.NaN }, 'min and max must be finite numbers'],
+    [{ max: Number.POSITIVE_INFINITY }, 'min and max must be finite numbers'],
+    [{ min: 10, max: 5 }, 'min cannot be greater than max'],
+    [{ precision: Number.NaN }, 'precision must be a non-negative integer'],
+    [{ precision: -1 }, 'precision must be a non-negative integer'],
+    [{ precision: 1.5 }, 'precision must be a non-negative integer'],
+  ])('rejects the options %o', (options, reason) => {
+    expect(() => new DimensionsValueObject({ length: 1, width: 1, height: 1, unit: 'METER' }, options)).toThrow(
+      `Invalid dimensions: ${reason}`,
+    );
+  });
+
+  it('accepts equal bounds and a precision of 0', () => {
+    const options = { min: 1, max: 1, precision: 0 };
+
+    expect(() => new DimensionsValueObject({ length: 1, width: 1, height: 1, unit: 'METER' }, options)).not.toThrow();
+  });
 });
