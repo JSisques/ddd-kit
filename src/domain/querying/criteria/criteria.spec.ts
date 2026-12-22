@@ -39,4 +39,36 @@ describe('Criteria', () => {
       );
     },
   );
+
+  it('does not change when the filters, values and sorts it was built from change', () => {
+    const list = ['a'];
+    const date = new Date(0);
+    const inFilter = { field: 'status', operator: 'in' as const, value: list };
+    const sort: { field: string; direction: 'asc' | 'desc' } = { field: 'price', direction: 'asc' };
+    const criteria = new Criteria({
+      filters: [inFilter, { field: 'createdAt', operator: 'gte', value: date }],
+      sorts: [sort],
+    });
+
+    list.push('b');
+    date.setTime(1);
+    inFilter.field = 'secret';
+    sort.direction = 'desc';
+
+    expect(criteria.filters).toEqual([
+      { field: 'status', operator: 'in', value: ['a'] },
+      { field: 'createdAt', operator: 'gte', value: new Date(0) },
+    ]);
+    expect(criteria.sorts).toEqual([{ field: 'price', direction: 'asc' }]);
+  });
+
+  it('freezes its filters, their lists and its sorts', () => {
+    const criteria = new Criteria()
+      .addFilter({ field: 'status', operator: 'in', value: ['a'] })
+      .addSort({ field: 'price', direction: 'asc' });
+
+    expect(Object.isFrozen(criteria.filters[0])).toBe(true);
+    expect(Object.isFrozen(criteria.filters[0]?.value)).toBe(true);
+    expect(Object.isFrozen(criteria.sorts[0])).toBe(true);
+  });
 });
