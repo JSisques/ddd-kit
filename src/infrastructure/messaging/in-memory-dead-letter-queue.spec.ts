@@ -42,7 +42,7 @@ describe('InMemoryDeadLetterQueue', () => {
 
     const [recorded] = await inMemory.readAll();
     expect(await inMemory.readAll()).toHaveLength(1);
-    expect(recorded).toEqual(message);
+    expect(recorded).toMatchObject(message);
     expect(recorded?.event).toBe(message.event);
     expect(recorded?.lastError).toBe(message.lastError);
   });
@@ -55,7 +55,7 @@ describe('InMemoryDeadLetterQueue', () => {
     await inMemory.record(first);
     await inMemory.record(second);
 
-    expect(await inMemory.readAll()).toEqual([first, second]);
+    expect(await inMemory.readAll()).toMatchObject([first, second]);
   });
 
   it('hands out a snapshot: later records do not change an earlier one', async () => {
@@ -67,6 +67,44 @@ describe('InMemoryDeadLetterQueue', () => {
 
     expect(snapshot).toHaveLength(1);
     expect(await inMemory.readAll()).toHaveLength(2);
+  });
+
+  it('gives each entry its own id and the time it was recorded', async () => {
+    let now = new Date('2026-01-02T10:00:00Z');
+    const inMemory = new InMemoryDeadLetterQueue({ now: () => now });
+    const message = deadLetter();
+
+    await inMemory.record(message);
+    now = new Date('2026-01-02T11:00:00Z');
+    await inMemory.record(message);
+
+    const [first, second] = await inMemory.readAll();
+    expect(first?.id).toEqual(expect.any(String));
+    expect(second?.id).not.toBe(first?.id);
+    expect(first?.recordedAt).toEqual(new Date('2026-01-02T10:00:00Z'));
+    expect(second?.recordedAt).toEqual(new Date('2026-01-02T11:00:00Z'));
+  });
+
+  it('removes only the entry with the given id, keeping the others and the earlier snapshots', async () => {
+    const inMemory = new InMemoryDeadLetterQueue();
+    await inMemory.record(deadLetter({ event: integrationEvent('ORDER_PLACED') }));
+    await inMemory.record(deadLetter({ event: integrationEvent('ORDER_CANCELLED') }));
+    const snapshot = await inMemory.readAll();
+
+    await inMemory.remove(snapshot[0]!.id);
+
+    expect(await inMemory.readAll()).toEqual([snapshot[1]]);
+    expect(snapshot).toHaveLength(2);
+  });
+
+  it('changes nothing when it removes an unknown id', async () => {
+    const inMemory = new InMemoryDeadLetterQueue();
+    await inMemory.record(deadLetter());
+    const before = await inMemory.readAll();
+
+    await expect(inMemory.remove('unknown')).resolves.toBeUndefined();
+
+    expect(await inMemory.readAll()).toEqual(before);
   });
 
   it('preserves a failure that is not an Error, so no failure is swallowed', async () => {

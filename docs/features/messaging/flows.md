@@ -174,7 +174,8 @@ sequenceDiagram
   `relay()`, so a publisher that reports a bad message with another error blocks the entries behind it. The same
   happens to a rejected message without a dead letter queue.
 - Order: one `relay()` publishes in append order and never publishes an entry while an earlier one is pending. A
-  dead-lettered message leaves a gap, and replaying it later publishes it out of order.
+  dead-lettered message leaves a gap, and replaying it later publishes it out of order. To replay it, publish the entry's `event` and
+  then `remove` the entry: a failure between the two publishes it twice instead of losing it.
 - `relay()` rejects during an outage: catch it in the scheduler that calls it, and call it again later.
 - If `record` or `discard` rejects, `relay()` rejects and the entry stays pending.
 - If `markSent` fails after a publication, the event is published again next time. Two overlapping `relay()`
