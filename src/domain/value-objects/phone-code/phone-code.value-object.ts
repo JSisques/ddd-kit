@@ -1,7 +1,10 @@
 import { ValueObject } from '../value-object.js';
 import { InvalidPhoneCodeException } from './invalid-phone-code.exception.js';
 
-/** Phone country code (dialing prefix): normalized before validation, with nestjs-kit's rules. */
+/**
+ * Phone country code (dialing prefix) from a fixed list. Spaces, `.`, `-` and parentheses are removed and a
+ * missing `+` is added before validation; any other character is rejected.
+ */
 export class PhoneCodeValueObject extends ValueObject<string> {
   private static readonly PHONE_CODE_PATTERN = /^\+[1-9]\d{0,3}$/;
   private static readonly MIN_LENGTH = 2; // Minimum: +1
@@ -242,15 +245,8 @@ export class PhoneCodeValueObject extends ValueObject<string> {
       return '';
     }
 
-    let normalized = code.trim();
-
-    if (!normalized.startsWith('+')) {
-      normalized = '+' + normalized;
-    }
-
-    normalized = normalized.replace(/[^\d+]/g, '');
-
-    return normalized;
+    const normalized = code.replace(/[\s.()-]/g, '');
+    return normalized.startsWith('+') ? normalized : `+${normalized}`;
   }
 
   toPrimitives(): string {

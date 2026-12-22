@@ -39,7 +39,7 @@ Each takes one string and returns the normalized string. `null` and `undefined` 
 | `TimezoneValueObject` | trim | 2 to 50 characters, segments starting with a capital, a zone or alias the runtime's `Intl` knows. Offsets such as `+01:00` are rejected. The case is checked, except in an alias: `US/PACIFIC` is accepted | `INVALID_TIMEZONE` |
 | `IpValueObject` | trim; IPv6 to its canonical form ([RFC 5952](https://www.rfc-editor.org/rfc/rfc5952)): `2001:DB8:0:0:0:0:0:1` becomes `2001:db8::1` | IPv4 without leading zeros, or IPv6 with at most one `::` and an optional IPv4 tail. No zone id (`%eth0`) | `INVALID_IP` |
 | `PhoneValueObject` | remove spaces, `.`, `-` and parentheses | `+`, then 7 to 15 digits, the first not `0`. A number without `+`, with a trunk `(0)` or with letters is rejected ([ADR-0026](../../decisions/0026-a-phone-number-needs-its-country-code.md)) | `INVALID_PHONE` |
-| `PhoneCodeValueObject` | trim, prepend `+` if missing, remove all but digits and `+` | A dialing code from the fixed list in the class | `INVALID_PHONE_CODE` |
+| `PhoneCodeValueObject` | remove spaces, `.`, `-` and parentheses, prepend `+` if missing | A dialing code from the fixed list in the class | `INVALID_PHONE_CODE` |
 | `FilenameValueObject` | trim | 1 to 255 characters, not `.` or `..`, no `/`, `\` or characters `\x00` to `\x1f` | `INVALID_FILENAME` |
 | `MimeTypeValueObject` | trim, lowercase | `type/subtype`, at most 255 characters, no parameters | `INVALID_MIME_TYPE` |
 
