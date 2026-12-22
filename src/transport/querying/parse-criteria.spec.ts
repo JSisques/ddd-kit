@@ -199,4 +199,23 @@ describe('parseCriteria', () => {
       expect(() => parse(text)).toThrow(InvalidRequestException);
     });
   });
+
+  describe('number filters', () => {
+    const options = { fields: new FilterFieldRegistry({ n: ['eq'] }), fieldTypes: { n: 'number' as const } };
+    const parse = (text: string) => parseCriteria(`filter[n][eq]=${encodeURIComponent(text)}`, options);
+
+    it.each([0, 12, -3, 10.5, -0.25, 1e21, -1e-7, 1.5e300, Number.MAX_VALUE, Number.MIN_VALUE])(
+      'reads back String(%s)',
+      (value) => {
+        expect(parse(String(value)).filters[0]?.value).toBe(value);
+      },
+    );
+
+    it.each(['0x10', '0o7', '0b1', ' 5', '5 ', '+5', 'Infinity', '-Infinity', 'NaN', '.5', '5.', '1e', '1e999', '-', ''])(
+      'rejects "%s"',
+      (text) => {
+        expect(() => parse(text)).toThrow(InvalidRequestException);
+      },
+    );
+  });
 });
