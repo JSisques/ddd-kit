@@ -84,7 +84,7 @@ flowchart TB
 |---|---|---|
 | `Entity` | Identity and null-safe equality: same class and equal id | `src/domain/entity/entity.ts` |
 | `AggregateRoot` | Adds `version`, the optimistic-locking token, and the buffer of recorded events | `src/domain/aggregate-root/aggregate-root.ts` |
-| `EventSourcedAggregateRoot` | `apply` changes the state, records the event and advances the version. `rehydrate` replays a history without recording. Subclasses write `handleChange` | `src/domain/aggregate-root/event-sourced-aggregate-root.ts` |
+| `EventSourcedAggregateRoot` | `apply`, protected, changes the state, records the event and advances the version: business methods call it. `rehydrate` replays a history without recording. Subclasses write `handleChange` | `src/domain/aggregate-root/event-sourced-aggregate-root.ts` |
 | `DomainEvent`, `generateEventMetadata` | Event envelope and the factory that fills it. The caller passes the time | `src/domain/events/domain-event.ts` |
 | `IClock`, `SystemClock`, `FixedClock` | Port for the current time, the system adapter and a frozen one for tests | `src/application/clock/clock.ts`, `src/infrastructure/clock/` |
 | `Builder`, `IBuilderFactory` | Required-field validation before building. The factory gives a fresh builder per execution | `src/domain/builders/` |

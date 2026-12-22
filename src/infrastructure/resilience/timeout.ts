@@ -1,8 +1,9 @@
 import { ApplicationException } from '../../application/exceptions/application.exception.js';
+import { assertTimerDelay } from './assert-timer-delay.js';
 
 /** Options that configure a {@link Timeout}. */
 export interface ITimeoutOptions {
-  /** Maximum time in milliseconds the call may take before it is cut. Must be a number > 0. */
+  /** Maximum time in milliseconds the call may take before it is cut. Must be a number > 0 and <= 2147483647, the longest delay a timer can hold. */
   readonly timeoutMs: number;
   /** Optional external abort signal composed with the timeout: when it aborts, the work's signal aborts and the returned promise rejects with the signal's reason. */
   readonly signal?: AbortSignal;
@@ -104,6 +105,7 @@ function validateTimeoutOptions(options: ITimeoutOptions): void {
   if (typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new Error('Timeout requires timeoutMs to be a number > 0');
   }
+  assertTimerDelay('Timeout requires timeoutMs', timeoutMs);
   if (signal !== undefined && !(signal instanceof AbortSignal)) {
     throw new Error('Timeout requires signal to be an AbortSignal when provided');
   }
