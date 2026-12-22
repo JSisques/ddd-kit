@@ -29,6 +29,7 @@ sequenceDiagram
         R-->>H: VersionConflictException, nothing stored or published
     else versions match
         R->>R: store toSnapshot(aggregate) at version + 1
+        R->>R: aggregate.restoreVersion(version + 1)
         R->>B: publish(peekDomainEvents())
         alt a handler throws
             B-->>R: rejects
@@ -45,8 +46,9 @@ This is the flow without a unit of work, or outside a run. Inside a run of its `
 version, stages the snapshot and clears the events. The outermost run stores it at commit and publishes
 afterwards: see [Run a command in a unit of work](#run-a-command-in-a-unit-of-work).
 
-On a conflict the caller reloads and retries, or gives up. After a failed publish, saving the same instance
-again conflicts, because the stored version has moved. `findById` builds a new instance with `fromSnapshot`,
+The instance takes the stored version, so it can be changed and saved again without a reload.
+
+On a conflict the caller reloads and retries, or gives up. `findById` builds a new instance with `fromSnapshot`,
 or returns `null`. `save` makes one attempt. Retries are in [resilience](../resilience/README.md), and reliable
 delivery through the outbox is in [messaging](../messaging/README.md).
 
