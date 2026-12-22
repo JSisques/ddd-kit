@@ -46,7 +46,8 @@ export abstract class ValueObject<TValue, TOptions = undefined> {
   protected readonly _value: TValue;
   protected readonly options: TOptions;
 
-  constructor(value: TValue, options?: TOptions) {
+  /** The options are required unless `TOptions` includes `undefined`, as it does by default. */
+  constructor(value: TValue, ...[options]: undefined extends TOptions ? [options?: TOptions] : [options: TOptions]) {
     this._value = value;
     this.options = options as TOptions;
     this.validate();

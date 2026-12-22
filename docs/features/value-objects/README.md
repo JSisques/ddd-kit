@@ -38,7 +38,7 @@ flowchart TB
 
 | Component | Responsibility | Code |
 |---|---|---|
-| `ValueObject<TValue, TOptions>` | Base class. Runs the subclass's `validate()` after setting the value and options, and compares by primitives | `src/domain/value-objects/value-object.ts` |
+| `ValueObject<TValue, TOptions>` | Base class. Runs the subclass's `validate()` after setting the value and options, and compares by primitives. The constructor requires the options unless `TOptions` includes `undefined`, as it does by default | `src/domain/value-objects/value-object.ts` |
 | Primitives | String, number, boolean, date, enum and UUID, configured with options | `src/domain/value-objects/{string,number,boolean,date,enum,uuid}` |
 | Web and files | Email, URL, slug, locale, timezone, IP, phone, phone code, file name, MIME type | `src/domain/value-objects/{email,url,slug,locale,timezone,ip,phone,phone-code,filename,mime-type}` |
 | Numbers and measures | Numeric range, dimensions, length unit, vector | `src/domain/value-objects/{numeric-range,dimensions,length-unit,vector}` |
