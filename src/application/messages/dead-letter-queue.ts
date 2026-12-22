@@ -63,7 +63,7 @@ export interface IDeadLetterQueue {
  * the failure.
  */
 export function assertValidDeadLetterMessage(message: IDeadLetterMessage): void {
-  if (message === null || typeof message !== 'object' || message.event === undefined || typeof message.event !== 'object') {
+  if (message === null || typeof message !== 'object' || message.event === null || typeof message.event !== 'object') {
     throw new TypeError('assertValidDeadLetterMessage: requires a message with an integration event');
   }
   if (!Number.isInteger(message.attempts) || message.attempts < 1) {

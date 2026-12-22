@@ -94,4 +94,28 @@ describe('toProblemDetailsError', () => {
     expect(error.fieldErrors).toEqual({});
     expect(error.formErrors).toEqual(['no target']);
   });
+
+  it('groups fields named like members of an object', () => {
+    const error = toProblemDetailsError(
+      {
+        status: 400,
+        code: 'INVALID_REQUEST',
+        errors: ['constructor', 'toString', '__proto__'].map((name) => ({ detail: 'bad', pointer: `#/${name}` })),
+      },
+      400,
+    );
+
+    expect(Object.entries(error.fieldErrors)).toEqual([
+      ['constructor', ['bad']],
+      ['toString', ['bad']],
+      ['__proto__', ['bad']],
+    ]);
+  });
+
+  it('has no errors for a field nobody reported, whatever its name', () => {
+    const error = toProblemDetailsError({ status: 400, code: 'INVALID_REQUEST' }, 400);
+
+    expect(error.fieldErrors['constructor']).toBeUndefined();
+    expect(error.fieldErrors['__proto__']).toBeUndefined();
+  });
 });

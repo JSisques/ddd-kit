@@ -77,6 +77,8 @@ Invalid input on this side raises a native `TypeError`, not a kit exception:
 
 | Input | Error message |
 |---|---|
+| A filter field that is empty or contains `]` | `Filter on "<field>": the field name cannot be written in a query string` |
+| A sort field that is empty, contains `,`, or starts with `-` and is ascending | `Sort on "<field>": the field name cannot be written in a query string` |
 | `value === null` on any filter | `Filter on "<field>": null cannot be written in a query string` |
 | `operator === 'in'` with a non-array value | `Filter on "<field>": in needs a list of values` |
 | `operator === 'in'` with an empty list | `Filter on "<field>": an empty list cannot be written in a query string` |
