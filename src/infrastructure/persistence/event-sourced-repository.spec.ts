@@ -270,6 +270,7 @@ describe('EventSourcedRepository with snapshots', () => {
     every: number,
     overrides: {
       serialize?: (aggregate: Counter) => unknown;
+      restore?: (aggregate: Counter, state: unknown) => void;
       store?: ISnapshotStore;
       clock?: IClock;
       onSnapshotError?: (error: unknown) => void;
@@ -285,9 +286,9 @@ describe('EventSourcedRepository with snapshots', () => {
         store: overrides.store ?? snapshotStore,
         policy: new EveryNEventsSnapshotPolicy(every),
         serialize: overrides.serialize ?? ((aggregate) => ({ value: aggregate.value })),
-        restore: (aggregate, state) => {
+        restore: overrides.restore ?? ((aggregate, state) => {
           aggregate.value = (state as { value: number }).value;
-        },
+        }),
         ...(overrides.clock !== undefined ? { clock: overrides.clock } : {}),
         ...(overrides.onSnapshotError !== undefined ? { onSnapshotError: overrides.onSnapshotError } : {}),
       },
@@ -333,6 +334,55 @@ describe('EventSourcedRepository with snapshots', () => {
     await repository.save(found as Counter);
 
     expect(values(await eventStore.read(COUNTER_STREAM, 0))).toEqual([1, 2, 3]);
+  });
+
+  it('replays the whole stream and reports the error when the snapshot cannot be restored', async () => {
+    const failure = new Error('old state shape');
+    const reported: unknown[] = [];
+    const { repository, snapshotStore } = setupWithSnapshots(2, {
+      restore: (aggregate) => {
+        aggregate.value = 100;
+        throw failure;
+      },
+      onSnapshotError: (error) => {
+        reported.push(error);
+      },
+    });
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+    counter.incrementBy(2);
+    await repository.save(counter);
+    expect(await snapshotStore.load(COUNTER_STREAM)).not.toBeNull();
+
+    const found = await repository.findById(new UuidValueObject(ID_A));
+
+    expect(found).toMatchObject({ value: 3, version: 2 });
+    expect(reported).toEqual([failure]);
+  });
+
+  it('replays the whole stream and reports the error when the snapshot store cannot load', async () => {
+    const failure = new Error('snapshot store unavailable');
+    const reported: unknown[] = [];
+    const { repository } = setupWithSnapshots(2, {
+      store: {
+        load: async () => {
+          throw failure;
+        },
+        save: async () => undefined,
+      },
+      onSnapshotError: (error) => {
+        reported.push(error);
+      },
+    });
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+    await repository.save(counter);
+    reported.length = 0;
+
+    const found = await repository.findById(new UuidValueObject(ID_A));
+
+    expect(found).toMatchObject({ value: 1, version: 1 });
+    expect(reported).toEqual([failure]);
   });
 
   it('takes no snapshot before the policy threshold', async () => {
