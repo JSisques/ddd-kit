@@ -144,6 +144,60 @@ describe('InMemoryUnitOfWork', () => {
     expect(log).toEqual(['first']);
   });
 
+  it('awaits an asynchronous change before the next one', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+
+    await uow.run(() => {
+      uow.registerChange(async () => {
+        await Promise.resolve();
+        log.push('function');
+      });
+      uow.registerChange({
+        commit: async () => {
+          await Promise.resolve();
+          log.push('object');
+        },
+      });
+      uow.registerChange(() => log.push('last'));
+    });
+
+    expect(log).toEqual(['function', 'object', 'last']);
+  });
+
+  it('rejects when an asynchronous change fails, without running the remaining ones', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const failure = new Error('commit failed');
+
+    await expect(
+      uow.run(() => {
+        uow.registerChange(async () => {
+          await Promise.resolve();
+          throw failure;
+        });
+        uow.registerChange({ commit: () => void log.push('next'), afterCommit: async () => void log.push('after') });
+      }),
+    ).rejects.toBe(failure);
+
+    expect(log).toEqual([]);
+  });
+
+  it('commits synchronous changes with no other code in between', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+
+    await uow.run(() => {
+      uow.registerChange(() => {
+        log.push('first');
+        void Promise.resolve().then(() => log.push('other code'));
+      });
+      uow.registerChange(() => log.push('second'));
+    });
+
+    expect(log.slice(0, 2)).toEqual(['first', 'second']);
+  });
+
   it('commits each overlapping run its own changes and discards only those of the run that throws', async () => {
     const uow = new InMemoryUnitOfWork();
     const log: string[] = [];

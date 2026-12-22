@@ -32,9 +32,13 @@ export class InMemoryCache implements ICache {
 
   /**
    * Stores `value` under `key` for `ttlMilliseconds`, replacing any previous value. A non-positive
-   * `ttlMilliseconds` stores nothing and drops any value already stored under `key`.
+   * `ttlMilliseconds` stores nothing and drops any value already stored under `key`. Rejects, changing
+   * nothing, when it is not a finite number.
    */
   async set<T>(key: string, value: T, ttlMilliseconds: number): Promise<void> {
+    if (!Number.isFinite(ttlMilliseconds)) {
+      throw new Error('InMemoryCache requires ttlMilliseconds to be a finite number');
+    }
     if (ttlMilliseconds <= 0) {
       this.entries.delete(key);
       return;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DomainEvent, generateEventMetadata, type IEventMetadataInput } from './domain-event.js';
 
@@ -20,6 +20,10 @@ class SampleEvent extends DomainEvent {
   }
 }
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe('generateEventMetadata', () => {
   it('copies occurredAt and the aggregate fields from the input', () => {
     const metadata = generateEventMetadata(INPUT);
@@ -36,6 +40,12 @@ describe('generateEventMetadata', () => {
     expect(metadata.schemaVersion).toBe(1);
     expect(metadata.correlationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(metadata.causationId).toBeNull();
+  });
+
+  it('works without crypto.randomUUID, which browsers only offer in secure contexts', () => {
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+
+    expect(generateEventMetadata(INPUT).correlationId).toMatch(UUID_V7);
   });
 
   it('generates a different correlation id on each call', () => {
