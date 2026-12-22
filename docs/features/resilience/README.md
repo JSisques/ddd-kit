@@ -93,6 +93,9 @@ with that signal's reason; if it was already aborted, the work does not run.
   `Timeout` inside the indicator.
 - Both responses answer 200 when healthy and 503 when unhealthy. Liveness sends the status only. Readiness also
   sends every indicator result, including its `details`.
+- Liveness needs its own aggregator, only with indicators of the process itself. An orchestrator such as Kubernetes
+  restarts what fails its liveness probe, so with the report of readiness an outage of the database would restart
+  every instance.
 
 ## Depends on / used by
 
@@ -116,5 +119,3 @@ No `data.md`: nothing here is persisted.
   Should the caller be able to choose which errors count? `TBD (owner: Javier Plaza Sisqués)`
 - Readiness returns indicator `details`, including raw error messages. Is that endpoint meant to be private?
   `TBD (owner: Javier Plaza Sisqués)`
-- Liveness uses the same report as readiness, so a failing dependency also fails liveness unless the application
-  builds it from a separate aggregator. Is that intended? `TBD (owner: Javier Plaza Sisqués)`

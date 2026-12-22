@@ -163,6 +163,19 @@ await commandBus.dispatch(new PlaceOrder('book'), { ...context, ...toAuthContext
 reply.header('x-correlation-id', context.responseCorrelationId); // the id to echo on the response
 ```
 
+Liveness and readiness need an aggregator each. An orchestrator such as Kubernetes restarts what fails its liveness probe, so liveness must only have indicators of the process itself: with the database in it, an outage of the database would restart every instance. An empty aggregator is healthy, which is enough when answering at all proves the process works. External dependencies go in readiness.
+
+```ts
+import { HealthAggregator } from '@jsisques/ddd-kit/application';
+import { toLivenessResponse, toReadinessResponse } from '@jsisques/ddd-kit/transport';
+
+const liveness = new HealthAggregator([]); // or indicators of the process, such as a blocked event loop
+const readiness = new HealthAggregator([databaseIndicator, brokerIndicator]);
+
+const live = toLivenessResponse(await liveness.check()); // { status, body } for GET /health/live
+const ready = toReadinessResponse(await readiness.check()); // { status, body } for GET /health/ready
+```
+
 ## Presentation
 
 The frontend side, with no UI framework.
