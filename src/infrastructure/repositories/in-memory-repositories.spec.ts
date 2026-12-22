@@ -170,6 +170,59 @@ describe('InMemoryWriteRepository', () => {
     expect(found).toMatchObject({ value: 2, version: 2 });
   });
 
+  it('publishes the events again when the same instance is saved after a failed publish', async () => {
+    const eventBus = new InMemoryEventBus();
+    const delivered: string[] = [];
+    let brokerDown = true;
+    eventBus.subscribe(CounterIncremented, {
+      handle: async (event) => {
+        if (brokerDown) throw new Error('publish failed');
+        delivered.push(event.eventId);
+      },
+    });
+    const repository = new InMemoryWriteRepository<UuidValueObject, Counter, ICounterSnapshot>({
+      eventBus,
+      toSnapshot: (counter) => ({ id: counter.id.value, value: counter.value }),
+      fromSnapshot: (snapshot, version) => new Counter(new UuidValueObject(snapshot.id), snapshot.value, version),
+    });
+    const counter = new Counter(new UuidValueObject(ID_A), 0);
+    counter.increment();
+    const eventIds = counter.peekDomainEvents().map((event) => event.eventId);
+
+    await expect(repository.save(counter)).rejects.toThrow('publish failed');
+    expect(await repository.findById(new UuidValueObject(ID_A))).toMatchObject({ value: 1, version: 1 });
+    brokerDown = false;
+    await repository.save(counter);
+
+    expect(delivered).toEqual(eventIds);
+    expect(counter.peekDomainEvents()).toEqual([]);
+    expect(await repository.findById(new UuidValueObject(ID_A))).toMatchObject({ value: 1, version: 2 });
+  });
+
+  it('keeps an event recorded while the publish is pending for the next save', async () => {
+    const eventBus = new InMemoryEventBus();
+    const published: number[] = [];
+    const repository = new InMemoryWriteRepository<UuidValueObject, Counter, ICounterSnapshot>({
+      eventBus,
+      toSnapshot: (counter) => ({ id: counter.id.value, value: counter.value }),
+      fromSnapshot: (snapshot, version) => new Counter(new UuidValueObject(snapshot.id), snapshot.value, version),
+    });
+    const counter = new Counter(new UuidValueObject(ID_A), 0);
+    eventBus.subscribe(CounterIncremented, {
+      handle: async (event) => {
+        published.push(event.value);
+        if (event.value === 1) counter.increment();
+      },
+    });
+    counter.increment();
+
+    await repository.save(counter);
+    expect(published).toEqual([1]);
+    await repository.save(counter);
+
+    expect(published).toEqual([1, 2]);
+  });
+
   it('leaves the version of the aggregate as it was when the save is rejected', async () => {
     const { repository } = setup();
     await repository.save(new Counter(new UuidValueObject(ID_A), 1));
