@@ -12,6 +12,12 @@ export interface IRetryPolicyOptions {
   readonly sleep?: (delayMs: number) => Promise<void>;
   /** Random source in [0, 1) used for jitter; injectable so tests are deterministic. Defaults to `Math.random`. */
   readonly random?: () => number;
+  /**
+   * Says whether a failed attempt is worth another one. When it returns false, `execute` propagates
+   * the error at once, without sleeping. It is not asked after the last attempt. Defaults to retrying
+   * every error.
+   */
+  readonly shouldRetry?: (error: unknown) => boolean;
 }
 
 const DEFAULT_JITTER_RATIO = 0.5;
@@ -22,7 +28,7 @@ const DEFAULT_JITTER_RATIO = 0.5;
  * The delay before retry `n` (1-based) is `min(baseDelayMs * 2^(n-1), maxDelayMs)`, then shortened by
  * up to `jitterRatio` of itself with the injected random source, so it lands within
  * `[delay * (1 - jitterRatio), delay]`. Both the sleep and the random source are injectable, which
- * makes the policy fully deterministic in tests.
+ * makes the policy fully deterministic in tests. Every error is retried unless `shouldRetry` refuses it.
  */
 export class RetryPolicy {
   private readonly maxAttempts: number;
@@ -31,16 +37,19 @@ export class RetryPolicy {
   private readonly jitterRatio: number;
   private readonly sleep: (delayMs: number) => Promise<void>;
   private readonly random: () => number;
+  private readonly shouldRetry: (error: unknown) => boolean;
 
   constructor(options: IRetryPolicyOptions) {
     validateRetryPolicyOptions(options);
-    const { maxAttempts, baseDelayMs, maxDelayMs, jitterRatio = DEFAULT_JITTER_RATIO, sleep, random } = options;
+    const { maxAttempts, baseDelayMs, maxDelayMs, jitterRatio = DEFAULT_JITTER_RATIO, sleep, random, shouldRetry } =
+      options;
     this.maxAttempts = maxAttempts;
     this.baseDelayMs = baseDelayMs;
     this.maxDelayMs = maxDelayMs;
     this.jitterRatio = jitterRatio;
     this.sleep = sleep ?? defaultSleep;
     this.random = random ?? Math.random;
+    this.shouldRetry = shouldRetry ?? (() => true);
   }
 
   /** True while `attemptsMade` is below the maximum of attempts, so another attempt is allowed. */
@@ -63,15 +72,15 @@ export class RetryPolicy {
 
   /**
    * Runs `work` with attempt numbers 1..`maxAttempts`, sleeping `delayBefore` between failed attempts.
-   * Resolves with the first successful result; when every attempt fails, propagates the last error
-   * unwrapped.
+   * Resolves with the first successful result; when every attempt fails, or `shouldRetry` refuses an
+   * error, propagates the last error unwrapped.
    */
   async execute<T>(work: (attempt: number) => Promise<T>): Promise<T> {
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await work(attempt);
       } catch (error) {
-        if (attempt >= this.maxAttempts) throw error;
+        if (attempt >= this.maxAttempts || !this.shouldRetry(error)) throw error;
         await this.sleep(this.delayBefore(attempt));
       }
     }
@@ -79,7 +88,8 @@ export class RetryPolicy {
 }
 
 function validateRetryPolicyOptions(options: IRetryPolicyOptions): void {
-  const { maxAttempts, baseDelayMs, maxDelayMs, jitterRatio = DEFAULT_JITTER_RATIO, sleep, random } = options;
+  const { maxAttempts, baseDelayMs, maxDelayMs, jitterRatio = DEFAULT_JITTER_RATIO, sleep, random, shouldRetry } =
+    options;
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
     throw new Error('RetryPolicy requires maxAttempts to be an integer >= 1');
   }
@@ -100,6 +110,9 @@ function validateRetryPolicyOptions(options: IRetryPolicyOptions): void {
   }
   if (random !== undefined && typeof random !== 'function') {
     throw new Error('RetryPolicy requires random to be a function when provided');
+  }
+  if (shouldRetry !== undefined && typeof shouldRetry !== 'function') {
+    throw new Error('RetryPolicy requires shouldRetry to be a function when provided');
   }
 }
 

@@ -132,6 +132,49 @@ describe('RetryPolicy', () => {
       expect(delays).toEqual([100, 200, 400]);
     });
 
+    it('propagates at once an error that shouldRetry refuses, and keeps retrying the others', async () => {
+      const { sleep, delays } = recordingSleep();
+      const transient = new Error('broker down');
+      const permanent = new Error('invalid payload');
+      const asked: unknown[] = [];
+      const policy = new RetryPolicy({
+        maxAttempts: 5,
+        baseDelayMs: 100,
+        maxDelayMs: 10_000,
+        ...NO_JITTER,
+        sleep,
+        shouldRetry: (error) => {
+          asked.push(error);
+          return error !== permanent;
+        },
+      });
+      let calls = 0;
+
+      const execution = policy.execute(async () => {
+        calls += 1;
+        throw calls === 1 ? transient : permanent;
+      });
+
+      await expect(execution).rejects.toBe(permanent);
+      expect(calls).toBe(2);
+      expect(delays).toEqual([100]);
+      expect(asked).toEqual([transient, permanent]);
+    });
+
+    it('still stops at maxAttempts when shouldRetry accepts every error', async () => {
+      const { sleep } = recordingSleep();
+      const policy = new RetryPolicy({ maxAttempts: 3, baseDelayMs: 100, maxDelayMs: 10_000, sleep, shouldRetry: () => true });
+      let calls = 0;
+
+      const execution = policy.execute(async () => {
+        calls += 1;
+        throw new Error('broker down');
+      });
+
+      await expect(execution).rejects.toThrow('broker down');
+      expect(calls).toBe(3);
+    });
+
     it('returns the result of the first attempt that succeeds', async () => {
       const { sleep, delays } = recordingSleep();
       const policy = new RetryPolicy({ maxAttempts: 5, baseDelayMs: 50, maxDelayMs: 10_000, ...NO_JITTER, sleep });
@@ -223,6 +266,14 @@ describe('RetryPolicy', () => {
       );
       expect(() => new RetryPolicy({ ...valid, jitterRatio: 1 })).toThrow(
         'RetryPolicy requires jitterRatio to be a number in [0, 1)',
+      );
+    });
+
+    it('refuses a shouldRetry that is not a function', () => {
+      const options = { maxAttempts: 3, baseDelayMs: 100, maxDelayMs: 1_000, shouldRetry: true };
+
+      expect(() => new RetryPolicy(options as unknown as ConstructorParameters<typeof RetryPolicy>[0])).toThrow(
+        'RetryPolicy requires shouldRetry to be a function when provided',
       );
     });
 
