@@ -72,8 +72,8 @@ classDiagram
 | `occurredAt` | When it happened | Required from the caller |
 
 Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization.
-`InMemoryWriteRepository` overwrites `correlationId` and `causationId` while a message is being handled
-([messaging](../messaging/README.md)). `EventSourcedRepository` does not.
+Both write repositories overwrite `correlationId` and `causationId` on `save` while a message is being handled
+([messaging](../messaging/README.md)).
 
 In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. `apply`
 throws `RangeError` for any other version, before changing anything. The event store takes a stream's version

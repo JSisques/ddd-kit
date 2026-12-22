@@ -96,6 +96,7 @@ sequenceDiagram
     participant S as ISnapshotStore
 
     H->>R: save(aggregate)
+    R->>R: stamp the events with the handled message, if any
     R->>E: append(stream, events, version - events.length)
     alt append rejects, for example with VersionConflictException
         E-->>H: same error, events stay on the aggregate
