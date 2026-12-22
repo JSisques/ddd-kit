@@ -8,14 +8,14 @@ describe('JsonValueObject', () => {
     const vo = new JsonValueObject({ name: 'ana', age: 30 });
 
     expect(vo.value).toEqual({ name: 'ana', age: 30 });
-    expect(vo.toPrimitives()).toBe('{"name":"ana","age":30}');
+    expect(vo.toPrimitives()).toBe('{"age":30,"name":"ana"}');
   });
 
   it('parses a JSON string into the same object', () => {
     const vo = new JsonValueObject('{"name":"ana","age":30}');
 
     expect(vo.value).toEqual({ name: 'ana', age: 30 });
-    expect(vo.toPrimitives()).toBe('{"name":"ana","age":30}');
+    expect(vo.toPrimitives()).toBe('{"age":30,"name":"ana"}');
   });
 
   it('treats nullish input as an empty object', () => {
@@ -334,5 +334,25 @@ describe('JsonValueObject', () => {
     const json = `{"a":${'['.repeat(3_000)}1${']'.repeat(3_000)}}`;
 
     expect(() => new JsonValueObject(json, { maxDepth: 5 })).toThrow(InvalidJsonException);
+  });
+
+  it('is equal whatever the order of the keys, at any depth', () => {
+    const a = new JsonValueObject({ a: 1, b: { c: [{ d: 1, e: null }], f: 2 } });
+    const b = new JsonValueObject({ b: { f: 2, c: [{ e: null, d: 1 }] }, a: 1 });
+
+    expect(a.equals(b)).toBe(true);
+    expect(a.toPrimitives()).toBe('{"a":1,"b":{"c":[{"d":1,"e":null}],"f":2}}');
+    expect(b.toPrimitives()).toBe(a.toPrimitives());
+  });
+
+  it('is not equal when the items of an array are in another order', () => {
+    expect(new JsonValueObject({ a: [1, 2] }).equals(new JsonValueObject({ a: [2, 1] }))).toBe(false);
+  });
+
+  it('keeps the order of the keys in value and toString()', () => {
+    const vo = new JsonValueObject({ b: 1, a: 2 });
+
+    expect(Object.keys(vo.value)).toEqual(['b', 'a']);
+    expect(vo.toString()).toBe('{"b":1,"a":2}');
   });
 });
