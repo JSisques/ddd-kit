@@ -85,6 +85,25 @@ describe('DomainEvent', () => {
     expect(event.schemaVersion).toBe(1);
     expect(event.correlationId).toBe('corr');
     expect(event.causationId).toBe('cause');
-    expect(event.occurredAt).toBe(OCCURRED_AT);
+    expect(event.occurredAt).toEqual(OCCURRED_AT);
+  });
+
+  it('keeps its own copy of occurredAt', () => {
+    const occurredAt = new Date(OCCURRED_AT);
+    const event = new SampleEvent({ ...INPUT, occurredAt });
+
+    occurredAt.setTime(0);
+
+    expect(event.occurredAt).toEqual(OCCURRED_AT);
+  });
+
+  it.each([
+    ['an invalid date', new Date('x')],
+    ['a string', '2026-01-01T00:00:00Z'],
+    ['undefined', undefined],
+  ])('rejects %s as occurredAt', (_case, occurredAt) => {
+    expect(() => new SampleEvent({ ...INPUT, occurredAt: occurredAt as Date })).toThrow(
+      new TypeError('DomainEvent: occurredAt must be a valid Date'),
+    );
   });
 });
