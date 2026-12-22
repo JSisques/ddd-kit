@@ -54,7 +54,7 @@ describe('OutboxRelay', () => {
 
     expect(publisher.published.map((event) => event.name)).toEqual(['ORDER_PLACED_1']);
     expect(await outbox.readPending()).toEqual([]);
-    expect(dlq.readAll()).toEqual([]);
+    expect(await dlq.readAll()).toEqual([]);
   });
 
   it('publishes every pending entry in append order', async () => {
@@ -99,7 +99,7 @@ describe('OutboxRelay', () => {
     expect(publisher.published).toHaveLength(2);
     expect(delays).toEqual([100]);
     expect(await outbox.readPending()).toEqual([]);
-    expect(dlq.readAll()).toEqual([]);
+    expect(await dlq.readAll()).toEqual([]);
   });
 
   it('does not republish an entry already marked sent by a previous relay', async () => {
@@ -131,8 +131,8 @@ describe('OutboxRelay', () => {
     await expect(relay.relay()).resolves.toBeUndefined();
 
     expect(publisher.published.map((event) => event.name)).toEqual(['ORDER_PLACED_1', 'ORDER_PLACED_2']);
-    expect(dlq.readAll()).toEqual([{ event: first?.event, lastError: rejection, attempts: 1 }]);
-    expect(dlq.readAll()[0]?.lastError).toBe(rejection);
+    expect(await dlq.readAll()).toEqual([{ event: first?.event, lastError: rejection, attempts: 1 }]);
+    expect((await dlq.readAll())[0]?.lastError).toBe(rejection);
     expect(await outbox.readPending()).toEqual([]);
   });
 
@@ -148,7 +148,7 @@ describe('OutboxRelay', () => {
 
     await relay.relay();
 
-    expect(dlq.readAll().map((message) => message.attempts)).toEqual([2]);
+    expect((await dlq.readAll()).map((message) => message.attempts)).toEqual([2]);
   });
 
   it.each([new Error('broker down'), 'broker exploded'])(
@@ -168,7 +168,7 @@ describe('OutboxRelay', () => {
       await expect(relay.relay()).rejects.toBe(failure);
 
       expect(publisher.published.map((event) => event.name)).toEqual(Array(3).fill('ORDER_PLACED_1'));
-      expect(dlq.readAll()).toEqual([]);
+      expect(await dlq.readAll()).toEqual([]);
       expect(await outbox.readPending()).toEqual(pending);
 
       isDown = false;
@@ -193,7 +193,7 @@ describe('OutboxRelay', () => {
     await expect(relay.relay()).rejects.toBe(failure);
 
     expect((await outbox.readPending()).map((entry) => entry.event.name)).toEqual(['ORDER_PLACED_2', 'ORDER_PLACED_3']);
-    expect(dlq.readAll()).toEqual([]);
+    expect(await dlq.readAll()).toEqual([]);
   });
 
   it('leaves every entry pending when a circuit breaker around the publisher opens', async () => {
@@ -216,7 +216,7 @@ describe('OutboxRelay', () => {
     await expect(relay.relay()).rejects.toBeInstanceOf(CircuitOpenException);
 
     expect(broker.published).toHaveLength(2);
-    expect(dlq.readAll()).toEqual([]);
+    expect(await dlq.readAll()).toEqual([]);
     expect(await outbox.readPending()).toHaveLength(10);
   });
 
@@ -252,7 +252,7 @@ describe('OutboxRelay', () => {
     await relay.relay();
 
     expect(publisher.published).toEqual([]);
-    expect(dlq.readAll()).toEqual([]);
+    expect(await dlq.readAll()).toEqual([]);
     expect(await outbox.readPending()).toEqual([]);
   });
 
