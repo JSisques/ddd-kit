@@ -23,6 +23,13 @@ function deadLetter(overrides: Partial<IDeadLetterMessage> = {}): IDeadLetterMes
 const queue: IDeadLetterQueue = new InMemoryDeadLetterQueue();
 
 describe('InMemoryDeadLetterQueue', () => {
+  it('reads the messages through a promise, as a queue stored elsewhere has to', async () => {
+    const pending = queue.readAll();
+
+    expect(pending).toBeInstanceOf(Promise);
+    await expect(pending).resolves.toEqual([]);
+  });
+
   it('resolves when it records a message that ran out of attempts', async () => {
     await expect(queue.record(deadLetter())).resolves.toBeUndefined();
   });
@@ -33,8 +40,8 @@ describe('InMemoryDeadLetterQueue', () => {
 
     await inMemory.record(message);
 
-    const [recorded] = inMemory.readAll();
-    expect(inMemory.readAll()).toHaveLength(1);
+    const [recorded] = await inMemory.readAll();
+    expect(await inMemory.readAll()).toHaveLength(1);
     expect(recorded).toEqual(message);
     expect(recorded?.event).toBe(message.event);
     expect(recorded?.lastError).toBe(message.lastError);
@@ -48,18 +55,18 @@ describe('InMemoryDeadLetterQueue', () => {
     await inMemory.record(first);
     await inMemory.record(second);
 
-    expect(inMemory.readAll()).toEqual([first, second]);
+    expect(await inMemory.readAll()).toEqual([first, second]);
   });
 
   it('hands out a snapshot: later records do not change an earlier one', async () => {
     const inMemory = new InMemoryDeadLetterQueue();
     await inMemory.record(deadLetter());
-    const snapshot = inMemory.readAll();
+    const snapshot = await inMemory.readAll();
 
     await inMemory.record(deadLetter({ event: integrationEvent('ORDER_CANCELLED') }));
 
     expect(snapshot).toHaveLength(1);
-    expect(inMemory.readAll()).toHaveLength(2);
+    expect(await inMemory.readAll()).toHaveLength(2);
   });
 
   it('preserves a failure that is not an Error, so no failure is swallowed', async () => {
@@ -68,7 +75,7 @@ describe('InMemoryDeadLetterQueue', () => {
 
     await inMemory.record(message);
 
-    expect(inMemory.readAll()[0]?.lastError).toBe('mail server down');
+    expect((await inMemory.readAll())[0]?.lastError).toBe('mail server down');
   });
 
   it('rejects an attempts count that is not an integer >= 1 and records nothing', async () => {
@@ -80,7 +87,7 @@ describe('InMemoryDeadLetterQueue', () => {
       await expect(inMemory.record(message)).rejects.toThrow('attempts to be an integer >= 1');
     }
 
-    expect(inMemory.readAll()).toHaveLength(0);
+    expect(await inMemory.readAll()).toHaveLength(0);
   });
 
   it('rejects a message without an integration event and records nothing', async () => {
@@ -89,6 +96,6 @@ describe('InMemoryDeadLetterQueue', () => {
 
     await expect(inMemory.record(message)).rejects.toThrow('a message with an integration event');
 
-    expect(inMemory.readAll()).toHaveLength(0);
+    expect(await inMemory.readAll()).toHaveLength(0);
   });
 });

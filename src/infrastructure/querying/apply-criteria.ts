@@ -17,9 +17,10 @@ const readDottedPath = (item: unknown, field: string): unknown =>
 /** Dates compare by their time; every other value compares as it is. */
 const normalize = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
 
-type Ordered = number | string;
+type Ordered = number | bigint | string;
 
-const isOrdered = (value: unknown): value is Ordered => typeof value === 'number' || typeof value === 'string';
+const isOrdered = (value: unknown): value is Ordered =>
+  typeof value === 'number' || typeof value === 'bigint' || typeof value === 'string';
 
 /** Orders two values of the same type; values of different types, or not ordered, give undefined. */
 const compareOrdered = (a: unknown, b: unknown): number | undefined => {
