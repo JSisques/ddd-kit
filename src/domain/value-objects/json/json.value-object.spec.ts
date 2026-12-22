@@ -162,4 +162,38 @@ describe('JsonValueObject', () => {
     expect(new JsonValueObject({ a: 1 }).equals(new JsonValueObject({ a: 2 }))).toBe(false);
     expect(new JsonValueObject({ a: 1 }).equals(null)).toBe(false);
   });
+
+  describe('keys inherited from Object.prototype', () => {
+    const empty = new JsonValueObject({});
+
+    it('do not satisfy the required keys or the schema', () => {
+      expect(() => new JsonValueObject({}, { requiredKeys: ['toString', 'constructor'] })).toThrow(
+        'Invalid JSON: Missing required keys: toString, constructor',
+      );
+      expect(empty.validateSchema({ toString: 'function' })).toBe(false);
+    });
+
+    it('are not found by the readers', () => {
+      expect(empty.hasKey('constructor')).toBe(false);
+      expect(empty.get('toString')).toBeUndefined();
+      expect(empty.getOrDefault('toString', 'x')).toBe('x');
+      expect(empty.getNested('constructor.name')).toBeUndefined();
+      expect(empty.pick(['toString']).size()).toBe(0);
+    });
+
+    it('are found when the JSON has them as its own', () => {
+      const vo = new JsonValueObject({ toString: 'mine' } as Record<string, unknown>, { requiredKeys: ['toString'] });
+
+      expect(vo.get('toString')).toBe('mine');
+      expect(vo.pick(['toString']).keys()).toEqual(['toString']);
+    });
+  });
+
+  it('reads nested items by index, and nothing below null or a missing key', () => {
+    const vo = new JsonValueObject({ items: [{ n: 1 }], none: null });
+
+    expect(vo.getNested('items.0.n')).toBe(1);
+    expect(vo.getNested('none.n')).toBeUndefined();
+    expect(vo.getNested('missing.n')).toBeUndefined();
+  });
 });
