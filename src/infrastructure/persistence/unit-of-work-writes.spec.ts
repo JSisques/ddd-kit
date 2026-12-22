@@ -452,7 +452,7 @@ describe('repositories in a unit of work', () => {
     await expect(
       unitOfWork.run(async () => {
         await eventStore.append(STREAM, counter(1).peekDomainEvents(), 0);
-        await snapshotStore.save({ stream: STREAM, version: 1, state: 1, takenAt: new Date() });
+        await snapshotStore.save({ stream: STREAM, version: 1, schemaVersion: 1, state: 1, takenAt: new Date() });
         throw failure;
       }),
     ).rejects.toBe(failure);

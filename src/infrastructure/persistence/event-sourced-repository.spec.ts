@@ -273,10 +273,12 @@ describe('EventSourcedRepository with snapshots', () => {
       restore?: (aggregate: Counter, state: unknown) => void;
       store?: ISnapshotStore;
       clock?: IClock;
+      schemaVersion?: number;
+      eventStore?: InMemoryEventStore;
       onSnapshotError?: (error: unknown) => void;
     } = {},
   ) {
-    const eventStore = new InMemoryEventStore();
+    const eventStore = overrides.eventStore ?? new InMemoryEventStore();
     const snapshotStore = new InMemorySnapshotStore();
     const repository = new EventSourcedRepository<UuidValueObject, Counter>({
       aggregateType: 'Counter',
@@ -289,6 +291,7 @@ describe('EventSourcedRepository with snapshots', () => {
         restore: overrides.restore ?? ((aggregate, state) => {
           aggregate.value = (state as { value: number }).value;
         }),
+        ...(overrides.schemaVersion !== undefined ? { schemaVersion: overrides.schemaVersion } : {}),
         ...(overrides.clock !== undefined ? { clock: overrides.clock } : {}),
         ...(overrides.onSnapshotError !== undefined ? { onSnapshotError: overrides.onSnapshotError } : {}),
       },
@@ -385,6 +388,39 @@ describe('EventSourcedRepository with snapshots', () => {
     expect(reported).toEqual([failure]);
   });
 
+  it('ignores a snapshot with another schema version, and the next save replaces it', async () => {
+    const eventStore = new InMemoryEventStore();
+    const snapshotStore = new InMemorySnapshotStore();
+    const before = setupWithSnapshots(2, { eventStore, store: snapshotStore });
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+    counter.incrementBy(2);
+    await before.repository.save(counter);
+
+    const restoredStates: unknown[] = [];
+    const { repository } = setupWithSnapshots(2, {
+      eventStore,
+      store: snapshotStore,
+      schemaVersion: 2,
+      serialize: (aggregate) => ({ total: aggregate.value }),
+      restore: (aggregate, state) => {
+        restoredStates.push(state);
+        aggregate.value = (state as { total: number }).total;
+      },
+    });
+    const found = (await repository.findById(new UuidValueObject(ID_A))) as Counter;
+
+    expect(found).toMatchObject({ value: 3, version: 2 });
+    expect(restoredStates).toEqual([]);
+
+    found.incrementBy(4);
+    await repository.save(found);
+
+    expect(await snapshotStore.load(COUNTER_STREAM)).toMatchObject({ version: 3, schemaVersion: 2, state: { total: 7 } });
+    expect(await repository.findById(new UuidValueObject(ID_A))).toMatchObject({ value: 7, version: 3 });
+    expect(restoredStates).toEqual([{ total: 7 }]);
+  });
+
   it('takes no snapshot before the policy threshold', async () => {
     const { repository, snapshotStore } = setupWithSnapshots(3);
     const counter = new Counter(new UuidValueObject(ID_A));
@@ -406,6 +442,7 @@ describe('EventSourcedRepository with snapshots', () => {
     expect(await snapshotStore.load(COUNTER_STREAM)).toMatchObject({
       stream: COUNTER_STREAM,
       version: 1,
+      schemaVersion: 1,
       state: { value: 2 },
     });
     expect((await snapshotStore.load(COUNTER_STREAM))?.takenAt).toBeInstanceOf(Date);

@@ -10,6 +10,8 @@ export interface ISnapshot {
   stream: string;
   /** The aggregate version the state represents; replay resumes at `version + 1` (`read` is inclusive). */
   version: number;
+  /** The version of the shape of `state`. The repository ignores a snapshot whose shape is not its own. */
+  schemaVersion: number;
   /** The aggregate's serialized state, opaque to the domain. */
   state: unknown;
   /** When the snapshot was taken. */

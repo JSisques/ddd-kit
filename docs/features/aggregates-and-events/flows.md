@@ -72,7 +72,7 @@ sequenceDiagram
         R->>E: read(stream, version + 1)
         R->>A: rehydrate(later events)
         R-->>H: aggregate
-    else no snapshot, or it cannot be loaded or restored
+    else no snapshot, another schemaVersion, or it cannot be loaded or restored
         R->>E: read(stream, 0)
         alt no events
             R-->>H: null
@@ -82,6 +82,9 @@ sequenceDiagram
         end
     end
 ```
+
+When you change the shape of the serialized state, raise `snapshot.schemaVersion`. A stored snapshot with another
+version is ignored: the aggregate loads by full replay, and the next save that is due replaces the snapshot.
 
 A snapshot is only an optimisation: an error from `load` or `restore` goes to `onSnapshotError` and the whole
 stream is replayed on a new instance. Errors from `read` or `handleChange` reach the caller.
