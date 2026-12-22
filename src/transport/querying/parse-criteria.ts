@@ -22,6 +22,17 @@ export interface IParseCriteriaOptions {
 
 const FILTER_KEY = /^filter\[([^\]]+)\]\[([^\]]+)\]$/;
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
+// ISO 8601: a date, or a date and time with an offset. Six-digit signed years are what `toISOString` writes.
+const ISO_DATE =
+  /^((?:\d{4}|[+-]\d{6})-(?:0[1-9]|1[0-2])-(\d{2}))(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/;
+
+const toDate = (text: string): Date | undefined => {
+  const [, datePart, day] = ISO_DATE.exec(text) ?? [];
+  // `Date` rolls a day the month does not have into the next month.
+  if (datePart === undefined || new Date(datePart).getUTCDate() !== Number(day)) return undefined;
+  const value = new Date(text);
+  return Number.isNaN(value.getTime()) ? undefined : value;
+};
 
 interface IFilterGroup {
   readonly parameter: string;
@@ -41,8 +52,8 @@ const convert = (text: string, type: FilterFieldType): Converted => {
     return text === 'true' || text === 'false' ? { value: text === 'true' } : { issue: `"${text}" is not true or false` };
   }
   if (type === 'date') {
-    const value = new Date(text);
-    return text.trim() !== '' && !Number.isNaN(value.getTime()) ? { value } : { issue: `"${text}" is not a date` };
+    const value = toDate(text);
+    return value === undefined ? { issue: `"${text}" is not a date` } : { value };
   }
   return { value: text };
 };
