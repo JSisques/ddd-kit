@@ -14,7 +14,7 @@ export interface IEventMetadata {
   aggregateId: string;
   /** Name of the aggregate class that produced this event. */
   aggregateType: string;
-  /** Version of the aggregate when the event was produced. */
+  /** Version of the aggregate after the event: a new event carries `version + 1`. */
   aggregateVersion: number;
   occurredAt: Date;
 }
@@ -24,6 +24,7 @@ export interface IEventMetadataInput {
   occurredAt: Date;
   aggregateId: string;
   aggregateType: string;
+  /** Version of the aggregate after the event: a new event carries `version + 1`. */
   aggregateVersion: number;
   eventId?: string;
   schemaVersion?: number;
