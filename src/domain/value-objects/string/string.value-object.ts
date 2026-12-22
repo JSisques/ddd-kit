@@ -33,9 +33,9 @@ export class StringValueObject extends ValueObject<string, IStringValueObjectOpt
     if (maxLength !== undefined && this._value.length > maxLength) {
       throw new InvalidStringException(`length must be at most ${maxLength}`);
     }
-    if (pattern !== undefined) {
-      pattern.lastIndex = 0;
-      if (!pattern.test(this._value)) throw new InvalidStringException(`value does not match ${pattern}`);
+    // Tested with a copy: test() writes lastIndex on a global or sticky pattern.
+    if (pattern !== undefined && !new RegExp(pattern).test(this._value)) {
+      throw new InvalidStringException(`value does not match ${pattern}`);
     }
   }
 
