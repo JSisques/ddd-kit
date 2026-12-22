@@ -273,4 +273,43 @@ describe('OutboxRelay', () => {
     expect(pending).toHaveLength(1);
     expect(pending.map((entry) => entry.event.name)).toEqual(['ORDER_PLACED_1']);
   });
+
+  it('joins the running relay when called again before it finishes, then relays again once it is done', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow);
+    const publisher = new StubPublisher();
+    const relay = new OutboxRelay(outbox, publisher, deterministicRetryPolicy(3, async () => undefined));
+    await appendEntries(2, outbox, uow);
+
+    await Promise.all([relay.relay(), relay.relay()]);
+
+    expect(publisher.published.map((event) => event.name)).toEqual(['ORDER_PLACED_1', 'ORDER_PLACED_2']);
+
+    await appendEntries(1, outbox, uow);
+    await relay.relay();
+
+    expect(publisher.published).toHaveLength(3);
+  });
+
+  it('rejects every overlapping call with the same error, and the next relay starts over', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow);
+    const failure = new Error('broker down');
+    const publisher = new StubPublisher((attempt) => {
+      if (attempt === 1) throw failure;
+    });
+    const relay = new OutboxRelay(outbox, publisher, deterministicRetryPolicy(1, async () => undefined));
+    await appendEntries(1, outbox, uow);
+
+    const results = await Promise.allSettled([relay.relay(), relay.relay()]);
+
+    expect(results).toEqual([
+      { status: 'rejected', reason: failure },
+      { status: 'rejected', reason: failure },
+    ]);
+
+    await relay.relay();
+
+    expect(await outbox.readPending()).toEqual([]);
+  });
 });
