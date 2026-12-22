@@ -124,7 +124,7 @@ The backend side of HTTP, framework-free: it builds bodies and reads input, and 
 | Area | Exports |
 | --- | --- |
 | Errors | `toProblemDetails` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), `PROBLEM_JSON_MEDIA_TYPE`, `ErrorStatusRegistry`, `InvalidRequestException` |
-| Auth | `IAuthenticator`, `IAuthorizer`, `IPrincipal`, `toAuthContext`, `UnauthenticatedException`, which answers 401 |
+| Auth | `IAuthenticator`, `IAuthorizer`, `IPrincipal`, `toAuthContext`, `UnauthenticatedException`, which answers 401, `ForbiddenException`, which answers 403 |
 | Context | `executionContextFromHeaders`, which reads `x-correlation-id` and `traceparent` into the execution context; the user and tenant stay null until the auth ports fill them |
 | Validation | `validateInput`, for any [Standard Schema](https://standardschema.dev/) (Zod, Valibot, ArkType...) |
 | Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` |
@@ -145,11 +145,12 @@ try {
 }
 ```
 
-The pieces fit together like this: build the context from the headers, authenticate the token, and spread the principal over the context passed to the bus.
+The pieces fit together like this: build the context from the headers, authenticate the token, check the permission, and spread the principal over the context passed to the bus.
 
 ```ts
 import {
   executionContextFromHeaders,
+  ForbiddenException,
   toAuthContext,
   UnauthenticatedException,
 } from '@jsisques/ddd-kit/transport';
@@ -159,6 +160,9 @@ const token = readToken(request); // the application reads its own token; the ki
 if (token === undefined) throw new UnauthenticatedException(); // no token: 401, or run as anonymous if the operation allows it
 
 const principal = await authenticator.authenticate(token); // rejects with UnauthenticatedException on an invalid token
+const allowed = await authorizer.can(principal.userId, principal.tenantId, 'orders:place');
+if (!allowed) throw new ForbiddenException(); // 403, without telling which permission is missing
+
 await commandBus.dispatch(new PlaceOrder('book'), { ...context, ...toAuthContext(principal) });
 reply.header('x-correlation-id', context.responseCorrelationId); // the id to echo on the response
 ```
