@@ -1,6 +1,6 @@
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
-import { FILTER_OPERATOR, type FilterOperator } from '../../domain/querying/filter/filter-operator.constants.js';
+import { FILTER_OPERATOR } from '../../domain/querying/filter/filter-operator.constants.js';
 import type { FilterValue } from '../../domain/querying/filter/filter-value.js';
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
 import { SORT_DIRECTION, type SortDirection } from '../../domain/querying/sort/sort-direction.constants.js';
@@ -104,8 +104,8 @@ export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLCriteri
       issues.push({ parameter: `${parameter}.value`, detail: converted.issue });
       return [];
     }
-    const typed: IFilter = { field: filter.field, operator: filter.operator as FilterOperator, value: converted.value };
-    return [typed];
+    // `valueIssue` has checked that the operator can take the value, and the conversion keeps a list a list.
+    return [{ field: filter.field, operator: filter.operator, value: converted.value } as IFilter];
   });
   const sorts = sortItems.flatMap((sort, index) => {
     if (sort === null) {
