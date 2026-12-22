@@ -63,7 +63,7 @@ The arrow from `CircuitBreaker` to `Timeout` is a composition the caller writes.
 | `CircuitOpenException` | Code `CIRCUIT_OPEN`: the call was rejected and the work never ran | `src/infrastructure/resilience/circuit-breaker.ts:CircuitOpenException` |
 | `Timeout` | Rejects a call that does not settle in time and aborts its signal; also takes an external `AbortSignal` | `src/infrastructure/resilience/timeout.ts:Timeout` |
 | `TimeoutException` | Code `TIMEOUT`: the time ran out first | `src/infrastructure/resilience/timeout.ts:TimeoutException` |
-| `ICache` | Port: `get`, `set` with a time to live in milliseconds, `delete`. All synchronous | `src/application/cache/cache.ts:ICache` |
+| `ICache` | Port: `get`, `set` with a time to live in milliseconds, `delete`. All return promises | `src/application/cache/cache.ts:ICache` |
 | `InMemoryCache` | `ICache` in one process, for tests and prototypes | `src/infrastructure/cache/in-memory-cache.ts:InMemoryCache` |
 | `IHealthIndicator` | Port: a named check of one dependency, `healthy` or `unhealthy` | `src/application/health/health.ts:IHealthIndicator` |
 | `HealthAggregator` | Runs every indicator in parallel and builds one report | `src/application/health/health-aggregator.ts:HealthAggregator` |
@@ -73,7 +73,7 @@ The arrow from `CircuitBreaker` to `Timeout` is a composition the caller writes.
 
 The kit cannot stop the underlying call. The work has to honor the signal it receives to release its resources.
 A result that arrives after the time ran out is discarded. If the external signal aborts first, the call rejects
-with that signal's reason.
+with that signal's reason; if it was already aborted, the work does not run.
 
 ## Cache
 
