@@ -25,6 +25,7 @@ import { InvalidTimezoneException } from '../../domain/value-objects/timezone/in
 import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
 import { InvalidVectorException } from '../../domain/value-objects/vector/invalid-vector.exception.js';
+import { ForbiddenException } from '../auth/forbidden.exception.js';
 import { UnauthenticatedException } from '../auth/unauthenticated.exception.js';
 import { ErrorStatusRegistry } from './error-status-registry.js';
 import { InvalidRequestException } from './invalid-request.exception.js';
@@ -143,6 +144,20 @@ describe('toProblemDetails', () => {
       status: 401,
       detail: 'A valid token is required',
       code: 'UNAUTHENTICATED',
+    });
+  });
+
+  it('describes a denied permission as a 403 without the permission that was missing', () => {
+    const cause = new Error('orders:refund is not held');
+    const error = new ForbiddenException({ cause });
+
+    expect(error.cause).toBe(cause);
+    expect(toProblemDetails(error, { registry: new ErrorStatusRegistry() })).toEqual({
+      type: 'about:blank',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'You do not have permission to do this',
+      code: 'FORBIDDEN',
     });
   });
 
