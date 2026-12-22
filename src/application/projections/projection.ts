@@ -16,14 +16,16 @@ export interface IProjection {
   readonly checkpoint: number;
 
   /**
-   * Consumes `events` in the global order of `readAll` and updates the read model. After the call
+   * Consumes `events` in the global order of `readAll` and updates the read model. Once it resolves
    * the checkpoint is the highest position consumed, so the next consumption resumes after it.
+   * Rejects when the read model cannot be updated. The caller awaits one batch before sending the
+   * next, so batches never overlap.
    */
-  project(events: readonly IStoredEvent[]): void;
+  project(events: readonly IStoredEvent[]): Promise<void>;
 
   /**
    * Clears the read model and resets the checkpoint to `0`: the next consumption reads the whole
-   * global stream, `readAll(0)`.
+   * global stream, `readAll(0)`. The caller awaits it before sending a batch.
    */
-  rebuild(): void;
+  rebuild(): Promise<void>;
 }

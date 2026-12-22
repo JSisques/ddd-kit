@@ -101,7 +101,7 @@ flowchart TB
 | `EventSourcedRepository` | Write repository over the event store. It does not publish on the event bus, and `delete` throws | `src/infrastructure/persistence/event-sourced-repository.ts` |
 | `ISnapshotStore`, `InMemorySnapshotStore` | Latest snapshot of each stream. The event store stays the source of truth | `src/domain/events/snapshot-store.ts`, `src/infrastructure/persistence/in-memory-snapshot-store.ts` |
 | `ISnapshotPolicy`, `EveryNEventsSnapshotPolicy` | Decides when to snapshot | `src/domain/events/snapshot-policy.ts`, `src/infrastructure/persistence/every-n-events-snapshot-policy.ts` |
-| `IProjection` | Contract with `checkpoint`, `project` and `rebuild`. No implementation and no runner ship | `src/application/projections/projection.ts` |
+| `IProjection` | Contract with `checkpoint` and the async `project` and `rebuild`. No implementation and no runner ship | `src/application/projections/projection.ts` |
 
 The in-memory adapters run in one process and lose everything on restart.
 
@@ -161,8 +161,6 @@ the projection contract ships and sagas do not.
 ## Open questions
 
 - Which layer owns retry after a version conflict? `TBD (owner: Javier Plaza Sisqués)`
-- `IProjection` is synchronous. How should a read model over a database implement it?
-  `TBD (owner: Javier Plaza Sisqués)`
 
 ## See also
 

@@ -169,6 +169,7 @@ sequenceDiagram
     P->>P: update read model, move checkpoint
 ```
 
-The application drives this loop. `rebuild` only clears and resets. It reads nothing by itself. Only
+The application drives this loop and awaits each call before the next one, so batches never overlap and a
+failed write reaches it. `rebuild` only clears and resets. It reads nothing by itself. Only
 event-sourced aggregates are in the global stream, so only they can feed a rebuild. `readAll` excludes the
 position it is given, so resuming from the checkpoint does not deliver the last consumed event again.
