@@ -70,7 +70,11 @@ export abstract class DomainEvent implements IEventMetadata {
   readonly aggregateVersion: number;
   readonly occurredAt: Date;
 
+  /** Keeps its own copy of `occurredAt`, and throws `TypeError` when it is not a valid `Date`. */
   protected constructor(metadata: IEventMetadata) {
+    if (!(metadata.occurredAt instanceof Date) || Number.isNaN(metadata.occurredAt.getTime())) {
+      throw new TypeError('DomainEvent: occurredAt must be a valid Date');
+    }
     this.eventId = metadata.eventId;
     this.schemaVersion = metadata.schemaVersion;
     this.correlationId = metadata.correlationId;
@@ -78,6 +82,6 @@ export abstract class DomainEvent implements IEventMetadata {
     this.aggregateId = metadata.aggregateId;
     this.aggregateType = metadata.aggregateType;
     this.aggregateVersion = metadata.aggregateVersion;
-    this.occurredAt = metadata.occurredAt;
+    this.occurredAt = new Date(metadata.occurredAt.getTime());
   }
 }
