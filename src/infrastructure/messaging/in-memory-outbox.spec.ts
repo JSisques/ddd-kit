@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { generateIntegrationEvent, type IntegrationEvent } from '../../application/events/integration-event.js';
-import type { IOutbox } from '../../application/messages/outbox.js';
+import type { IOutbox, OutboxEntry } from '../../application/messages/outbox.js';
 import { InMemoryUnitOfWork } from '../persistence/in-memory-unit-of-work.js';
 import { UnitOfWorkNotActiveException } from '../persistence/unit-of-work-not-active.exception.js';
 import { InMemoryOutbox } from './in-memory-outbox.js';
@@ -12,6 +12,24 @@ function integrationEvent(name: string): IntegrationEvent {
   return generateIntegrationEvent({ name, occurredAt: OCCURRED_AT, payload: { sku: name } });
 }
 
+/** Outbox with `count` committed entries, EVENT_1 first, and a clock the test can move. */
+async function outboxWith(count: number): Promise<{ outbox: InMemoryOutbox; advanceBy: (milliseconds: number) => void }> {
+  let now = OCCURRED_AT.getTime();
+  const uow = new InMemoryUnitOfWork();
+  const outbox = new InMemoryOutbox(uow, { now: () => new Date(now) });
+  await uow.run(async () => {
+    for (let index = 1; index <= count; index += 1) await outbox.append(integrationEvent(`EVENT_${index}`));
+  });
+  return {
+    outbox,
+    advanceBy: (milliseconds) => {
+      now += milliseconds;
+    },
+  };
+}
+
+const names = (entries: readonly OutboxEntry[]): string[] => entries.map((entry) => entry.event.name);
+
 // Compile-time conformance: the in-memory adapter implements its port.
 const conformanceUow = new InMemoryUnitOfWork();
 const conformanceOutbox: IOutbox = new InMemoryOutbox(conformanceUow);
@@ -19,6 +37,89 @@ const conformanceOutbox: IOutbox = new InMemoryOutbox(conformanceUow);
 describe('InMemoryOutbox', () => {
   it('implements the IOutbox port', () => {
     expect(conformanceOutbox).toBeDefined();
+  });
+
+  describe('readPending with a limit', () => {
+    it('returns the oldest entries, up to the limit', async () => {
+      const { outbox } = await outboxWith(3);
+
+      expect(names(await outbox.readPending(2))).toEqual(['EVENT_1', 'EVENT_2']);
+      expect(names(await outbox.readPending(10))).toEqual(['EVENT_1', 'EVENT_2', 'EVENT_3']);
+    });
+
+    it.each([0, -1, 1.5, Number.NaN])('rejects a limit of %s', async (limit) => {
+      const { outbox } = await outboxWith(1);
+
+      await expect(outbox.readPending(limit)).rejects.toThrow('limit to be an integer >= 1');
+    });
+  });
+
+  describe('claimPending and release', () => {
+    it('gives each claimant different entries, oldest first, and leaves them pending', async () => {
+      const { outbox } = await outboxWith(5);
+
+      const [first, second] = await Promise.all([
+        outbox.claimPending({ claimant: 'a', limit: 2, leaseMs: 1_000 }),
+        outbox.claimPending({ claimant: 'b', limit: 2, leaseMs: 1_000 }),
+      ]);
+
+      expect(names(first)).toEqual(['EVENT_1', 'EVENT_2']);
+      expect(names(second)).toEqual(['EVENT_3', 'EVENT_4']);
+      expect(names(await outbox.claimPending({ claimant: 'a', limit: 2, leaseMs: 1_000 }))).toEqual(['EVENT_5']);
+      expect(await outbox.readPending()).toHaveLength(5);
+    });
+
+    it('lets another claimant take an entry when its lease ends, exactly at leaseMs', async () => {
+      const { outbox, advanceBy } = await outboxWith(1);
+      await outbox.claimPending({ claimant: 'a', limit: 1, leaseMs: 1_000 });
+
+      advanceBy(999);
+      expect(await outbox.claimPending({ claimant: 'b', limit: 1, leaseMs: 1_000 })).toEqual([]);
+
+      advanceBy(1);
+      expect(names(await outbox.claimPending({ claimant: 'b', limit: 1, leaseMs: 1_000 }))).toEqual(['EVENT_1']);
+    });
+
+    it('never claims an entry already sent', async () => {
+      const { outbox } = await outboxWith(2);
+      const [first] = await outbox.readPending();
+      await outbox.markSent(first!.id);
+
+      expect(names(await outbox.claimPending({ claimant: 'a', limit: 5, leaseMs: 1_000 }))).toEqual(['EVENT_2']);
+    });
+
+    it('release frees the entries of that claimant only', async () => {
+      const { outbox } = await outboxWith(3);
+      await outbox.claimPending({ claimant: 'a', limit: 2, leaseMs: 1_000 });
+      await outbox.claimPending({ claimant: 'b', limit: 1, leaseMs: 1_000 });
+
+      await outbox.release('a');
+
+      expect(names(await outbox.claimPending({ claimant: 'c', limit: 5, leaseMs: 1_000 }))).toEqual(['EVENT_1', 'EVENT_2']);
+    });
+
+    it('release does not free an entry that another claimant took after the lease ended', async () => {
+      const { outbox, advanceBy } = await outboxWith(1);
+      await outbox.claimPending({ claimant: 'a', limit: 1, leaseMs: 1_000 });
+      advanceBy(1_000);
+      await outbox.claimPending({ claimant: 'b', limit: 1, leaseMs: 1_000 });
+
+      await outbox.release('a');
+
+      expect(await outbox.claimPending({ claimant: 'c', limit: 1, leaseMs: 1_000 })).toEqual([]);
+    });
+
+    it.each([
+      [{ limit: 0, leaseMs: 1_000 }, 'limit to be an integer >= 1'],
+      [{ limit: 1, leaseMs: 0 }, 'leaseMs to be a finite number > 0'],
+      [{ limit: 1, leaseMs: Number.NaN }, 'leaseMs to be a finite number > 0'],
+    ])('rejects the claim %o and leases nothing', async (claim, message) => {
+      const { outbox } = await outboxWith(1);
+
+      await expect(outbox.claimPending({ claimant: 'a', ...claim })).rejects.toThrow(message);
+
+      expect(await outbox.claimPending({ claimant: 'b', limit: 1, leaseMs: 1_000 })).toHaveLength(1);
+    });
   });
 
   describe('append', () => {
