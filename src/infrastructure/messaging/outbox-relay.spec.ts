@@ -287,4 +287,26 @@ describe('OutboxRelay', () => {
 
     expect(await outbox.readPending()).toEqual([]);
   });
+
+  it('rejects with the rejection and the queue error when the dead letter cannot be recorded, leaving the entry pending', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow);
+    const rejection = new MessageRejectedException('too large');
+    const queueError = new Error('queue down');
+    const publisher = new StubPublisher(() => {
+      throw rejection;
+    });
+    const dlq = new InMemoryDeadLetterQueue();
+    dlq.record = async () => {
+      throw queueError;
+    };
+    const relay = new OutboxRelay(outbox, publisher, dlq, deterministicRetryPolicy(3, async () => undefined));
+    await appendEntries(1, outbox, uow);
+
+    const failure = await relay.relay().catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect((failure as AggregateError).errors).toEqual([rejection, queueError]);
+    expect(await outbox.readPending()).toHaveLength(1);
+  });
 });
