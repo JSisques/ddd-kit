@@ -1,6 +1,6 @@
 # ADR-0022: An MCP tool failure is a result that hides internals
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [ADR-0025](0025-mcp-tool-failures-carry-the-invalid-fields.md)
 - **Date:** 2026-12-22
 
 ## Decision

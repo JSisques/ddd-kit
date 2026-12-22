@@ -78,7 +78,9 @@ promise of it, which the registry awaits before dispatching, so it can use `vali
 createMessage: async (input) => new PlaceOrder((await validateInput(placeOrderSchema, input)).sku),
 ```
 
-Invalid input then fails the call with `INVALID_REQUEST`, and nothing is dispatched.
+Invalid input then fails the call with `INVALID_REQUEST`, and nothing is dispatched. The result lists every
+issue in `errors`, so the model can correct its call
+([ADR-0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md)).
 
 ## Depends on / used by
 
@@ -90,11 +92,10 @@ Invalid input then fails the call with `INVALID_REQUEST`, and nothing is dispatc
 
 [Flows](flows.md) · [Errors](../errors/README.md) · [GraphQL](../graphql/README.md) · ADRs:
 [0021](../../decisions/0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) (subpaths and optional peers),
-[0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md) (tool failures)
+[0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md) (tool failures),
+[0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md) (invalid fields)
 
 ## Open questions
 
 - The registry dispatches without an execution context, and the bridge authenticates nothing. How should a tool
   call get its user and tenant? `TBD (owner: Javier Plaza Sisqués)`
-- An `InvalidRequestException` reaches the client without its issues, only its message. Should the result carry
-  them, so the model can correct its call? `TBD (owner: Javier Plaza Sisqués)`
