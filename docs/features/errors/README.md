@@ -48,7 +48,7 @@ flowchart TB
     end
     subgraph transport["transport"]
         ire["InvalidRequestException"]
-        ue["UnauthenticatedException"]
+        ue["UnauthenticatedException,<br/>ForbiddenException"]
         vi["validateInput + Standard Schema"]
         esr["ErrorStatusRegistry"]
         pd["toProblemDetails,<br/>PROBLEM_JSON_MEDIA_TYPE"]
@@ -81,6 +81,7 @@ flowchart TB
 | Infrastructure exceptions | `ApplicationException` subclasses for bus wiring, unit of work, circuit breaker and timeout; see the [error catalog](../../operations/errors.md) | `src/infrastructure/buses/`, `persistence/`, `resilience/` |
 | `InvalidRequestException` | An `ApplicationException` carrying every problem of a request as `issues` (`detail`, `pointer`, `parameter`) | `src/transport/errors/invalid-request.exception.ts` |
 | `UnauthenticatedException` | An `ApplicationException` for a missing or rejected token, answered as 401. Its message is fixed; the reason stays in `cause` | `src/transport/auth/unauthenticated.exception.ts` |
+| `ForbiddenException` | An `ApplicationException` for a denied permission, answered as 403. Its message is fixed; the reason stays in `cause` | `src/transport/auth/forbidden.exception.ts` |
 | `validateInput` | Runs any [Standard Schema](https://standardschema.dev/) v1 schema (sync or async); on issues, throws `InvalidRequestException` with a JSON Pointer per field | `src/transport/validation/validate-input.ts` |
 | `toProblemDetails` | Builds the RFC 9457 body (`IProblemDetails`) from anything thrown | `src/transport/errors/problem-details.ts` |
 | `PROBLEM_JSON_MEDIA_TYPE` | `application/problem+json`, the media type to send | `src/transport/errors/problem-json-media-type.constants.ts` |
