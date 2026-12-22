@@ -12,8 +12,10 @@ export interface IMcpTool<TResult = unknown> {
   readonly name: string;
   /** What the tool does, shown to MCP clients when they list the tools. */
   readonly description: string;
-  /** Builds the command or query from the serialized MCP tool input. */
-  readonly createMessage: (input: unknown) => Command<TResult> | Query<TResult>;
+  /** Builds the command or query from the serialized MCP tool input; may be async, for example to use `validateInput`. */
+  readonly createMessage: (
+    input: unknown,
+  ) => Command<TResult> | Query<TResult> | Promise<Command<TResult> | Query<TResult>>;
   /** Wire format of the result; defaults to JSON, like `JsonMessageSerializer`. A result with no value is sent as `null`. */
   readonly serializeResult?: (result: TResult) => string;
 }
@@ -29,7 +31,7 @@ export interface IMcpToolInfo {
 /** What the registry keeps per tool: the message factory and a result serializer already bound to the tool. */
 interface IRegisteredTool {
   readonly description: string;
-  readonly createMessage: (input: unknown) => Command<unknown> | Query<unknown>;
+  readonly createMessage: IMcpTool['createMessage'];
   readonly serializeResult: (result: unknown) => string;
 }
 
@@ -97,7 +99,7 @@ export class McpToolRegistry {
     if (tool === undefined) {
       throw new Error(`McpToolRegistry: no tool registered for name "${name}"`);
     }
-    const message = tool.createMessage(input);
+    const message = await tool.createMessage(input);
     const result =
       message instanceof Command ? await this.commandBus.dispatch(message) : await this.queryBus.ask(message);
     return tool.serializeResult(result);

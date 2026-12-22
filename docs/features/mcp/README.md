@@ -69,8 +69,15 @@ flowchart TB
 
 `tools/list` advertises every tool with the input schema `{ type: 'object' }`, so a client learns nothing about
 a tool's arguments beyond its description. The bridge does not validate them: `createMessage` receives them as
-`unknown` (an empty object when the call has none) and has to check them itself. It is synchronous, so it
-cannot await `validateInput` (`src/transport/validation/validate-input.ts`).
+`unknown` (an empty object when the call has none) and has to check them itself. It may return the message or a
+promise of it, which the registry awaits before dispatching, so it can use `validateInput`
+(`src/transport/validation/validate-input.ts`):
+
+```ts
+createMessage: async (input) => new PlaceOrder((await validateInput(placeOrderSchema, input)).sku),
+```
+
+Invalid input then fails the call with `INVALID_REQUEST`, and nothing is dispatched.
 
 ## Depends on / used by
 
@@ -86,7 +93,7 @@ cannot await `validateInput` (`src/transport/validation/validate-input.ts`).
 
 ## Open questions
 
-- A tool cannot declare an input schema or validate asynchronously. Should `IMcpTool` allow it?
+- A tool cannot declare an input schema. Should `IMcpTool` allow it?
   `TBD (owner: Javier Plaza Sisqués)`
 - The registry dispatches without an execution context, and the bridge authenticates nothing. How should a tool
   call get its user and tenant? `TBD (owner: Javier Plaza Sisqués)`

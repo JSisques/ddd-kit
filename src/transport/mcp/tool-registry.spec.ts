@@ -6,6 +6,9 @@ import type { ICommandBus } from '../../application/commands/command-bus.js';
 import type { QueryResult } from '../../application/queries/query.js';
 import { Query } from '../../application/queries/query.js';
 import type { IQueryBus } from '../../application/queries/query-bus.js';
+import { InvalidRequestException } from '../errors/invalid-request.exception.js';
+import type { IStandardSchemaV1 } from '../validation/standard-schema.js';
+import { validateInput } from '../validation/validate-input.js';
 import type { IMcpTool } from './tool-registry.js';
 import { McpToolRegistry } from './tool-registry.js';
 
@@ -57,7 +60,51 @@ class StubQueryBus implements IQueryBus {
   }
 }
 
+/** A hand-written asynchronous Standard Schema that wants a string `sku`. */
+const skuSchema: IStandardSchemaV1<unknown, { sku: string }> = {
+  '~standard': {
+    version: 1,
+    vendor: 'test',
+    validate: (value) => {
+      const { sku } = value as { sku?: unknown };
+      return Promise.resolve(
+        typeof sku === 'string' ? { value: { sku } } : { issues: [{ message: 'must be a string', path: ['sku'] }] },
+      );
+    },
+  },
+};
+
 describe('McpToolRegistry', () => {
+  describe('with a tool that validates its input with validateInput', () => {
+    function validatingRegistry(commandBus: ICommandBus): McpToolRegistry {
+      const registry = new McpToolRegistry(commandBus, new StubQueryBus());
+      registry.register<string>({
+        name: 'place-order',
+        description: 'Places an order',
+        createMessage: async (input) => new PlaceOrder((await validateInput(skuSchema, input)).sku),
+      });
+      return registry;
+    }
+
+    it('awaits the message and dispatches it as a command', async () => {
+      const commandBus = new StubCommandBus('order-1');
+
+      await expect(validatingRegistry(commandBus).dispatch('place-order', { sku: 'book' })).resolves.toBe('"order-1"');
+      expect(commandBus.dispatched).toHaveLength(1);
+      expect(commandBus.dispatched[0]).toBeInstanceOf(PlaceOrder);
+      expect(commandBus.dispatched[0]).toMatchObject({ sku: 'book' });
+    });
+
+    it('rejects invalid input without dispatching anything', async () => {
+      const commandBus = new StubCommandBus('order-1');
+
+      await expect(validatingRegistry(commandBus).dispatch('place-order', { sku: 42 })).rejects.toBeInstanceOf(
+        InvalidRequestException,
+      );
+      expect(commandBus.dispatched).toEqual([]);
+    });
+  });
+
   it('dispatches a command tool through the command bus and returns the JSON-serialized result', async () => {
     const commandBus = new StubCommandBus('order-1');
     const registry = new McpToolRegistry(commandBus, new StubQueryBus());

@@ -182,14 +182,15 @@ The MCP SDK is an optional peer dependency: importing the package root or any ot
 ```ts
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { McpToolRegistry, registerMcpTools } from '@jsisques/ddd-kit/mcp';
-import { ErrorStatusRegistry } from '@jsisques/ddd-kit/transport';
+import { ErrorStatusRegistry, validateInput } from '@jsisques/ddd-kit/transport';
 
 const registry = new McpToolRegistry(commandBus, queryBus);
 
 registry.register<string>({
   name: 'place-order',
   description: 'Places an order',
-  createMessage: (input) => new PlaceOrder((input as { sku: string }).sku),
+  // May be async: invalid input fails the call with INVALID_REQUEST and nothing is dispatched.
+  createMessage: async (input) => new PlaceOrder((await validateInput(placeOrderSchema, input)).sku),
 });
 
 const server = new Server({ name: 'shop', version: '1.0.0' }, { capabilities: { tools: {} } });
