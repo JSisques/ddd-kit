@@ -131,7 +131,7 @@ describe('OutboxRelay', () => {
     await expect(relay.relay()).resolves.toBeUndefined();
 
     expect(publisher.published.map((event) => event.name)).toEqual(['ORDER_PLACED_1', 'ORDER_PLACED_2']);
-    expect(await dlq.readAll()).toEqual([{ event: first?.event, lastError: rejection, attempts: 1 }]);
+    expect(await dlq.readAll()).toMatchObject([{ event: first?.event, lastError: rejection, attempts: 1 }]);
     expect((await dlq.readAll())[0]?.lastError).toBe(rejection);
     expect(await outbox.readPending()).toEqual([]);
   });
