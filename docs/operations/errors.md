@@ -34,7 +34,7 @@ The sections are grouped by the layer (and subpath export) that ships each class
 
 - `VERSION_CONFLICT`: the caller reloads and retries, or gives up (`version-conflict.exception.ts`).
 - `TIMEOUT`: the `Timeout` source comment shows it wrapped in `RetryPolicy`, one time budget per attempt (`timeout.ts`).
-- `RetryPolicy` does not look at the code: it retries whatever its `work` throws, up to `maxAttempts` (`src/infrastructure/messaging/retry-policy.ts:execute`; see [messaging](../features/messaging/README.md)).
+- `RetryPolicy` does not look at the code: it retries whatever its `work` throws, up to `maxAttempts`, unless its optional `shouldRetry(error)` returns false for that error (`src/infrastructure/messaging/retry-policy.ts:execute`; see [messaging](../features/messaging/README.md)).
 - `INVALID_REQUEST`, `UNAUTHENTICATED`: not worth repeating unchanged; the request or the token must change.
 - `HANDLER_NOT_FOUND`, `UNIT_OF_WORK_NOT_ACTIVE`: wiring mistakes, to be fixed in code.
 - Every other code: `TBD (owner: Javier Plaza Sisqués)`; no source says.
