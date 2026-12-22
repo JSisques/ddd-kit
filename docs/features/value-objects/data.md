@@ -86,7 +86,7 @@ without options.
 | Option | Rule |
 |---|---|
 | `allowEmpty` | `{}` is accepted unless this is `false` |
-| `maxDepth` | Maximum nesting; `{}` is 0, `{ "a": 1 }` is 1, arrays count as a level |
+| `maxDepth` | Maximum nesting, a non-negative integer. The check stops at the first value that is too deep; `{}` is 0, `{ "a": 1 }` is 1, arrays count as a level |
 | `requiredKeys` | Top-level keys that must exist. Only own keys count, here and in every method, so `toString` is not found unless the JSON has it |
 | `allowedKeys` | No other top-level key may exist |
 | `schema` | Each key must exist and match its type: `'array'`, or a `typeof` name (`'object'` also matches `null` and arrays) |

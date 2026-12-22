@@ -23,9 +23,16 @@ const isScalar = (value: unknown): boolean =>
 /**
  * Deep copy of a JSON object, frozen at every level. It walks with its own stack, because recursion would
  * overflow on deeply nested untrusted JSON. Throws `InvalidJsonException` on a circular reference
- * and on anything JSON cannot carry, which would fail or change when it is serialized.
+ * and on anything JSON cannot carry, which would fail or change when it is serialized. It stops at the
+ * first value deeper than `maxDepth`: `{}` is 0 and `{ "a": 1 }` is 1.
  */
-export function copyJson(root: Record<string, unknown>): Readonly<Record<string, unknown>> {
+export function copyJson(
+  root: Record<string, unknown>,
+  maxDepth: number | undefined,
+): Readonly<Record<string, unknown>> {
+  if (maxDepth !== undefined && (!Number.isInteger(maxDepth) || maxDepth < 0)) {
+    throw new InvalidJsonException('maxDepth must be a non-negative integer');
+  }
   if (!isContainer(root)) throw new InvalidJsonException('Value must be a plain object');
   const frames: IFrame[] = [];
   const path = new Set<JsonContainer>();
@@ -49,6 +56,10 @@ export function copyJson(root: Record<string, unknown>): Readonly<Record<string,
       continue;
     }
     frame.next += 1;
+    // The open frames are the levels above this value.
+    if (maxDepth !== undefined && frames.length > maxDepth) {
+      throw new InvalidJsonException(`JSON exceeds the maximum allowed depth (${maxDepth})`);
+    }
     const [key, value] = entry;
     if (!isScalar(value) && !isContainer(value)) {
       throw new InvalidJsonException(
