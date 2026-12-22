@@ -92,6 +92,23 @@ describe('EventSourcedAggregateRoot', () => {
     expect(aggregate.peekDomainEvents()).toEqual([accepted]);
   });
 
+  it.each([0, 1, 3, 1.5, Number.NaN])(
+    'apply rejects an event with version %s on an aggregate at version 1 and changes nothing',
+    (aggregateVersion) => {
+      const aggregate = newCounter();
+      const accepted = new CountedEvent(2, 1);
+      aggregate.apply(accepted);
+
+      expect(() => aggregate.apply(new CountedEvent(5, aggregateVersion))).toThrow(
+        new RangeError(`Event aggregateVersion must be 2, got ${aggregateVersion}`),
+      );
+
+      expect(aggregate.count).toBe(2);
+      expect(aggregate.version).toBe(1);
+      expect(aggregate.peekDomainEvents()).toEqual([accepted]);
+    },
+  );
+
   it('rehydrate replays the history to rebuild the state and the version, recording nothing (S3)', () => {
     const aggregate = newCounter();
     const history = [new CountedEvent(2, 1), new CountedEvent(3, 2), new CountedEvent(5, 3)];

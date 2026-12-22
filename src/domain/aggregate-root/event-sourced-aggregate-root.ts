@@ -16,12 +16,17 @@ export abstract class EventSourcedAggregateRoot<TId extends ValueObject<unknown,
 
   /**
    * Changes the state and records the event together: `handleChange` runs first, so if it throws
-   * nothing is recorded and the version is untouched.
+   * nothing is recorded and the version is untouched. Throws `RangeError` before changing anything
+   * when the event's `aggregateVersion` is not `version + 1`.
    */
   apply(event: DomainEvent): void {
+    const nextVersion = this.version + 1;
+    if (event.aggregateVersion !== nextVersion) {
+      throw new RangeError(`Event aggregateVersion must be ${nextVersion}, got ${event.aggregateVersion}`);
+    }
     this.handleChange(event);
     this.record(event);
-    this.setVersion(this.version + 1);
+    this.setVersion(nextVersion);
   }
 
   /**
