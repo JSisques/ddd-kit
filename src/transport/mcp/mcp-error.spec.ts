@@ -21,7 +21,7 @@ function errorResult(code: string, status: number, message: string): unknown {
 describe('toMcpErrorResult', () => {
   it('keeps the code and the message of a kit exception below 500', () => {
     expect(toMcpErrorResult(new VersionConflictException('order-42', 3, 5), new ErrorStatusRegistry())).toEqual(
-      errorResult('VERSION_CONFLICT', 409, 'Version conflict on order-42: stored version is 3, the aggregate has 5'),
+      errorResult('VERSION_CONFLICT', 409, 'Version conflict on order-42: stored version is 3, the caller has 5'),
     );
   });
 

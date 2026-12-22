@@ -249,7 +249,7 @@ describe('repositories in a unit of work', () => {
       await sourced.save(counter(1));
       await stored.save(total(1));
       await expect(sourced.save(counter(2))).rejects.toBeInstanceOf(VersionConflictException);
-      await expect(stored.save(total(2))).rejects.toMatchObject({ expectedVersion: 1, actualVersion: 0 });
+      await expect(stored.save(total(2))).rejects.toMatchObject({ storedVersion: 1, attemptedVersion: 0 });
     });
 
     expect((await stored.findById(id()))?.value).toBe(1);
@@ -275,7 +275,7 @@ describe('repositories in a unit of work', () => {
       await unitOfWork.run(() => save(1));
       release.resolve();
 
-      await expect(late).rejects.toBeInstanceOf(VersionConflictException);
+      await expect(late).rejects.toMatchObject({ code: 'VERSION_CONFLICT', storedVersion: 1, attemptedVersion: 0 });
       await expect(stored.findById(new UuidValueObject(ID_B))).resolves.toBeNull();
       await expect(outbox.readPending()).resolves.toEqual([]);
       if (kind === 'state-stored') {
