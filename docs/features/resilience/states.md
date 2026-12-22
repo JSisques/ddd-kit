@@ -38,6 +38,8 @@ Rules that the diagram does not show:
 - A failure is stamped when the call rejects. It stops counting once it is `windowMs` old. A success while closed
   does not clear the log.
 - While `open`, and while a probe is in flight, `execute` rejects with `CircuitOpenException` without running the work.
+- An error that the optional `isFailure(error)` refuses, such as "out of stock", reaches the caller but is treated as
+  a success: it is not counted, and a probe that ends with it closes the breaker. By default every error counts.
 - A call admitted while closed that settles after the breaker has opened changes nothing, even if the breaker has
   closed again. Its caller still gets the result or the error.
 
