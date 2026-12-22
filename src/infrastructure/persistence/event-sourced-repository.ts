@@ -1,4 +1,5 @@
 import type { IClock } from '../../application/clock/clock.js';
+import { currentHandledMessage } from '../../application/execution-context/execution-context-store.js';
 import { EventSourcedAggregateRoot } from '../../domain/aggregate-root/event-sourced-aggregate-root.js';
 import type { DomainEvent } from '../../domain/events/domain-event.js';
 import type { IEventStore } from '../../domain/events/event-store.js';
@@ -7,6 +8,7 @@ import type { ISnapshotStore } from '../../domain/events/snapshot-store.js';
 import type { IWriteRepository } from '../../domain/repositories/write.repository.js';
 import type { ValueObject } from '../../domain/value-objects/value-object.js';
 import { SystemClock } from '../clock/system-clock.js';
+import { stampEventEnvelopes } from '../execution-context/stamp-event-envelopes.js';
 import { storageKey } from '../repositories/storage-key.js';
 
 /**
@@ -68,6 +70,8 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
  * the version with each recorded event and rehydrated events are never recorded, so this is the
  * version the aggregate had when it was loaded (0 for a new one). Concurrency is the store's job: `IEventStore.append` rejects
  * with `VersionConflictException` when the stream is not at the expected version and stores nothing.
+ * While a message is being handled, the events take its context's `correlationId` and its id as
+ * `causationId` before they are appended.
  * Saving does not publish on the event bus: the store keeps every event in one global order, which
  * is what the projections read ([ADR-0019](../../../docs/decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md)).
  * Deleting is not supported: `IEventStore` has no delete operation and ADR-0015 defines no
@@ -101,6 +105,7 @@ export class EventSourcedRepository<
   async save(aggregate: TAggregate): Promise<void> {
     const stream = this.streamOf(aggregate.id);
     const events: readonly DomainEvent[] = aggregate.peekDomainEvents();
+    stampEventEnvelopes(events, currentHandledMessage());
     await this.options.eventStore.append(stream, events, aggregate.version - events.length);
     aggregate.clearDomainEvents(events.length);
     await this.takeSnapshotIfDue(stream, aggregate);
