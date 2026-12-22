@@ -10,7 +10,7 @@ import { generateUuidV7 } from '../../domain/value-objects/uuid/generate-uuid-v7
 export abstract class Query<TResult> {
   /** Unique id of this query, a fresh UUID v7. */
   readonly id: string = generateUuidV7();
-  declare readonly resultType?: TResult;
+  declare readonly resultType: TResult;
 }
 
 /** What the handler of `TQuery` returns. */
