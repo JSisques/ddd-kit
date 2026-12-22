@@ -57,7 +57,7 @@ classDiagram
 |---|---|---|---|
 | `id` | Identity | A value object | Constructor |
 | `version` | Concurrency token | Starts at 0 | Constructor. `apply`, `rehydrate` and `restoreVersion` on event-sourced aggregates. `InMemoryWriteRepository.save` raises the stored version, not the instance's, so reload before saving again |
-| `events` (private) | Recorded, not yet handed over | | `record`. Emptied by `clearDomainEvents`, which the repositories call after a successful save |
+| `events` (private) | Recorded, not yet handed over | | `record`. Emptied by `clearDomainEvents`, which the repositories call after a successful save. `clearDomainEvents(count)` removes only the oldest `count` |
 
 ### Event envelope (`src/domain/events/domain-event.ts`)
 
@@ -68,15 +68,18 @@ classDiagram
 | `correlationId` | Groups the events of one business operation | A random UUID |
 | `causationId` | Message that caused the event | `null` |
 | `aggregateId`, `aggregateType` | Producer | Required from the caller |
-| `aggregateVersion` | Aggregate version for this event | Required from the caller |
+| `aggregateVersion` | Version of the aggregate after the event | Required from the caller |
 | `occurredAt` | When it happened | Required from the caller |
 
 Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization.
 `InMemoryWriteRepository` overwrites `correlationId` and `causationId` while a message is being handled
 ([messaging](../messaging/README.md)). `EventSourcedRepository` does not.
 
-In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. The kit
-does not check it, and the event store takes a stream's version from its last event.
+In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. `apply`
+throws `RangeError` for any other version, before changing anything. The event store takes a stream's version
+from its last event, so `append` also rejects with `RangeError`, storing nothing, a batch whose versions are not
+consecutive from `expectedVersion + 1`. In a state-stored aggregate `record` does not advance the version and
+each save stores `version + 1` once, so every event recorded before one save carries that same `version + 1`.
 
 ### Stored records
 
@@ -84,11 +87,13 @@ does not check it, and the event store takes a stream's version from its last ev
 |---|---|---|
 | State-stored aggregate | `snapshot`, `version` | `snapshot` is whatever `toSnapshot` returns, kept as is. Each save stores `version + 1` |
 | Stream | Events in append order | Stream version is the last event's `aggregateVersion`, or 0 |
-| `IStoredEvent` | `event`, `position` | `position` is monotonic across streams, starting at 1 in `InMemoryEventStore` |
+| `IStoredEvent` | `event`, `position` | `position` is monotonic across streams and greater than 0, starting at 1 in `InMemoryEventStore` |
 | `ISnapshot` | `stream`, `version`, `state`, `takenAt` | One per stream. `state` comes from the repository's `serialize`. Replay resumes at `version + 1` |
 
-Keys and stream names come from `storageKey(id)` (`src/infrastructure/repositories/storage-key.ts`): the type
-and value of a primitive, or the sorted entries of an object.
+Keys come from `storageKey(id)` (`src/infrastructure/repositories/storage-key.ts`): the type and value of a
+primitive, or the sorted entries of an object. `EventSourcedRepository` names streams and snapshots
+`<aggregateType>:<storageKey(id)>`, for example `Order:string:0190a1b2-…`, so two aggregate types can share an id
+and a store. Changing the `aggregateType` option leaves the stored streams behind.
 
 ## Retention
 

@@ -89,7 +89,7 @@ flowchart TB
 | `VersionConflictException` | `VERSION_CONFLICT`: the version being written against is not the stored one | `src/domain/repositories/version-conflict.exception.ts` |
 | `InMemoryWriteRepository` | State-stored adapter: version check, store, then publish the events | `src/infrastructure/repositories/in-memory-write-repository.ts` |
 | `InMemoryReadRepository` | Views filled with `put` and `remove`. Search is described in [querying](../querying/README.md) | `src/infrastructure/repositories/in-memory-read-repository.ts` |
-| `storageKey` | Map and stream key built from the id's primitives | `src/infrastructure/repositories/storage-key.ts` |
+| `storageKey` | Map key built from the id's primitives. Stream names put the aggregate type before it | `src/infrastructure/repositories/storage-key.ts` |
 | `IPersistenceMapper` | Contract between an aggregate and its stored model. No implementation ships | `src/infrastructure/persistence/persistence-mapper.ts` |
 | `IUnitOfWork`, `InMemoryUnitOfWork` | Runs a work and commits its registered changes only if it succeeds | `src/application/persistence/unit-of-work.ts`, `src/infrastructure/persistence/in-memory-unit-of-work.ts` |
 | `UnitOfWorkCommandBusMiddleware` | Runs each command inside the unit of work | `src/infrastructure/persistence/unit-of-work-middleware.ts` |
@@ -108,8 +108,10 @@ Only changes passed to `InMemoryUnitOfWork.registerChange` are held back, and th
 is `InMemoryOutbox` ([messaging](../messaging/README.md)). `InMemoryWriteRepository` and `InMemoryEventStore`
 store immediately, so a command that throws after saving leaves the aggregate stored.
 
-`InMemoryUnitOfWork` keeps one stack of scopes. A nested `run` commits when it succeeds, even if the outer one
-fails later. Runs that overlap in time share the stack, so a change can land in another run's scope.
+Each `run` of `InMemoryUnitOfWork` owns its scope, carried with `AsyncLocalStorage`, so runs that overlap in time
+never see each other's changes. A nested `run` joins the outer one: its changes commit or are discarded with it,
+and if only the nested one throws, only its changes are discarded. Await it: a nested `run` that ends with changes
+after the outer one has settled rejects with `UnitOfWorkNotActiveException`.
 
 ## Depends on / used by
 
@@ -128,9 +130,6 @@ the projection contract ships and sagas do not.
 
 ## Findings
 
-- `readAll` includes the position it is given. `IProjection` documents resuming with
-  `readAll(projection.checkpoint)`, which delivers the last consumed event again. Read from `checkpoint + 1`
-  until this is fixed (`src/application/projections/projection.ts`).
 - `InMemoryEventStore.append` passes the versions to `VersionConflictException` in the opposite order from
   `InMemoryWriteRepository`, so its `expectedVersion`, `actualVersion` and message are swapped
   (`src/infrastructure/persistence/in-memory-event-store.ts`).
@@ -140,10 +139,8 @@ the projection contract ships and sagas do not.
 - Who clears the event buffer of an aggregate whose save succeeded but whose `publish` threw?
   `TBD (owner: Javier Plaza Sisqués)`
 - Which layer owns retry after a version conflict? `TBD (owner: Javier Plaza Sisqués)`
-- `IEventStore`, `ISnapshotStore` and `IProjection` are synchronous. How should an adapter over a database
-  implement them? `TBD (owner: Javier Plaza Sisqués)`
-- The stream key is the id alone, without the aggregate type. Must ids be unique across types that share an
-  event store? `TBD (owner: Javier Plaza Sisqués)`
+- `IProjection` is synchronous. How should a read model over a database implement it?
+  `TBD (owner: Javier Plaza Sisqués)`
 
 ## See also
 

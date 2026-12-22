@@ -39,6 +39,11 @@ export interface ISnapshotOptions<TAggregate> {
 }
 
 export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
+  /**
+   * Name of the aggregate type, the same one its events carry in `aggregateType`. It is part of the
+   * stream name, so each type needs its own, and changing it leaves the stored streams and snapshots behind.
+   */
+  aggregateType: string;
   /** The event store that keeps the aggregate's stream. */
   eventStore: IEventStore;
   /** Builds an empty aggregate for an id; `findById` rehydrates the returned instance. */
@@ -53,14 +58,16 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
 
 /**
  * Generic write repository for event-sourced aggregates ([ADR-0015](../../../docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)):
- * it stores only events, never state. `findById` reads the whole stream (the storage key of the id)
+ * it stores only events, never state. `findById` reads the whole stream (named after the
+ * aggregate type and the storage key of the id, so two types can share an id and a store)
  * and rehydrates a new aggregate built by `create`, which carries the stored version; an id with no
  * stored events loads as `null`. `save` appends the recorded events with the loaded version as the
  * expected version and clears them only once the append succeeded, so a rejected save keeps its
- * events for a reload-and-retry. The loaded version is `version - recorded events`: `apply` bumps
+ * events for a reload-and-retry. An event recorded while the append is pending also stays, for the
+ * next save. The loaded version is `version - recorded events`: `apply` bumps
  * the version with each recorded event and rehydrated events are never recorded, so this is the
- * version the aggregate had when it was loaded (0 for a new one). Concurrency is the store's job: `IEventStore.append` throws
- * `VersionConflictException` when the stream is not at the expected version and stores nothing.
+ * version the aggregate had when it was loaded (0 for a new one). Concurrency is the store's job: `IEventStore.append` rejects
+ * with `VersionConflictException` when the stream is not at the expected version and stores nothing.
  * Saving does not publish on the event bus: the store keeps every event in one global order, which
  * is what the projections read ([ADR-0019](../../../docs/decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md)).
  * Deleting is not supported: `IEventStore` has no delete operation and ADR-0015 defines no
@@ -73,7 +80,8 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
  * aggregate carries the snapshot's version. The snapshot step is best-effort: it runs after the
  * events are durable, so any failure in it (`serialize`, the store's load or save) is swallowed and
  * never turns the committed save into a reported failure — the events stay the source of truth and
- * the next save simply takes no snapshot from a failed one. When configured, the caught error is
+ * the next save simply takes no snapshot from a failed one. An aggregate that recorded another event
+ * while the save was pending is not snapshotted: its state is ahead of the stored stream. When configured, the caught error is
  * reported to the optional `snapshot.onSnapshotError` hook before being swallowed, and the containment
  * covers async hooks too: a rejected promise returned by the hook is swallowed as well, never becoming
  * an unhandled rejection outside `save()`.
@@ -86,26 +94,26 @@ export class EventSourcedRepository<
   constructor(private readonly options: IEventSourcedRepositoryOptions<TId, TAggregate>) {}
 
   async save(aggregate: TAggregate): Promise<void> {
-    const stream = storageKey(aggregate.id);
+    const stream = this.streamOf(aggregate.id);
     const events: readonly DomainEvent[] = aggregate.peekDomainEvents();
-    this.options.eventStore.append(stream, events, aggregate.version - events.length);
-    aggregate.clearDomainEvents();
-    this.takeSnapshotIfDue(stream, aggregate);
+    await this.options.eventStore.append(stream, events, aggregate.version - events.length);
+    aggregate.clearDomainEvents(events.length);
+    await this.takeSnapshotIfDue(stream, aggregate);
   }
 
   async findById(id: TId): Promise<TAggregate | null> {
-    const stream = storageKey(id);
+    const stream = this.streamOf(id);
     const snapshots = this.options.snapshot;
-    const snapshot = snapshots?.store.load(stream) ?? null;
+    const snapshot = (await snapshots?.store.load(stream)) ?? null;
     if (snapshot !== null && snapshots !== undefined) {
       const aggregate = this.options.create(id);
       snapshots.restore(aggregate, snapshot.state);
       aggregate.restoreVersion(snapshot.version);
       // `read` is inclusive, so replay resumes after the version the snapshot represents.
-      aggregate.rehydrate(this.options.eventStore.read(stream, snapshot.version + 1));
+      aggregate.rehydrate(await this.options.eventStore.read(stream, snapshot.version + 1));
       return aggregate;
     }
-    const events = this.options.eventStore.read(stream, 0);
+    const events = await this.options.eventStore.read(stream, 0);
     if (events.length === 0) {
       return null;
     }
@@ -114,26 +122,34 @@ export class EventSourcedRepository<
     return aggregate;
   }
 
+  private streamOf(id: TId): string {
+    return `${this.options.aggregateType}:${storageKey(id)}`;
+  }
+
   /**
    * Takes the snapshot when the policy is due. Best-effort: it runs after `save` appended the events
-   * and cleared the buffer, so the save is already committed; a throw from `serialize`, the store's
+   * and cleared the buffer, so the save is already committed; a failure of `serialize`, the store's
    * load or the store's save is swallowed on purpose so a snapshot failure never rejects the save
    * (a retry could not re-append the already-durable events). When `onSnapshotError` is configured,
    * the caught error is reported to it first; a throw from the hook — or a rejected promise returned
    * by an async hook — is swallowed too.
    */
-  private takeSnapshotIfDue(stream: string, aggregate: TAggregate): void {
+  private async takeSnapshotIfDue(stream: string, aggregate: TAggregate): Promise<void> {
     const snapshots = this.options.snapshot;
     if (snapshots === undefined) {
       return;
     }
     try {
-      const last = snapshots.store.load(stream);
+      const last = await snapshots.store.load(stream);
+      if (aggregate.peekDomainEvents().length > 0) {
+        // The state already includes events that are not stored; a later save takes the snapshot.
+        return;
+      }
       const eventsSinceLastSnapshot = aggregate.version - (last?.version ?? 0);
       if (!snapshots.policy.shouldSnapshot(eventsSinceLastSnapshot)) {
         return;
       }
-      snapshots.store.save({
+      await snapshots.store.save({
         stream,
         version: aggregate.version,
         state: snapshots.serialize(aggregate),

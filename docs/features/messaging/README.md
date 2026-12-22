@@ -107,7 +107,7 @@ flowchart LR
     relay["OutboxRelay"] -->|reads| ob
     relay --> retry["RetryPolicy"]
     relay --> pub["IMessagePublisher"]
-    relay -->|attempts exhausted| dlq["IDeadLetterQueue"]
+    relay -->|rejected message| dlq["IDeadLetterQueue"]
     cons["IMessageConsumer"] --> handler["MessageHandler"]
     dedupe["DuplicateDropEventBusMiddleware"] --> inbox["IInbox"]
     ser["IMessageSerializer"] --> reg["EventNameRegistry"]
@@ -124,11 +124,12 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 | `IMessageSerializer`, `JsonMessageSerializer` | Wire format; the JSON adapter rejects an unregistered name and unparseable JSON, does not check the other fields, and returns a plain object | `src/application/messages/message-serializer.ts`, `src/infrastructure/serialization/` |
 | `EventNameRegistry` | Maps `EVENT_NAME` to a class and rejects a name reused by another class | `src/application/messages/event-name-registry.ts` |
 | `IMessagePublisher`, `InMemoryMessagePublisher` | Sends an event out; the in-memory one only records it | `src/application/messages/message-publisher.ts`, `src/infrastructure/messaging/in-memory-message-publisher.ts` |
+| `MessageRejectedException` | `MESSAGE_REJECTED`: the publisher throws it when the message itself can never be published, never for an outage | `src/application/messages/message-rejected.exception.ts` |
 | `IMessageConsumer`, `InMemoryMessageConsumer` | One handler per event name; an unknown name is ignored, a handler error propagates, with no retry or dead letter | `src/application/messages/message-consumer.ts`, `src/infrastructure/messaging/in-memory-message-consumer.ts` |
 | `RetryPolicy` | Exponential backoff with jitter and a maximum of attempts | `src/infrastructure/messaging/retry-policy.ts` |
-| `IDeadLetterQueue`, `InMemoryDeadLetterQueue` | Keeps the event, last error and attempt count of a message that ran out of attempts | `src/application/messages/dead-letter-queue.ts`, `src/infrastructure/messaging/in-memory-dead-letter-queue.ts` |
+| `IDeadLetterQueue`, `InMemoryDeadLetterQueue` | Keeps the event, last error and attempt count of a message that was given up | `src/application/messages/dead-letter-queue.ts`, `src/infrastructure/messaging/in-memory-dead-letter-queue.ts` |
 | `IOutbox`, `InMemoryOutbox` | Pending integration events, appended inside a unit of work and visible only after it commits | `src/application/messages/outbox.ts`, `src/infrastructure/messaging/in-memory-outbox.ts` |
-| `OutboxRelay` | Publishes pending entries in order, at least once | `src/infrastructure/messaging/outbox-relay.ts` |
+| `OutboxRelay` | Publishes pending entries in order, at least once; an outage stops it and keeps them pending | `src/infrastructure/messaging/outbox-relay.ts` |
 | `IInbox`, `InMemoryInbox` | Remembers processed ids; the in-memory set never prunes | `src/application/messages/inbox.ts`, `src/infrastructure/messaging/in-memory-inbox.ts` |
 | `DuplicateDropEventBusMiddleware` | Skips an already processed integration event; it takes one `IntegrationEvent`, so `InMemoryEventBus.use` does not accept it despite its name | `src/infrastructure/messaging/duplicate-drop-middleware.ts` |
 

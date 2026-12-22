@@ -6,7 +6,7 @@
  * snapshot configuration of the repository owns how the state is serialized and restored.
  */
 export interface ISnapshot {
-  /** The stream the snapshot belongs to (the storage key of the aggregate id). */
+  /** The stream the snapshot belongs to (the aggregate type and the storage key of its id). */
   stream: string;
   /** The aggregate version the state represents; replay resumes at `version + 1` (`read` is inclusive). */
   version: number;
@@ -21,12 +21,13 @@ export interface ISnapshot {
  * ([ADR-0015](../../../docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)):
  * the storage of the latest snapshot of each event-sourced stream. One snapshot per stream — `save`
  * replaces the previous one, so `load` always returns the latest. The snapshots only skip replay:
- * the event store stays the source of truth and keeps every event.
+ * the event store stays the source of truth and keeps every event. Every method is asynchronous, so an
+ * adapter can be backed by a real database.
  */
 export interface ISnapshotStore {
   /** Returns the latest snapshot of `stream`, or `null` when the stream has none. */
-  load(stream: string): ISnapshot | null;
+  load(stream: string): Promise<ISnapshot | null>;
 
   /** Stores `snapshot`, replacing any previous snapshot of the same stream. */
-  save(snapshot: ISnapshot): void;
+  save(snapshot: ISnapshot): Promise<void>;
 }

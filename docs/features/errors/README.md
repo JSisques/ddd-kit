@@ -40,6 +40,8 @@ flowchart TB
     end
     subgraph application["application"]
         ae["ApplicationException (abstract)"]
+        mr["MessageRejectedException"]
+        mr --> ae
     end
     subgraph infra["infrastructure"]
         hs["Handler*, UnitOfWorkNotActive,<br/>CircuitOpen and Timeout exceptions"]

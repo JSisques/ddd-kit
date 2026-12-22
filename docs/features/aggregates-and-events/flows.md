@@ -89,10 +89,10 @@ sequenceDiagram
 
     H->>R: save(aggregate)
     R->>E: append(stream, events, version - events.length)
-    alt stream is not at that version
-        E-->>H: VersionConflictException, events stay on the aggregate
+    alt append rejects, for example with VersionConflictException
+        E-->>H: same error, events stay on the aggregate
     else appended
-        R->>R: aggregate.clearDomainEvents()
+        R->>R: aggregate.clearDomainEvents(events.length)
         opt snapshots configured and the policy says so
             R->>S: save(snapshot)
         end
@@ -103,6 +103,9 @@ sequenceDiagram
 The expected version is right only if every recorded event went through `apply`. The snapshot step runs after
 the events are stored, so its errors never fail the save. They go to `onSnapshotError` when configured, and a
 failure of that hook is swallowed too. The policy receives `version` minus the last snapshot's version.
+
+The repository awaits both stores. An event recorded on the aggregate while `append` is pending stays in the
+buffer for the next save, and no snapshot is taken until the buffer is empty.
 
 ## Run a command in a unit of work
 
@@ -142,12 +145,12 @@ sequenceDiagram
         H->>P: rebuild()
         P->>P: clear read model, checkpoint = 0
     end
-    H->>E: readAll(checkpoint + 1)
+    H->>E: readAll(checkpoint)
     E-->>H: stored events in global order
     H->>P: project(events)
     P->>P: update read model, move checkpoint
 ```
 
 The application drives this loop. `rebuild` only clears and resets. It reads nothing by itself. Only
-event-sourced aggregates are in the global stream, so only they can feed a rebuild. The `+ 1` differs from the
-doc comment of `IProjection`, see [Findings](README.md).
+event-sourced aggregates are in the global stream, so only they can feed a rebuild. `readAll` excludes the
+position it is given, so resuming from the checkpoint does not deliver the last consumed event again.

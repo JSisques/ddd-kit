@@ -74,7 +74,11 @@ All extend the abstract `DomainException`, which has no code of its own.
 
 ## Application (`@jsisques/ddd-kit/application`)
 
-Ships only the abstract `ApplicationException`. The concrete subclasses below live in `infrastructure` and `transport`.
+Ships the abstract `ApplicationException` and one concrete subclass; the others live in `infrastructure` and `transport`.
+
+| Class | CODE | Cause | Raised in | HTTP |
+|---|---|---|---|---|
+| `MessageRejectedException` | `MESSAGE_REJECTED` | an integration event that can never be published; the original failure stays in `cause` | the application's `IMessagePublisher` | 500 |
 
 ## Infrastructure (`@jsisques/ddd-kit/infrastructure`)
 
@@ -84,7 +88,7 @@ All extend `ApplicationException`. None is registered, since `transport` cannot 
 |---|---|---|---|---|
 | `HandlerNotFoundException` | `HANDLER_NOT_FOUND` | a command or query dispatched with no handler for its class | `src/infrastructure/buses/in-memory-command-bus.ts`, `in-memory-query-bus.ts` | 500 |
 | `HandlerAlreadyRegisteredException` | `HANDLER_ALREADY_REGISTERED` | a second handler registered for the same command or query class | same two buses | 500 |
-| `UnitOfWorkNotActiveException` | `UNIT_OF_WORK_NOT_ACTIVE` | `registerChange` called outside `IUnitOfWork.run` | `src/infrastructure/persistence/in-memory-unit-of-work.ts` | 500 |
+| `UnitOfWorkNotActiveException` | `UNIT_OF_WORK_NOT_ACTIVE` | `registerChange` called outside `IUnitOfWork.run`, or a nested `run` that ends with changes after the outer one has settled | `src/infrastructure/persistence/in-memory-unit-of-work.ts` | 500 |
 | `CircuitOpenException` | `CIRCUIT_OPEN` | a call rejected because the breaker is open, or half-open with its probe in flight ([resilience](../features/resilience/README.md)) | `src/infrastructure/resilience/circuit-breaker.ts` | 500 |
 | `TimeoutException` | `TIMEOUT` | the work did not settle within `timeoutMs` | `src/infrastructure/resilience/timeout.ts` | 500 |
 

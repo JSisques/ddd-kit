@@ -10,7 +10,9 @@ export interface IMessagePublisher {
   /**
    * Sends `event` across the boundary. Resolves with nothing once the event has been sent;
    * rejects with the original failure when sending fails, never swallowing it, so the caller can
-   * decide what to do with an event that did not leave.
+   * decide what to do with an event that did not leave. Reject with `MessageRejectedException` when
+   * the event itself can never be published, and only then: `OutboxRelay` dead-letters that event and
+   * takes any other failure for an outage that keeps it pending.
    */
   publish(event: IntegrationEvent): Promise<void>;
 }
