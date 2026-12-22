@@ -53,6 +53,13 @@ describe('TimezoneValueObject', () => {
     expect(() => new TimezoneValueObject('a'.repeat(51))).toThrow('Invalid timezone: length must be at most 50');
   });
 
+  it('accepts an alias in the wrong case, as a different value', () => {
+    const wrongCase = new TimezoneValueObject('US/PACIFIC');
+
+    expect(wrongCase.value).toBe('US/PACIFIC');
+    expect(wrongCase.equals(new TimezoneValueObject('US/Pacific'))).toBe(false);
+  });
+
   it('trims the value before validating', () => {
     expect(new TimezoneValueObject('  Europe/Madrid  ').value).toBe('Europe/Madrid');
   });
