@@ -15,7 +15,7 @@ const readOwn = (value: unknown, key: string): unknown =>
   value !== null && value !== undefined && Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined;
 
 /** Defines `key` as a normal own key, also `__proto__`, which an assignment would take as the prototype. */
-const writeOwn = (target: Record<string, unknown>, key: string, value: unknown): void => {
+const writeOwn = (target: object, key: string, value: unknown): void => {
   Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
 };
 
@@ -109,20 +109,29 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
     return path.split('.').reduce<unknown>(readOwn, this._value);
   }
 
+  /**
+   * Sets the value at a dotted path, creating the objects that are missing. A step into an array must be the
+   * index of an existing item; otherwise it throws `InvalidJsonException`.
+   */
   setNested(path: string, value: unknown): JsonValueObject {
     const keys = path.split('.');
     const lastKey = keys.pop() as string;
     const root: Record<string, unknown> = { ...this._value };
-    let target = root;
+    let target: object = root;
+    const write = (key: string, next: unknown): void => {
+      if (Array.isArray(target) && !Object.keys(target).includes(key)) {
+        throw new InvalidJsonException(`"${key}" in the path "${path}" is not an item of its array`);
+      }
+      writeOwn(target, key, next);
+    };
     for (const key of keys) {
       // Copy each level along the path so the original value is never mutated.
       const next = readOwn(target, key);
-      const copy: Record<string, unknown> =
-        next !== null && typeof next === 'object' && !Array.isArray(next) ? { ...next } : {};
-      writeOwn(target, key, copy);
+      const copy: object = Array.isArray(next) ? [...(next as unknown[])] : typeof next === 'object' ? { ...next } : {};
+      write(key, copy);
       target = copy;
     }
-    writeOwn(target, lastKey, value);
+    write(lastKey, value);
     return new JsonValueObject(root, this.options);
   }
 

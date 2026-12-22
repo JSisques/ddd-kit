@@ -91,6 +91,7 @@ without options.
 | `allowedKeys` | No other top-level key may exist |
 | `schema` | Each key must exist and match its type: `'array'`, or a `typeof` name (`'object'` also matches `null` and arrays) |
 
+`setNested` follows a path into an array by the index of an existing item, and throws when there is no such item.
 An own `__proto__` key, as `JSON.parse` creates, stays a normal key and never changes a prototype.
 
 Its methods that derive a new object (`merge`, `pick`, `omit`, `transform`, `filter`, `setNested`, `clone`) keep

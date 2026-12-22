@@ -236,4 +236,21 @@ describe('JsonValueObject', () => {
       );
     });
   });
+
+  describe('setNested across an array', () => {
+    const vo = new JsonValueObject({ items: [{ n: 1 }, { n: 2 }], tags: ['a', 'b'] });
+
+    it('changes one item and keeps the others', () => {
+      expect(vo.setNested('items.0.n', 9).toString()).toBe('{"items":[{"n":9},{"n":2}],"tags":["a","b"]}');
+      expect(vo.setNested('tags.1', 'c').toString()).toBe('{"items":[{"n":1},{"n":2}],"tags":["a","c"]}');
+      expect(vo.toString()).toBe('{"items":[{"n":1},{"n":2}],"tags":["a","b"]}');
+    });
+
+    it.each(['items.2.n', 'items.2', 'items.-1.n', 'items.00.n', 'items.n', 'tags.length'])(
+      'rejects the path %s, which names no item',
+      (path) => {
+        expect(() => vo.setNested(path, 9)).toThrow(InvalidJsonException);
+      },
+    );
+  });
 });
