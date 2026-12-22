@@ -77,8 +77,9 @@ describe('InMemoryEventStore', () => {
     expect(thrown).toBeInstanceOf(VersionConflictException);
     expect(thrown).toMatchObject({
       code: VersionConflictException.CODE,
-      expectedVersion: 0,
-      actualVersion: 1,
+      message: 'Version conflict on orders-1: stored version is 1, the caller has 0',
+      storedVersion: 1,
+      attemptedVersion: 0,
     });
     expect(values(await store.read(STREAM, 0))).toEqual([1]);
     expect(await store.readAll(0)).toHaveLength(1);

@@ -20,7 +20,7 @@ describe('toGraphQLError', () => {
   it('maps a version conflict to its code and the registry status 409', () => {
     const error = toGraphQLError(new VersionConflictException('order-42', 3, 5), new ErrorStatusRegistry());
     expect(error).toBeInstanceOf(GraphQLError);
-    expect(error.message).toBe('Version conflict on order-42: stored version is 3, the aggregate has 5');
+    expect(error.message).toBe('Version conflict on order-42: stored version is 3, the caller has 5');
     expect(error.extensions).toEqual({ code: 'VERSION_CONFLICT', status: 409 });
   });
 
