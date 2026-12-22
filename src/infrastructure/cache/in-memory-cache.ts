@@ -19,8 +19,8 @@ export class InMemoryCache implements ICache {
 
   constructor(private readonly clock: IClock) {}
 
-  /** Returns the stored value, or `undefined` when the key is missing or expired; expired entries are dropped here. */
-  get<T>(key: string): T | undefined {
+  /** Resolves with the stored value, or `undefined` when the key is missing or expired; expired entries are dropped here. */
+  async get<T>(key: string): Promise<T | undefined> {
     const record = this.entries.get(key);
     if (record === undefined) return undefined;
     if (record.expiresAt <= this.clock.now().getTime()) {
@@ -34,7 +34,7 @@ export class InMemoryCache implements ICache {
    * Stores `value` under `key` for `ttlMilliseconds`, replacing any previous value. A non-positive
    * `ttlMilliseconds` stores nothing and drops any value already stored under `key`.
    */
-  set<T>(key: string, value: T, ttlMilliseconds: number): void {
+  async set<T>(key: string, value: T, ttlMilliseconds: number): Promise<void> {
     if (ttlMilliseconds <= 0) {
       this.entries.delete(key);
       return;
@@ -43,7 +43,7 @@ export class InMemoryCache implements ICache {
   }
 
   /** Removes the value stored under `key`. No-op when the key is missing. */
-  delete(key: string): void {
+  async delete(key: string): Promise<void> {
     this.entries.delete(key);
   }
 }

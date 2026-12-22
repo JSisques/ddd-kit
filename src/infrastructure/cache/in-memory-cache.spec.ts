@@ -31,102 +31,102 @@ describe('InMemoryCache', () => {
   });
 
   describe('get', () => {
-    it('returns undefined for a missing key', () => {
+    it('returns undefined for a missing key', async () => {
       const cache = new InMemoryCache(new AdvanceableClock(START));
-      expect(cache.get('missing')).toBeUndefined();
+      expect(await cache.get('missing')).toBeUndefined();
     });
 
-    it('returns the stored value by reference before the TTL elapses', () => {
+    it('returns the stored value by reference before the TTL elapses', async () => {
       const clock = new AdvanceableClock(START);
       const cache = new InMemoryCache(clock);
       const value = { sku: 'ABC', qty: 2 };
 
-      cache.set('order:1', value, 1000);
+      await cache.set('order:1', value, 1000);
       clock.advanceBy(999);
 
-      expect(cache.get('order:1')).toBe(value);
+      expect(await cache.get('order:1')).toBe(value);
     });
 
-    it('returns undefined once the TTL has elapsed, and the entry is expired at exactly the TTL', () => {
+    it('returns undefined once the TTL has elapsed, and the entry is expired at exactly the TTL', async () => {
       const clock = new AdvanceableClock(START);
       const cache = new InMemoryCache(clock);
 
-      cache.set('order:1', 'value', 1000);
+      await cache.set('order:1', 'value', 1000);
 
       clock.advanceBy(1000);
-      expect(cache.get('order:1')).toBeUndefined();
+      expect(await cache.get('order:1')).toBeUndefined();
     });
 
-    it('replaces an expired entry on set, so the stale value never becomes visible', () => {
+    it('replaces an expired entry on set, so the stale value never becomes visible', async () => {
       const clock = new AdvanceableClock(START);
       const cache = new InMemoryCache(clock);
 
-      cache.set('order:1', 'stale', 1000);
+      await cache.set('order:1', 'stale', 1000);
       clock.advanceBy(1000);
-      cache.set('order:1', 'fresh', 1000);
+      await cache.set('order:1', 'fresh', 1000);
 
-      expect(cache.get('order:1')).toBe('fresh');
+      expect(await cache.get('order:1')).toBe('fresh');
     });
 
-    it('reads the expiry from the injected clock, not the system clock', () => {
+    it('reads the expiry from the injected clock, not the system clock', async () => {
       // A clock far in the past: with Date.now() the entry below would already be expired.
       const past = new AdvanceableClock(new Date('2000-01-01T00:00:00Z'));
       const cache = new InMemoryCache(past);
 
-      cache.set('order:1', 'value', 60_000);
-      expect(cache.get('order:1')).toBe('value');
+      await cache.set('order:1', 'value', 60_000);
+      expect(await cache.get('order:1')).toBe('value');
     });
   });
 
   describe('set', () => {
-    it('overwrites the stored value and restarts the TTL', () => {
+    it('overwrites the stored value and restarts the TTL', async () => {
       const clock = new AdvanceableClock(START);
       const cache = new InMemoryCache(clock);
 
-      cache.set('order:1', 'first', 1000);
+      await cache.set('order:1', 'first', 1000);
       clock.advanceBy(800);
-      cache.set('order:1', 'second', 1000);
+      await cache.set('order:1', 'second', 1000);
       clock.advanceBy(800);
 
       // 800 ms after the second set: the first TTL would have expired by now.
-      expect(cache.get('order:1')).toBe('second');
+      expect(await cache.get('order:1')).toBe('second');
     });
 
-    it('stores nothing for a non-positive TTL and drops any previously stored value', () => {
+    it('stores nothing for a non-positive TTL and drops any previously stored value', async () => {
       const clock = new AdvanceableClock(START);
       const cache = new InMemoryCache(clock);
 
-      cache.set('order:1', 'value', 0);
-      expect(cache.get('order:1')).toBeUndefined();
+      await cache.set('order:1', 'value', 0);
+      expect(await cache.get('order:1')).toBeUndefined();
 
-      cache.set('order:1', 'value', -5);
-      expect(cache.get('order:1')).toBeUndefined();
+      await cache.set('order:1', 'value', -5);
+      expect(await cache.get('order:1')).toBeUndefined();
 
-      cache.set('order:1', 'value', 1000);
-      cache.set('order:1', 'other', 0);
-      expect(cache.get('order:1')).toBeUndefined();
+      await cache.set('order:1', 'value', 1000);
+      await cache.set('order:1', 'other', 0);
+      expect(await cache.get('order:1')).toBeUndefined();
     });
   });
 
   describe('delete', () => {
-    it('removes the stored value so subsequent gets miss', () => {
+    it('removes the stored value so subsequent gets miss', async () => {
       const clock = new AdvanceableClock(START);
       const cache = new InMemoryCache(clock);
 
-      cache.set('order:1', 'value', 1000);
-      cache.delete('order:1');
+      await cache.set('order:1', 'value', 1000);
+      await cache.delete('order:1');
 
-      expect(cache.get('order:1')).toBeUndefined();
+      expect(await cache.get('order:1')).toBeUndefined();
     });
 
-    it('is a no-op for an unknown key', () => {
+    it('is a no-op for an unknown key', async () => {
       const clock = new AdvanceableClock(START);
       const cache = new InMemoryCache(clock);
 
-      cache.set('order:1', 'value', 1000);
-      cache.delete('does-not-exist');
+      await cache.set('order:1', 'value', 1000);
+      await cache.delete('does-not-exist');
 
-      expect(cache.get('order:1')).toBe('value');
+      expect(await cache.get('order:1')).toBe('value');
     });
   });
 });

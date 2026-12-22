@@ -10,7 +10,7 @@ class RecordingCache implements ICache {
 
   constructor(private readonly clock: IClock) {}
 
-  get<T>(key: string): T | undefined {
+  async get<T>(key: string): Promise<T | undefined> {
     const entry = this.stored.get(key);
     if (entry === undefined) return undefined;
     if (entry.expiresAt <= this.clock.now().getTime()) {
@@ -20,7 +20,7 @@ class RecordingCache implements ICache {
     return entry.value as T;
   }
 
-  set<T>(key: string, value: T, ttlMilliseconds: number): void {
+  async set<T>(key: string, value: T, ttlMilliseconds: number): Promise<void> {
     if (ttlMilliseconds <= 0) {
       this.stored.delete(key);
       return;
@@ -28,7 +28,7 @@ class RecordingCache implements ICache {
     this.stored.set(key, { value, expiresAt: this.clock.now().getTime() + ttlMilliseconds });
   }
 
-  delete(key: string): void {
+  async delete(key: string): Promise<void> {
     this.deleted.push(key);
     this.stored.delete(key);
   }
@@ -61,30 +61,30 @@ describe('ICache port', () => {
     expect(conformanceCache).toBeDefined();
   });
 
-  it('documents the contract: get returns undefined for missing and expired keys, set stores with a TTL, delete removes', () => {
+  it('documents the contract: get returns undefined for missing and expired keys, set stores with a TTL, delete removes', async () => {
     const cache: ICache = new RecordingCache(clock);
 
-    expect(cache.get('missing')).toBeUndefined();
+    expect(await cache.get('missing')).toBeUndefined();
 
-    cache.set('key', { sku: 'ABC' }, 1000);
-    expect(cache.get('key')).toEqual({ sku: 'ABC' });
+    await cache.set('key', { sku: 'ABC' }, 1000);
+    expect(await cache.get('key')).toEqual({ sku: 'ABC' });
 
     clock.advanceBy(1000);
-    expect(cache.get('key')).toBeUndefined();
+    expect(await cache.get('key')).toBeUndefined();
 
-    cache.set('key', 'value', 1000);
-    cache.delete('key');
-    expect(cache.get('key')).toBeUndefined();
+    await cache.set('key', 'value', 1000);
+    await cache.delete('key');
+    expect(await cache.get('key')).toBeUndefined();
   });
 
-  it('documents that a non-positive TTL never makes the value visible and drops any stored value', () => {
+  it('documents that a non-positive TTL never makes the value visible and drops any stored value', async () => {
     const cache: ICache = new RecordingCache(clock);
 
-    cache.set('key', 'value', 0);
-    expect(cache.get('key')).toBeUndefined();
+    await cache.set('key', 'value', 0);
+    expect(await cache.get('key')).toBeUndefined();
 
-    cache.set('key', 'value', 1000);
-    cache.set('key', 'other', -5);
-    expect(cache.get('key')).toBeUndefined();
+    await cache.set('key', 'value', 1000);
+    await cache.set('key', 'other', -5);
+    expect(await cache.get('key')).toBeUndefined();
   });
 });
