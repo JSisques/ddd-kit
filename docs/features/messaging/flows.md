@@ -197,23 +197,26 @@ sequenceDiagram
     participant I as IInbox
     participant H as Handler
     C->>M: handle(event, next)
-    M->>I: isProcessed(eventId)
+    M->>I: claim(eventId)
     alt already processed
         M-->>C: resolve undefined, handler skipped
-    else new
+    else in progress
+        M-->>C: MessageInProgressException, deliver it again
+    else claimed
         M->>H: next()
         alt handler fails
-            H-->>C: same error, id left unmarked
+            M->>I: release(eventId)
+            H-->>C: same error
         else handler succeeds
-            M->>I: markProcessed(eventId)
+            M->>I: complete(eventId)
             M-->>C: result
         end
     end
 ```
 
-If `markProcessed` fails, the error propagates and a redelivery runs the handler again. Two concurrent
-deliveries can both pass `isProcessed`, so handlers should be idempotent or the adapter must claim the id
-atomically.
+The claim is atomic, so two simultaneous deliveries run the handler once. If `complete` fails, the error
+propagates and the claim is kept. An adapter must let the claim of a crashed process expire; `InMemoryInbox`
+does not, because it lives in one process ([ADR-0024](../../decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)).
 
 ## Idempotent dispatch
 
@@ -230,25 +233,32 @@ sequenceDiagram
     participant I as IInbox
     participant D as dispatch callback
     S->>F: headers, inbox, scope, dispatch
-    opt request has a key
-        F->>I: isProcessed(id of scope and key)
-    end
-    alt key already processed
-        F-->>S: dispatched false, no result
-    else new key or no key
+    alt request has no key
         F->>D: dispatch()
-        alt dispatch fails
-            D-->>S: same error, key left unmarked
-        else dispatch succeeds
-            F->>I: markProcessed(id), only with a key
-            F-->>S: dispatched true, result
+        F-->>S: dispatched true, result
+    else request has a key
+        F->>I: claim(id of scope and key)
+        alt already processed
+            F-->>S: dispatched false, no result
+        else in progress
+            F-->>S: MessageInProgressException, 409
+        else claimed
+            F->>D: dispatch()
+            alt dispatch fails
+                F->>I: release(id)
+                D-->>S: same error
+            else dispatch succeeds
+                F->>I: complete(id)
+                F-->>S: dispatched true, result
+            end
         end
     end
 ```
 
 The header name is matched in any casing, and an empty value counts as no key. The first result is not stored,
-so a repeated request cannot get it back. Concurrent requests with one key and scope can both run. If `markProcessed`
-fails, the request rejects although the command ran, and a retry runs it again.
+so a repeated request cannot get it back. Two simultaneous requests with one key and scope run the command once.
+If `complete` fails, the request rejects although the command ran, and the key stays claimed, so a retry does
+not run it again until the claim expires.
 
 ## Failure summary
 
@@ -263,6 +273,7 @@ fails, the request rejects although the command ran, and a retry runs it again.
 | Publication keeps failing | `OutboxRelay.relay` | rejected `relay`, entries stay pending | the publisher's error |
 | Message can never be published | the application's `IMessagePublisher` | dead letter queue | `MESSAGE_REJECTED` |
 | Append outside a unit of work | `InMemoryOutbox.append` | rejected promise | `UnitOfWorkNotActiveException` |
+| Duplicate while the first run is going | `DuplicateDropEventBusMiddleware`, `dispatchIdempotently` | rejected promise | `MESSAGE_IN_PROGRESS` |
 | Consumer handler throws | `InMemoryMessageConsumer.deliver` | rejected `deliver`, no retry | the handler's error |
 
 ## See also
@@ -272,7 +283,8 @@ fails, the request rejects although the command ran, and a retry runs it again.
 [ADR-0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md) ·
 [ADR-0014](../../decisions/0014-buses-take-middleware-and-carry-an-execution-context.md) ·
 [ADR-0016](../../decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md) ·
-[ADR-0020](../../decisions/0020-transport-and-presentation-edges.md)
+[ADR-0020](../../decisions/0020-transport-and-presentation-edges.md) ·
+[ADR-0024](../../decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)
 
 ## Open questions
 

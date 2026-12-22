@@ -1,27 +1,32 @@
 /**
- * Port that remembers processed `eventId`s ([ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md),
- * issue #36): delivery across the boundary is at least once, so the same integration event can
- * arrive more than once; the inbox is what lets the consumer drop the duplicates. It only stores
- * ids — no pruning or capacity semantics are specified — and the duplicate-dropping event-bus
- * middleware (`src/infrastructure/messaging/duplicate-drop-middleware.ts`) reads it on arrival and
- * marks it after the handler succeeds.
+ * What {@link IInbox.claim} found: the caller now holds the id, another run holds it, or the work
+ * for it already succeeded.
+ */
+export type InboxClaim =
+  | { readonly status: 'claimed' }
+  | { readonly status: 'in-progress' }
+  | { readonly status: 'processed' };
+
+/**
+ * Port that makes a message run once ([ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md),
+ * [ADR-0024](../../../docs/decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)): delivery
+ * across the boundary is at least once and clients repeat requests, sometimes at the same time. A
+ * caller claims the id, does the work and then completes the claim, or releases it when the work
+ * failed. It only stores ids — no pruning or capacity semantics are specified.
  *
- * Sequential-delivery assumption: the drop guarantee covers sequential redeliveries. Concurrent
- * deliveries of the same `eventId` may both pass {@link isProcessed} before either calls
- * {@link markProcessed}, so both reach their handler; handlers should be idempotent, or the
- * adapter must provide atomic claim semantics (checking and claiming in one step).
+ * An adapter must let the claim of a crashed process expire, because nothing else completes or
+ * releases it and the message would never run. A processed id does not expire with it.
  */
 export interface IInbox {
   /**
-   * Whether `eventId` was already processed: true once {@link markProcessed} recorded it.
-   * Resolves with false for an id nobody marked.
+   * Claims `id` in one atomic step: of any number of simultaneous calls, only one gets `claimed`.
+   * The others get `in-progress`, and after {@link complete} every call gets `processed`.
    */
-  isProcessed(eventId: string): Promise<boolean>;
+  claim(id: string): Promise<InboxClaim>;
 
-  /**
-   * Records `eventId` as processed, so {@link isProcessed} answers true for it. Idempotent:
-   * marking the same id twice changes nothing and raises no error. Not an atomic claim:
-   * see the sequential-delivery assumption on the interface.
-   */
-  markProcessed(eventId: string): Promise<void>;
+  /** Marks a claimed id as processed. Idempotent: completing it twice changes nothing. */
+  complete(id: string): Promise<void>;
+
+  /** Gives a claim up after a failure, so a retry can claim the id. Does nothing to a processed id. */
+  release(id: string): Promise<void>;
 }
