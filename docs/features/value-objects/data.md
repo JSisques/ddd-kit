@@ -76,7 +76,7 @@ without options.
 |---|---|---|---|---|
 | `ColorValueObject` | trim, lowercase | `#rgb`, `#rrggbb`, `rgb(r,g,b)`, `hsl(h,s%,l%)` with unsigned integers, or one of 14 named colors | the string | `INVALID_COLOR` |
 | `HexValueObject` | lowercase (no trim) | One or more hex digits, without `#` or `0x` | the string | `INVALID_HEX` |
-| `JsonValueObject` | parses a string; `undefined` or `null` becomes `{}` | A JSON object, not an array or primitive, that passes the options below | compact JSON string | `INVALID_JSON` |
+| `JsonValueObject` | parses a string; `undefined` or `null` becomes `{}` | A JSON object, not an array or primitive, without circular references, that passes the options below. Copied on the way in and frozen at every level | compact JSON string | `INVALID_JSON` |
 
 `ColorValueObject.toHex()`, `toRgb()` and `toHsl()` return named colors unchanged.
 `HexValueObject.toNumber()` parses base 16.
