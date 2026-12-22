@@ -91,7 +91,7 @@ flowchart TB
 | `IWriteRepository`, `IReadRepository` | Separate write and read ports. The read port returns read models, never aggregates | `src/domain/repositories/` |
 | `VersionConflictException` | `VERSION_CONFLICT`: the version being written against is not the stored one | `src/domain/repositories/version-conflict.exception.ts` |
 | `InMemoryWriteRepository` | State-stored adapter: version check, store, then publish the events. With a unit of work, store and publish wait for the commit | `src/infrastructure/repositories/in-memory-write-repository.ts` |
-| `InMemoryReadRepository` | Views filled with `put` and `remove`. Search is described in [querying](../querying/README.md) | `src/infrastructure/repositories/in-memory-read-repository.ts` |
+| `InMemoryReadRepository` | Views filled with `put` and `remove`, copied on the way in and out. A view that is a class instance is shared. Search is described in [querying](../querying/README.md) | `src/infrastructure/repositories/in-memory-read-repository.ts` |
 | `storageKey` | Map key built from the id's primitives. Stream names put the aggregate type before it | `src/infrastructure/repositories/storage-key.ts` |
 | `IPersistenceMapper` | Contract between an aggregate and its stored model. No implementation ships | `src/infrastructure/persistence/persistence-mapper.ts` |
 | `IUnitOfWork`, `InMemoryUnitOfWork` | Runs a work and commits its registered changes only if it succeeds | `src/application/persistence/unit-of-work.ts`, `src/infrastructure/persistence/in-memory-unit-of-work.ts` |
