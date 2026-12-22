@@ -23,6 +23,41 @@ describe('VectorValueObject', () => {
     expect(vector.cosineSimilarity(vector)).toBeCloseTo(1);
   });
 
+  it.each([1e200, 1e-200])('keeps a representable magnitude at scale %s', (scale) => {
+    const vector = new VectorValueObject([scale, scale]);
+
+    expect(vector.magnitude() / scale).toBeCloseTo(Math.SQRT2, 14);
+  });
+
+  it.each([1e200, 1e-200, Number.MAX_VALUE, Number.MIN_VALUE])(
+    'normalizes a nonzero vector at scale %s',
+    (scale) => {
+      const [a, b] = new VectorValueObject([scale, -scale]).normalize().value;
+
+      expect(a).toBeCloseTo(Math.SQRT1_2, 14);
+      expect(b).toBeCloseTo(-Math.SQRT1_2, 14);
+    },
+  );
+
+  it('reports an infinite magnitude only when the vector is too long to represent', () => {
+    const vector = new VectorValueObject([Number.MAX_VALUE, Number.MAX_VALUE]);
+
+    expect(vector.magnitude()).toBe(Number.POSITIVE_INFINITY);
+    expect(new VectorValueObject([Number.MAX_VALUE, 0]).magnitude()).toBe(Number.MAX_VALUE);
+    expect(new VectorValueObject([Number.MIN_VALUE, 0]).magnitude()).toBe(Number.MIN_VALUE);
+  });
+
+  it.each([1e200, 1e-200, Number.MAX_VALUE, Number.MIN_VALUE])(
+    'keeps cosine similarity finite at scale %s',
+    (scale) => {
+      const vector = new VectorValueObject([scale, scale]);
+
+      expect(vector.cosineSimilarity(vector)).toBeCloseTo(1, 14);
+      expect(vector.cosineSimilarity(new VectorValueObject([1e-210, -1e-210]))).toBeCloseTo(0, 14);
+      expect(vector.cosineSimilarity(new VectorValueObject([-1, -1]))).toBeCloseTo(-1, 14);
+    },
+  );
+
   it('accepts a vector that matches options.dimensions', () => {
     const vector = new VectorValueObject([1, 2, 3], { dimensions: 3 });
 

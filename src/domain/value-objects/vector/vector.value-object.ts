@@ -26,14 +26,16 @@ export class VectorValueObject extends ValueObject<number[], IVectorValueObjectO
     return this._value.length;
   }
 
+  /** Returns the Euclidean norm, or Infinity if the norm overflows a number. */
   magnitude(): number {
-    return Math.sqrt(this._value.reduce((sum, component) => sum + component * component, 0));
+    const { scale, norm } = this.scaledNorm();
+    return scale * norm;
   }
 
   normalize(): VectorValueObject {
-    const magnitude = this.magnitude();
-    if (magnitude === 0) throw new InvalidVectorException('cannot normalize a zero vector');
-    return new VectorValueObject(this._value.map((component) => component / magnitude));
+    const { scale, norm } = this.scaledNorm();
+    if (scale === 0) throw new InvalidVectorException('cannot normalize a zero vector');
+    return new VectorValueObject(this._value.map((component) => (component / scale) / norm));
   }
 
   dotProduct(other: VectorValueObject): number {
@@ -52,11 +54,17 @@ export class VectorValueObject extends ValueObject<number[], IVectorValueObjectO
 
   cosineSimilarity(other: VectorValueObject): number {
     this.checkSameDimensions(other);
-    const magnitudeProduct = this.magnitude() * other.magnitude();
-    if (magnitudeProduct === 0) {
+    const a = this.scaledNorm();
+    const b = other.scaledNorm();
+    if (a.scale === 0 || b.scale === 0) {
       throw new InvalidVectorException('cannot compute the cosine similarity with a zero vector');
     }
-    return this.dotProduct(other) / magnitudeProduct;
+    const scaledDot = this._value.reduce(
+      (sum, component, index) => sum + (component / a.scale) * (other._value[index]! / b.scale),
+      0,
+    );
+    // Roundoff can push parallel or antiparallel results just beyond the valid range.
+    return Math.max(-1, Math.min(1, scaledDot / (a.norm * b.norm)));
   }
 
   protected validate(): void {
@@ -79,6 +87,16 @@ export class VectorValueObject extends ValueObject<number[], IVectorValueObjectO
 
   toPrimitives(): readonly number[] {
     return [...this._value];
+  }
+
+  // Keep the scale separate: squaring raw components can overflow or underflow,
+  // and the actual length may be unrepresentable even though its direction is not.
+  private scaledNorm(): { scale: number; norm: number } {
+    let scale = 0;
+    for (const component of this._value) scale = Math.max(scale, Math.abs(component));
+    if (scale === 0) return { scale, norm: 0 };
+    const sum = this._value.reduce((total, component) => total + (component / scale) ** 2, 0);
+    return { scale, norm: Math.sqrt(sum) };
   }
 
   private checkSameDimensions(other: VectorValueObject): void {
