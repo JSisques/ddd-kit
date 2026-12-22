@@ -14,6 +14,11 @@ export interface IJsonValueObjectOptions {
 const readOwn = (value: unknown, key: string): unknown =>
   value !== null && value !== undefined && Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined;
 
+/** Defines `key` as a normal own key, also `__proto__`, which an assignment would take as the prototype. */
+const writeOwn = (target: Record<string, unknown>, key: string, value: unknown): void => {
+  Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+};
+
 /**
  * JSON object: parses strings, validates the shape against options, and exposes manipulation utilities.
  * Empty objects are allowed by default; pass `allowEmpty: false` to reject them. The value is a
@@ -74,11 +79,8 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
   }
 
   pick(keys: string[]): JsonValueObject {
-    const picked: Record<string, unknown> = {};
-    keys.forEach((key) => {
-      if (this.hasKey(key)) picked[key] = this._value[key];
-    });
-    return new JsonValueObject(picked, this.options);
+    const picked = keys.filter((key) => this.hasKey(key)).map((key) => [key, this.get(key)] as const);
+    return new JsonValueObject(Object.fromEntries(picked), this.options);
   }
 
   omit(keys: string[]): JsonValueObject {
@@ -90,20 +92,13 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
   }
 
   transform(transformer: (key: string, value: unknown) => [string, unknown]): JsonValueObject {
-    const transformed: Record<string, unknown> = {};
-    Object.entries(this._value).forEach(([key, value]) => {
-      const [newKey, newValue] = transformer(key, value);
-      transformed[newKey] = newValue;
-    });
-    return new JsonValueObject(transformed, this.options);
+    const transformed = this.entries().map(([key, value]) => transformer(key, value));
+    return new JsonValueObject(Object.fromEntries(transformed), this.options);
   }
 
   filter(predicate: (key: string, value: unknown) => boolean): JsonValueObject {
-    const filtered: Record<string, unknown> = {};
-    Object.entries(this._value).forEach(([key, value]) => {
-      if (predicate(key, value)) filtered[key] = value;
-    });
-    return new JsonValueObject(filtered, this.options);
+    const filtered = this.entries().filter(([key, value]) => predicate(key, value));
+    return new JsonValueObject(Object.fromEntries(filtered), this.options);
   }
 
   validateSchema(schema: Record<string, unknown>): boolean {
@@ -121,14 +116,13 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
     let target = root;
     for (const key of keys) {
       // Copy each level along the path so the original value is never mutated.
-      const next = target[key];
-      target[key] =
-        next !== null && typeof next === 'object' && !Array.isArray(next)
-          ? { ...(next as Record<string, unknown>) }
-          : {};
-      target = target[key] as Record<string, unknown>;
+      const next = readOwn(target, key);
+      const copy: Record<string, unknown> =
+        next !== null && typeof next === 'object' && !Array.isArray(next) ? { ...next } : {};
+      writeOwn(target, key, copy);
+      target = copy;
     }
-    target[lastKey] = value;
+    writeOwn(target, lastKey, value);
     return new JsonValueObject(root, this.options);
   }
 
@@ -237,13 +231,14 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
     Object.keys(source).forEach((key) => {
       const value = source[key];
       if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-        const base = result[key];
-        result[key] = JsonValueObject.deepMerge(
+        const base = readOwn(result, key);
+        const merged = JsonValueObject.deepMerge(
           base !== null && typeof base === 'object' && !Array.isArray(base) ? (base as Record<string, unknown>) : {},
           value as Record<string, unknown>,
         );
+        writeOwn(result, key, merged);
       } else {
-        result[key] = value;
+        writeOwn(result, key, value);
       }
     });
 

@@ -91,6 +91,8 @@ without options.
 | `allowedKeys` | No other top-level key may exist |
 | `schema` | Each key must exist and match its type: `'array'`, or a `typeof` name (`'object'` also matches `null` and arrays) |
 
+An own `__proto__` key, as `JSON.parse` creates, stays a normal key and never changes a prototype.
+
 Its methods that derive a new object (`merge`, `pick`, `omit`, `transform`, `filter`, `setNested`, `clone`) keep
 the options and validate again, so they can throw. Equality compares the JSON string, so key order matters.
 
