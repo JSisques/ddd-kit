@@ -1,10 +1,13 @@
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
 import type { IStandardIssue, IStandardSchemaV1, StandardOutput } from './standard-schema.js';
 
-/** RFC 6901 escaping (`~` and `/`), then percent-encoding for the URI fragment form. */
+/**
+ * RFC 6901 escaping (`~` and `/`), then percent-encoding for the URI fragment form. A lone surrogate,
+ * which a JSON key can carry and `encodeURIComponent` refuses, becomes U+FFFD.
+ */
 const pointerToken = (segment: NonNullable<IStandardIssue['path']>[number]): string => {
   const key = typeof segment === 'object' ? segment.key : segment;
-  return encodeURIComponent(String(key).replaceAll('~', '~0').replaceAll('/', '~1'));
+  return encodeURIComponent(String(key).toWellFormed().replaceAll('~', '~0').replaceAll('/', '~1'));
 };
 
 const toRequestIssue = ({ message, path }: IStandardIssue): IRequestIssue => ({
