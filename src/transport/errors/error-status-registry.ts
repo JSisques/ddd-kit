@@ -1,3 +1,4 @@
+import { MessageInProgressException } from '../../application/messages/message-in-progress.exception.js';
 import { InvalidFilterFieldException } from '../../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { InvalidBooleanException } from '../../domain/value-objects/boolean/invalid-boolean.exception.js';
@@ -59,6 +60,7 @@ const KIT_STATUSES: Readonly<Record<string, number>> = {
   [InvalidRequestException.CODE]: 400,
   [UnauthenticatedException.CODE]: 401,
   [VersionConflictException.CODE]: 409,
+  [MessageInProgressException.CODE]: 409,
 };
 
 /**

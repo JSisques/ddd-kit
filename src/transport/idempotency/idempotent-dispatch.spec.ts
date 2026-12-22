@@ -1,17 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { IInbox } from '../../application/messages/inbox.js';
+import type { IInbox, InboxClaim } from '../../application/messages/inbox.js';
+import { MessageInProgressException } from '../../application/messages/message-in-progress.exception.js';
+import { ErrorStatusRegistry } from '../errors/error-status-registry.js';
 import { dispatchIdempotently, type IIdempotencyScope, type RequestHeaders } from './idempotent-dispatch.js';
 
 /** Minimal in-memory inbox: transport may not import infrastructure, so the spec keeps its own. */
 class FakeInbox implements IInbox {
+  readonly claimed = new Set<string>();
   readonly processed = new Set<string>();
 
-  async isProcessed(eventId: string): Promise<boolean> {
-    return this.processed.has(eventId);
+  async claim(id: string): Promise<InboxClaim> {
+    if (this.processed.has(id)) return { status: 'processed' };
+    if (this.claimed.has(id)) return { status: 'in-progress' };
+    this.claimed.add(id);
+    return { status: 'claimed' };
   }
 
-  async markProcessed(eventId: string): Promise<void> {
-    this.processed.add(eventId);
+  async complete(id: string): Promise<void> {
+    this.claimed.delete(id);
+    this.processed.add(id);
+  }
+
+  async release(id: string): Promise<void> {
+    this.claimed.delete(id);
   }
 }
 
@@ -33,7 +44,7 @@ describe('dispatchIdempotently', () => {
     expect(inbox.processed.size).toBe(0);
   });
 
-  it('dispatches on the first use of a key and marks it processed', async () => {
+  it('dispatches on the first use of a key and completes the claim', async () => {
     const inbox = new FakeInbox();
     const dispatch = vi.fn(async () => 'order-1');
 
@@ -70,7 +81,7 @@ describe('dispatchIdempotently', () => {
     expect(dispatch).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves the key unmarked when dispatch fails, so a retry runs the command again', async () => {
+  it('releases the key when dispatch fails, so a retry runs the command again', async () => {
     const inbox = new FakeInbox();
     const failure = new Error('boom');
     const dispatch = vi.fn(async (): Promise<string> => {
@@ -117,11 +128,68 @@ describe('dispatchIdempotently', () => {
   it('runs a command whose key equals an event id already in the inbox', async () => {
     const inbox = new FakeInbox();
     const eventId = '0194a4a4-0000-7000-8000-000000000000';
-    await inbox.markProcessed(eventId);
+    await inbox.complete(eventId);
     const dispatch = vi.fn(async () => 'order-1');
 
     const result = await run({ 'Idempotency-Key': eventId }, inbox, dispatch);
 
     expect(result).toEqual({ dispatched: true, result: 'order-1' });
+  });
+
+  it('runs the command once for two simultaneous requests and rejects the second with a 409', async () => {
+    const inbox = new FakeInbox();
+    const dispatch = vi.fn(async () => 'order-1');
+
+    const [first, second] = await Promise.allSettled([
+      run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch),
+      run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch),
+    ]);
+
+    expect(first).toEqual({ status: 'fulfilled', value: { dispatched: true, result: 'order-1' } });
+    expect(second).toMatchObject({ status: 'rejected', reason: { code: MessageInProgressException.CODE } });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(new ErrorStatusRegistry().statusOf(MessageInProgressException.CODE)).toBe(409);
+  });
+
+  it('does not leak the scope or the key in the in-progress message', async () => {
+    const inbox = new FakeInbox();
+    let message = '';
+
+    await run({ 'Idempotency-Key': 'secret-key' }, inbox, async () => {
+      message = await run({ 'Idempotency-Key': 'secret-key' }, inbox, async () => 'no').then(
+        () => '',
+        (error: unknown) => (error as Error).message,
+      );
+    });
+
+    expect(message).toBe('A request with this Idempotency-Key is still being processed');
+  });
+
+  it('propagates a failing complete and does not release, so a retry does not run the command again', async () => {
+    const inbox = new FakeInbox();
+    const failure = new Error('inbox write failed');
+    vi.spyOn(inbox, 'complete').mockRejectedValue(failure);
+    const release = vi.spyOn(inbox, 'release');
+    const dispatch = vi.fn(async () => 'order-1');
+
+    await expect(run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch)).rejects.toBe(failure);
+    await expect(run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch)).rejects.toBeInstanceOf(
+      MessageInProgressException,
+    );
+
+    expect(release).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects with the command error when releasing the key also fails', async () => {
+    const inbox = new FakeInbox();
+    vi.spyOn(inbox, 'release').mockRejectedValue(new Error('release failed'));
+    const failure = new Error('boom');
+
+    await expect(
+      run({ 'Idempotency-Key': 'key-1' }, inbox, async () => {
+        throw failure;
+      }),
+    ).rejects.toBe(failure);
   });
 });

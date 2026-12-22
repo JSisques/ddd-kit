@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { generateIntegrationEvent, type IntegrationEvent } from '../../application/events/integration-event.js';
 import type { IInbox } from '../../application/messages/inbox.js';
+import { MessageInProgressException } from '../../application/messages/message-in-progress.exception.js';
 import type { IBusMiddleware } from '../../application/middleware/bus-middleware.js';
 import { runWithMiddlewares } from '../buses/middleware-chain.js';
 import { InMemoryInbox } from './in-memory-inbox.js';
@@ -27,7 +28,7 @@ describe('DuplicateDropEventBusMiddleware', () => {
   it('drops a message whose eventId was already processed and never invokes the handler', async () => {
     const inbox = new InMemoryInbox();
     const event = integrationEvent('ORDER_PLACED');
-    await inbox.markProcessed(event.eventId);
+    await inbox.complete(event.eventId);
     const log: string[] = [];
 
     const result = await runWithMiddlewares([new DuplicateDropEventBusMiddleware(inbox)], event, async () => {
@@ -38,7 +39,7 @@ describe('DuplicateDropEventBusMiddleware', () => {
     expect(log).toEqual([]);
   });
 
-  it('passes a fresh message through, propagates the handler result and marks the eventId once it succeeds', async () => {
+  it('passes a fresh message through, propagates the handler result and completes the claim once it succeeds', async () => {
     const inbox = new InMemoryInbox();
     const event = integrationEvent('ORDER_PLACED');
     const log: string[] = [];
@@ -50,10 +51,10 @@ describe('DuplicateDropEventBusMiddleware', () => {
 
     expect(result).toBe('delivered');
     expect(log).toEqual(['handler']);
-    await expect(inbox.isProcessed(event.eventId)).resolves.toBe(true);
+    await expect(inbox.claim(event.eventId)).resolves.toEqual({ status: 'processed' });
   });
 
-  it('propagates a failing handler unchanged and leaves the eventId unmarked, so a redelivery retries it', async () => {
+  it('propagates a failing handler unchanged and releases the claim, so a redelivery retries it', async () => {
     const inbox = new InMemoryInbox();
     const event = integrationEvent('ORDER_PLACED');
     const failure = new Error('handler failed');
@@ -64,50 +65,94 @@ describe('DuplicateDropEventBusMiddleware', () => {
       }),
     ).rejects.toBe(failure);
 
-    await expect(inbox.isProcessed(event.eventId)).resolves.toBe(false);
+    await expect(inbox.claim(event.eventId)).resolves.toEqual({ status: 'claimed' });
   });
 
-  it('propagates a rejecting isProcessed unchanged and never invokes the handler', async () => {
+  it('runs the handler once for two concurrent deliveries and rejects the second, so it is redelivered', async () => {
+    const middleware = new DuplicateDropEventBusMiddleware(new InMemoryInbox());
+    const event = integrationEvent('ORDER_PLACED');
+    const handler = vi.fn(async () => 'delivered');
+
+    const [first, second] = await Promise.allSettled([
+      middleware.handle(event, handler),
+      middleware.handle(event, handler),
+    ]);
+
+    expect(first).toEqual({ status: 'fulfilled', value: 'delivered' });
+    expect(second).toMatchObject({ status: 'rejected', reason: { code: MessageInProgressException.CODE } });
+    expect(handler).toHaveBeenCalledTimes(1);
+    await expect(middleware.handle(event, handler)).resolves.toBeUndefined();
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a handler deliver another event through the same middleware, but not its own', async () => {
+    const middleware = new DuplicateDropEventBusMiddleware(new InMemoryInbox());
+    const outer = integrationEvent('ORDER_PLACED');
+    const inner = integrationEvent('STOCK_RESERVED');
+
+    const result = await middleware.handle(outer, async () => {
+      await expect(middleware.handle(outer, async () => 'again')).rejects.toBeInstanceOf(MessageInProgressException);
+      return middleware.handle(inner, async () => 'inner');
+    });
+
+    expect(result).toBe('inner');
+  });
+
+  it('propagates a rejecting claim unchanged and never invokes the handler', async () => {
     const failure = new Error('inbox read failed');
     const inbox: IInbox = {
-      isProcessed: async () => {
+      claim: async () => {
         throw failure;
       },
-      markProcessed: async () => {},
+      complete: async () => {},
+      release: async () => {},
     };
-    const event = integrationEvent('ORDER_PLACED');
-    const log: string[] = [];
+    const handler = vi.fn(async () => {});
 
     await expect(
-      runWithMiddlewares([new DuplicateDropEventBusMiddleware(inbox)], event, async () => {
-        log.push('handler');
-      }),
+      new DuplicateDropEventBusMiddleware(inbox).handle(integrationEvent('ORDER_PLACED'), handler),
     ).rejects.toBe(failure);
 
-    expect(log).toEqual([]);
+    expect(handler).not.toHaveBeenCalled();
   });
 
-  it('propagates a rejecting markProcessed after handler success and leaves the eventId unprocessed, so a redelivery runs the handler again', async () => {
+  it('propagates a rejecting complete and keeps the claim, so a redelivery does not run the handler again', async () => {
     const failure = new Error('inbox write failed');
     const inner = new InMemoryInbox();
+    const release = vi.fn((id: string) => inner.release(id));
     const inbox: IInbox = {
-      isProcessed: (eventId) => inner.isProcessed(eventId),
-      markProcessed: async () => {
+      claim: (id) => inner.claim(id),
+      complete: async () => {
         throw failure;
       },
+      release,
     };
     const middleware = new DuplicateDropEventBusMiddleware(inbox);
     const event = integrationEvent('ORDER_PLACED');
-    const log: string[] = [];
-    const handler = async (): Promise<void> => {
-      log.push('handler');
+    const handler = vi.fn(async () => {});
+
+    await expect(middleware.handle(event, handler)).rejects.toBe(failure);
+    await expect(middleware.handle(event, handler)).rejects.toBeInstanceOf(MessageInProgressException);
+
+    expect(release).not.toHaveBeenCalled();
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects with the handler error when releasing the claim also fails', async () => {
+    const failure = new Error('handler failed');
+    const inbox: IInbox = {
+      claim: async () => ({ status: 'claimed' }),
+      complete: async () => {},
+      release: async () => {
+        throw new Error('release failed');
+      },
     };
 
-    await expect(runWithMiddlewares([middleware], event, handler)).rejects.toBe(failure);
-    await expect(inner.isProcessed(event.eventId)).resolves.toBe(false);
-
-    await expect(runWithMiddlewares([middleware], event, handler)).rejects.toBe(failure);
-    expect(log).toEqual(['handler', 'handler']);
+    await expect(
+      new DuplicateDropEventBusMiddleware(inbox).handle(integrationEvent('ORDER_PLACED'), async () => {
+        throw failure;
+      }),
+    ).rejects.toBe(failure);
   });
 
   it('drops the duplicate on a real consumer delivery path: the registered handler runs once across two deliveries', async () => {
@@ -127,7 +172,7 @@ describe('DuplicateDropEventBusMiddleware', () => {
     await deliver();
 
     expect(log).toEqual(['handler']);
-    await expect(inbox.isProcessed(event.eventId)).resolves.toBe(true);
+    await expect(inbox.claim(event.eventId)).resolves.toEqual({ status: 'processed' });
   });
 
   it('drops the second delivery of the same event: at-least-once redelivery runs the handler once', async () => {

@@ -1,4 +1,6 @@
 import type { IInbox } from '../../application/messages/inbox.js';
+import { MessageInProgressException } from '../../application/messages/message-in-progress.exception.js';
+import { runClaimed } from '../../application/messages/run-claimed.js';
 
 /** The header the client sends to make a command safe to repeat ([ADR-0020](../../../docs/decisions/0020-transport-and-presentation-edges.md)). */
 const IDEMPOTENCY_KEY_HEADER = 'idempotency-key';
@@ -35,12 +37,12 @@ export type RequestHeaders = Readonly<Record<string, string | readonly string[] 
 /**
  * Runs `dispatch` unless the request already arrived with a processed `Idempotency-Key`
  * ([ADR-0020](../../../docs/decisions/0020-transport-and-presentation-edges.md), issue #45): the inbox
- * ([ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)) remembers the key together with
- * its `scope`, so a request repeated by the same user, tenant and operation does not repeat the command. The header lookup is case-insensitive,
- * and a missing or empty key dispatches normally. The key is marked processed only once `dispatch`
- * resolves, so a failing command leaves the key unmarked and the retry runs it again — the same
- * at-least-once semantics and sequential-delivery assumption as the duplicate-dropping event-bus
- * middleware.
+ * ([ADR-0024](../../../docs/decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)) remembers
+ * the key together with its `scope`, so a request repeated by the same user, tenant and operation does
+ * not repeat the command. The header lookup is case-insensitive, and a missing or empty key dispatches
+ * normally. The key is claimed before `dispatch` runs: a simultaneous request with the same key throws
+ * `MessageInProgressException`, a failing command releases the key so the retry runs it again, and a
+ * failing `complete` keeps the claim so the command does not run twice.
  */
 export async function dispatchIdempotently<T>({
   headers,
@@ -50,10 +52,14 @@ export async function dispatchIdempotently<T>({
 }: IIdempotentDispatchOptions<T>): Promise<IdempotentDispatchResult<T>> {
   const key = readIdempotencyKey(headers);
   const id = key === undefined ? undefined : toInboxId(scope, key);
-  if (id !== undefined && (await inbox.isProcessed(id))) return { dispatched: false };
+  if (id === undefined) return { dispatched: true, result: await dispatch() };
 
-  const result = await dispatch();
-  if (id !== undefined) await inbox.markProcessed(id);
+  const claim = await inbox.claim(id);
+  if (claim.status === 'processed') return { dispatched: false };
+  if (claim.status === 'in-progress') throw new MessageInProgressException('A request with this Idempotency-Key');
+
+  const result = await runClaimed(inbox, id, dispatch);
+  await inbox.complete(id);
   return { dispatched: true, result };
 }
 
