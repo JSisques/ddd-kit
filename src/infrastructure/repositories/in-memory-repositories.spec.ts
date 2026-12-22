@@ -155,6 +155,31 @@ describe('InMemoryWriteRepository', () => {
     expect(counter.peekDomainEvents()).toEqual([]);
   });
 
+  it('saves the same instance again after changing it', async () => {
+    const { repository, published } = setup();
+    const counter = new Counter(new UuidValueObject(ID_A), 0);
+    counter.increment();
+    await repository.save(counter);
+
+    counter.increment();
+    await repository.save(counter);
+
+    expect(counter.version).toBe(2);
+    expect(published).toEqual([1, 2]);
+    const found = await repository.findById(new UuidValueObject(ID_A));
+    expect(found).toMatchObject({ value: 2, version: 2 });
+  });
+
+  it('leaves the version of the aggregate as it was when the save is rejected', async () => {
+    const { repository } = setup();
+    await repository.save(new Counter(new UuidValueObject(ID_A), 1));
+    const stale = new Counter(new UuidValueObject(ID_A), 7);
+
+    await expect(repository.save(stale)).rejects.toBeInstanceOf(VersionConflictException);
+
+    expect(stale.version).toBe(0);
+  });
+
   it('rejects a save from a stale copy with VersionConflictException', async () => {
     const { repository, published } = setup();
     await repository.save(new Counter(new UuidValueObject(ID_A), 0));

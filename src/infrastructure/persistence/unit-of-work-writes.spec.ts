@@ -227,6 +227,21 @@ describe('repositories in a unit of work', () => {
     expect(published).toEqual([3, 4]);
   });
 
+  it('saves the same state-stored instance twice in one run', async () => {
+    const { unitOfWork, stored, published } = setup();
+    const aggregate = total(1);
+
+    await unitOfWork.run(async () => {
+      await stored.save(aggregate);
+      aggregate.add(2);
+      await stored.save(aggregate);
+    });
+
+    expect(await stored.findById(id())).toMatchObject({ value: 3, version: 2 });
+    expect(aggregate.version).toBe(2);
+    expect(published).toEqual([1, 2]);
+  });
+
   it('rejects a stale save against a write staged in the same run', async () => {
     const { unitOfWork, sourced, stored } = setup();
 

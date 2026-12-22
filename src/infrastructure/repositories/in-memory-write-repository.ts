@@ -52,8 +52,8 @@ interface IStagedWrite<TSnapshot> {
  * Write repository for tests and prototypes: one process, nothing survives a restart.
  *
  * `save` accepts an aggregate only when its `version` is the stored one (0 for an id never stored) and
- * stores it at the next version; otherwise it throws `VersionConflictException`. After storing, it
- * publishes the recorded events on the event bus and then clears them. When a message is being
+ * stores it at the next version, which the instance takes too, so it can be saved again; otherwise it
+ * throws `VersionConflictException`. After storing, it publishes the recorded events on the event bus and then clears them. When a message is being
  * handled, the recorded events take its context's `correlationId` and its id as `causationId`
  * before publishing; outside handling they keep the envelope they were recorded with. If the bus
  * throws, the aggregate stays stored and keeps its events. A real repository must behave the same
@@ -92,6 +92,7 @@ export class InMemoryWriteRepository<
     }
     if (unitOfWork === undefined || pending === undefined) {
       this.stored.set(key, next);
+      aggregate.restoreVersion(next.version);
       await eventBus.publish(events);
       aggregate.clearDomainEvents();
       return;
@@ -103,6 +104,7 @@ export class InMemoryWriteRepository<
         : runWithMessage(handled, () => eventBus.publish(events)));
     };
     unitOfWork.registerChange({ ...this.stage(key, { expectedVersion: storedVersion, next }), afterCommit: publish });
+    aggregate.restoreVersion(next.version);
     aggregate.clearDomainEvents();
   }
 
