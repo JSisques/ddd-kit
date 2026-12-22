@@ -75,6 +75,8 @@ The kit cannot stop the underlying call. The work has to honor the signal it rec
 A result that arrives after the time ran out is discarded. If the external signal aborts first, the call rejects
 with that signal's reason; if it was already aborted, the work does not run.
 
+`timeoutMs` cannot exceed 2147483647 (about 24.8 days): Node.js replaces a longer timer delay with 1 ms.
+
 ## Cache
 
 - Expiry is lazy. An expired entry is dropped when its key is read, and there is no sweep or size limit, so
