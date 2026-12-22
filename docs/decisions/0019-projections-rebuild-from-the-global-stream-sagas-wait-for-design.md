@@ -17,4 +17,5 @@ The owner chose both (2026-12-14). A rebuildable projection needs a source that 
 ## Consequences
 
 - Only event-sourced aggregates feed a rebuildable projection; state-stored ones feed live projections.
+- `project` and `rebuild` return a promise and the caller awaits each one before the next, so a read model in a database reports its failures and batches never overlap ([#202](https://github.com/JSisques/ddd-kit/issues/202)).
 - Sagas get their issue after a decision round of their own, still within `0.7.0`.
