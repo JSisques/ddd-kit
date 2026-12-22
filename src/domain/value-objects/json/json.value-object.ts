@@ -22,7 +22,7 @@ const writeOwn = (target: object, key: string, value: unknown): void => {
 /**
  * JSON object: parses strings, validates the shape against options, and exposes manipulation utilities.
  * Empty objects are allowed by default; pass `allowEmpty: false` to reject them. The value is a
- * deep copy of the input, frozen at every level. Ported from nestjs-kit.
+ * deep copy of the input, frozen at every level, and only holds what JSON can carry. Ported from nestjs-kit.
  */
 export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown>>, IJsonValueObjectOptions> {
   constructor(value?: Record<string, unknown> | string, options: IJsonValueObjectOptions = {}) {

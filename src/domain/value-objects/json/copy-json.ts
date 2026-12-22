@@ -17,12 +17,16 @@ const isContainer = (value: unknown): value is JsonContainer => {
   return prototype === null || Object.getPrototypeOf(prototype) === null;
 };
 
+const isScalar = (value: unknown): boolean =>
+  value === null || typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);
+
 /**
  * Deep copy of a JSON object, frozen at every level. It walks with its own stack, because recursion would
- * overflow on deeply nested untrusted JSON. Throws `InvalidJsonException` on a circular reference.
+ * overflow on deeply nested untrusted JSON. Throws `InvalidJsonException` on a circular reference
+ * and on anything JSON cannot carry, which would fail or change when it is serialized.
  */
 export function copyJson(root: Record<string, unknown>): Readonly<Record<string, unknown>> {
-  if (!isContainer(root)) return root;
+  if (!isContainer(root)) throw new InvalidJsonException('Value must be a plain object');
   const frames: IFrame[] = [];
   const path = new Set<JsonContainer>();
   const open = (source: JsonContainer): JsonContainer => {
@@ -46,6 +50,11 @@ export function copyJson(root: Record<string, unknown>): Readonly<Record<string,
     }
     frame.next += 1;
     const [key, value] = entry;
+    if (!isScalar(value) && !isContainer(value)) {
+      throw new InvalidJsonException(
+        `"${key}" is not a JSON value: it must be a string, finite number, boolean, null, array or plain object`,
+      );
+    }
     // Defined, not assigned: assigning an own `__proto__` key would change the prototype of the copy.
     Object.defineProperty(frame.copy, key, {
       value: isContainer(value) ? open(value) : value,
