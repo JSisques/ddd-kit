@@ -177,7 +177,9 @@ sequenceDiagram
   dead-lettered message leaves a gap, and replaying it later publishes it out of order. To replay it, publish the entry's `event` and
   then `remove` the entry: a failure between the two publishes it twice instead of losing it.
 - `relay()` rejects during an outage: catch it in the scheduler that calls it, and call it again later.
-- If `record` or `discard` rejects, `relay()` rejects and the entry stays pending.
+- If `record` rejects, `relay()` rejects with an `AggregateError` whose `errors` are the publisher's rejection and
+  the queue's error, in that order. If `discard` rejects, `relay()` rejects with that error. Either way the entry
+  stays pending.
 - If `markSent` fails after a publication, the event is published again next time.
 - A `relay()` called while another runs on the same instance joins it and settles with it. Two relays over the
   same outbox, such as one per process, can publish the same entry twice, or out of order.
