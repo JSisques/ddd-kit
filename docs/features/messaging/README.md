@@ -144,7 +144,7 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 | `IAuthenticator`, `IPrincipal` | Port that turns a token into a user and tenant; a rejected token is `UnauthenticatedException` | `src/transport/auth/authenticator.ts`, `src/transport/auth/principal.ts`, `src/transport/auth/unauthenticated.exception.ts` |
 | `toAuthContext` | Takes `userId` and `tenantId` from a principal; the application merges them into the context | `src/transport/auth/principal.ts` |
 | `IAuthorizer` | Port that checks a permission per tenant; a null tenant never means any tenant | `src/transport/auth/authorizer.ts` |
-| `dispatchIdempotently` | Skips a request whose `Idempotency-Key` the inbox already holds | `src/transport/idempotency/idempotent-dispatch.ts` |
+| `dispatchIdempotently` | Skips a request whose `Idempotency-Key` the inbox already holds for the same operation, user and tenant | `src/transport/idempotency/idempotent-dispatch.ts` |
 | `withClientHeaders` | Front end helper that sets `x-correlation-id` and, when given, `Idempotency-Key` | `src/presentation/headers/client-headers.ts` |
 
 The token format, the permission model and the reading of the token from the request belong to the
@@ -184,5 +184,3 @@ goes from pending to sent or discarded, which the relay flow covers.
   [errors](../errors/README.md))? `TBD (owner: Javier Plaza Sisqués)`
 - Should an event handler that throws stop the delivery, as `InMemoryEventBus` does today? A middleware wraps
   the whole batch, so it cannot isolate one handler. `TBD (owner: Javier Plaza Sisqués)`
-- Should idempotency keys be scoped by tenant, user or operation? Today the bare header value goes into the
-  inbox. `TBD (owner: Javier Plaza Sisqués)`

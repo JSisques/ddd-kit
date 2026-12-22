@@ -217,8 +217,10 @@ atomically.
 
 ## Idempotent dispatch
 
-`dispatchIdempotently(headers, inbox, dispatch)` applies the same rule to a client request
-(`src/transport/idempotency/idempotent-dispatch.ts`).
+`dispatchIdempotently({ headers, inbox, scope, dispatch })` applies the same rule to a client request
+(`src/transport/idempotency/idempotent-dispatch.ts`). The `scope` is `{ operation, userId, tenantId }`, and the
+inbox id is built from a fixed prefix, the scope and the key, so another user, tenant or command that repeats a
+key still runs, and a key never collides with an event id.
 
 ```mermaid
 sequenceDiagram
@@ -227,9 +229,9 @@ sequenceDiagram
     participant F as dispatchIdempotently
     participant I as IInbox
     participant D as dispatch callback
-    S->>F: headers, inbox, dispatch
+    S->>F: headers, inbox, scope, dispatch
     opt request has a key
-        F->>I: isProcessed(key)
+        F->>I: isProcessed(id of scope and key)
     end
     alt key already processed
         F-->>S: dispatched false, no result
@@ -238,14 +240,14 @@ sequenceDiagram
         alt dispatch fails
             D-->>S: same error, key left unmarked
         else dispatch succeeds
-            F->>I: markProcessed(key), only with a key
+            F->>I: markProcessed(id), only with a key
             F-->>S: dispatched true, result
         end
     end
 ```
 
 The header name is matched in any casing, and an empty value counts as no key. The first result is not stored,
-so a repeated request cannot get it back. Concurrent requests with one key can both run. If `markProcessed`
+so a repeated request cannot get it back. Concurrent requests with one key and scope can both run. If `markProcessed`
 fails, the request rejects although the command ran, and a retry runs it again.
 
 ## Failure summary
