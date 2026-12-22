@@ -1,3 +1,4 @@
+import { isErrorStatus } from './is-error-status.js';
 import { ProblemDetailsError, toProblemDetailsError, type IProblemIssue } from './problem-details-error.js';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -8,9 +9,6 @@ const text = (body: Body, key: string): string | undefined => {
   const value = body[key];
   return typeof value === 'string' ? value : undefined;
 };
-
-const isStatus = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 400 && value <= 599;
 
 /** A GraphQL `path` becomes a JSON pointer, the form `issues` already uses: `['order', 'items', 0]` → `#/order/items/0`. */
 const pointerOfPath = (path: unknown): string | undefined => {
@@ -52,7 +50,7 @@ export function toProblemDetailsErrorFromGraphQL(body: unknown, responseStatus: 
   if (errors === undefined || !isBody(primary) || code === undefined) {
     return toProblemDetailsError(undefined, responseStatus);
   }
-  const status = extensions !== undefined && isStatus(extensions.status) ? extensions.status : responseStatus;
+  const status = extensions !== undefined && isErrorStatus(extensions.status) ? extensions.status : responseStatus;
   const title = 'Error';
   const requestIssues = toProblemDetailsError({ code, errors: extensions?.errors }, status).issues;
   return new ProblemDetailsError({
