@@ -188,6 +188,19 @@ describe('toProblemDetails', () => {
     });
   });
 
+  it('hides the failing fields of an invalid request registered from 500 on', () => {
+    const hidden = new ErrorStatusRegistry({ [InvalidRequestException.CODE]: 500 });
+    const error = new InvalidRequestException([{ pointer: '#/age', detail: 'internal rule' }]);
+
+    expect(toProblemDetails(error, { registry: hidden })).toEqual({
+      type: 'about:blank',
+      title: 'Internal Server Error',
+      status: 500,
+      detail: 'An unexpected error occurred.',
+      code: 'INVALID_REQUEST',
+    });
+  });
+
   it('builds the type URI from the code when asked', () => {
     const problem = toProblemDetails(new OrderNotFoundException(), {
       registry,
