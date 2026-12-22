@@ -3,7 +3,6 @@ title: System context (C4 level 1)
 owner: Javier Plaza Sisqués
 sources:
   - package.json
-  - README.md
   - .github/workflows/**
   - renovate.json
 verified: 6408c30
