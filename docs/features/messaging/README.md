@@ -83,8 +83,10 @@ Handlers and buses return values directly and fail by throwing
 `tenantId` ([ADR-0014](../../decisions/0014-buses-take-middleware-and-carry-an-execution-context.md)). The bus
 establishes it around the middleware chain and the handler. An explicit context is used as it is. Without
 one, the bus copies the correlation, user and tenant of the message being handled and sets `causationId` to
-that message's id, or starts a fresh context. `publish` does not establish a context of its own, so event
-handlers see the one that was current when the events were published.
+that message's id, or starts a fresh context. `publish` makes each event the
+handled message while its handlers run: the context has the correlation and causation of the event, and the user
+and tenant of the message being handled when it was published. So a command that an event handler dispatches is
+caused by the event. The middlewares of `publish` wrap the whole batch and see the context of the publisher.
 
 While a message is being handled, `InMemoryWriteRepository.save` stamps the recorded events with its
 correlation and id before publishing them, and `EventSourcedRepository.save` before appending them. With a unit

@@ -376,7 +376,7 @@ describe('InMemoryWriteRepository', () => {
     expect(published).toHaveLength(1);
     expect(published[0]?.correlationId).toBe('corr-1');
     expect(published[0]?.causationId).toBe(command.id);
-    expect(contextsSeen).toEqual([context]);
+    expect(contextsSeen).toEqual([{ ...context, causationId: command.id }]);
   });
 
   it('leaves the recorded events with their generated envelope outside any handled message', async () => {
