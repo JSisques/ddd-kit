@@ -73,7 +73,8 @@ classDiagram
 
 Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization.
 Both write repositories overwrite `correlationId` and `causationId` on `save` while a message is being handled
-([messaging](../messaging/README.md)).
+([messaging](../messaging/README.md)), so a save rejects with `TypeError`, storing nothing, when a recorded event
+is frozen.
 
 In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. `apply`
 throws `RangeError` for any other version, before changing anything. The event store takes a stream's version
@@ -102,7 +103,7 @@ and a store. Changing the `aggregateType` option leaves the stored streams behin
 | Member | Meaning |
 |---|---|
 | `check(earlier)` | Optional. Runs before any commit, with the changes that commit before this one. A throw discards the unit |
-| `commit()` | Applies the change, synchronously, in registration order |
+| `commit()` | Applies the change, in registration order. It may return a promise, which is awaited before the next change; meanwhile other code sees the unit half committed. The changes of the kit's adapters are synchronous |
 | `afterCommit()` | Optional. Runs after every commit, one at a time. `InMemoryWriteRepository` publishes here |
 
 `pendingChanges()` returns the uncommitted changes of the running scope and its outer ones, or `undefined`

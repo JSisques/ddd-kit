@@ -180,6 +180,59 @@ describe('toCriteria', () => {
     ]);
   });
 
+  describe('fieldTypes', () => {
+    const fieldTypes = { createdAt: 'date', total: 'number', paid: 'boolean', name: 'string' } as const;
+    const issuesOf = (filter: unknown): unknown => {
+      let caught: unknown;
+      try {
+        toCriteria({ filters: [filter] } as IGraphQLCriteriaInput, { fieldTypes });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(InvalidRequestException);
+      return (caught as InvalidRequestException).issues;
+    };
+
+    it('converts the text of a typed field, so a date sent as a string is compared as a date', () => {
+      const criteria = toCriteria(
+        { filters: [{ field: 'createdAt', operator: 'gte', value: '2026-01-01' }] },
+        { fieldTypes },
+      );
+
+      expect(criteria.filters).toEqual([{ field: 'createdAt', operator: 'gte', value: new Date('2026-01-01') }]);
+    });
+
+    it('converts numbers, booleans and every item of an in list', () => {
+      const filters = [
+        { field: 'total', operator: 'eq', value: '10.5' },
+        { field: 'paid', operator: 'eq', value: 'true' },
+        { field: 'total', operator: 'in', value: ['1', 2] },
+      ];
+
+      expect(toCriteria({ filters }, { fieldTypes }).filters.map(({ value }) => value)).toEqual([10.5, true, [1, 2]]);
+    });
+
+    it('leaves other fields, null and values that are not text as they are', () => {
+      const filters = [
+        { field: 'note', operator: 'eq', value: '2026-01-01' },
+        { field: 'name', operator: 'eq', value: '10' },
+        { field: 'createdAt', operator: 'eq', value: null },
+        { field: 'createdAt', operator: 'lt', value: new Date(0) },
+      ];
+
+      expect(toCriteria({ filters }, { fieldTypes }).filters).toEqual(filters);
+    });
+
+    it.each([
+      [{ field: 'createdAt', operator: 'gte', value: 'soon' }, '"soon" is not a date'],
+      [{ field: 'total', operator: 'in', value: ['1', 'x'] }, '"x" is not a number'],
+      [{ field: 'paid', operator: 'eq', value: 'yes' }, '"yes" is not true or false'],
+      [{ field: 'createdAt', operator: 'in', value: ['2026-01-01'] }, 'in only accepts string or number fields'],
+    ])('rejects %j', (filter, detail) => {
+      expect(issuesOf(filter)).toEqual([{ parameter: 'filters[0].value', detail }]);
+    });
+  });
+
   describe('input the types exclude but the wire can carry', () => {
     const issuesOf = (input: unknown): unknown => {
       let caught: unknown;
@@ -201,6 +254,17 @@ describe('toCriteria', () => {
     it('rejects an object as a value', () => {
       expect(issuesOf({ filters: [{ field: 'status', operator: 'eq', value: { $ne: null } }] })).toEqual([
         { parameter: 'filters[0].value', detail: 'must be a string, number, boolean, date or null' },
+      ]);
+    });
+
+    it.each([
+      { operator: 'gte', value: new Date(Number.NaN), detail: 'not a valid date' },
+      { operator: 'gte', value: Number.NaN, detail: 'not a finite number' },
+      { operator: 'gte', value: Number.POSITIVE_INFINITY, detail: 'not a finite number' },
+      { operator: 'in', value: [1, Number.NaN], detail: 'not a finite number' },
+    ])('rejects $value with $operator', ({ operator, value, detail }) => {
+      expect(issuesOf({ filters: [{ field: 'total', operator, value }] })).toEqual([
+        { parameter: 'filters[0].value', detail },
       ]);
     });
 

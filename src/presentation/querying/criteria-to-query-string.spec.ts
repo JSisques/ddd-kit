@@ -41,6 +41,27 @@ describe('criteriaToQueryString', () => {
     expect(criteriaToQueryString(criteria)).toBe('filter[note][eq]=a%26b%20%3D%20c%2Cd');
   });
 
+  it.each(['a]b', ''])('refuses a filter on the field "%s", which the parser would reject', (field) => {
+    const criteria = new Criteria().addFilter({ field, operator: 'eq', value: 'x' });
+
+    expect(() => criteriaToQueryString(criteria)).toThrow(
+      new TypeError(`Filter on "${field}": the field name cannot be written in a query string`),
+    );
+  });
+
+  it.each([
+    ['-x', 'asc'],
+    ['a,b', 'asc'],
+    ['a,b', 'desc'],
+    ['', 'asc'],
+  ] as const)('refuses a sort on the field "%s" %s, which would read back as another one', (field, direction) => {
+    const criteria = new Criteria().addSort({ field, direction });
+
+    expect(() => criteriaToQueryString(criteria)).toThrow(
+      new TypeError(`Sort on "${field}": the field name cannot be written in a query string`),
+    );
+  });
+
   it('refuses a null value, which the query string cannot express', () => {
     const criteria = new Criteria().addFilter({ field: 'deletedAt', operator: 'eq', value: null });
 
