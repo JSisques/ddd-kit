@@ -89,9 +89,15 @@ export class VectorValueObject extends ValueObject<number[], IVectorValueObjectO
     return [...this._value];
   }
 
-  // Keep the scale separate: squaring raw components can overflow or underflow,
-  // and the actual length may be unrepresentable even though its direction is not.
   private scaledNorm(): { scale: number; norm: number } {
+    const sumOfSquares = this._value.reduce((sum, component) => sum + component * component, 0);
+    // Preserve the original rounding when the squared length is safely in range.
+    // Leave room at both ends for the product of norms used by cosineSimilarity.
+    if (sumOfSquares > 1e-290 && sumOfSquares < 1e300) {
+      return { scale: 1, norm: Math.sqrt(sumOfSquares) };
+    }
+
+    // Keep the scale separate: the length may not fit in a number even though its direction does.
     let scale = 0;
     for (const component of this._value) scale = Math.max(scale, Math.abs(component));
     if (scale === 0) return { scale, norm: 0 };

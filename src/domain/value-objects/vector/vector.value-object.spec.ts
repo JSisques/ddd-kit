@@ -23,6 +23,28 @@ describe('VectorValueObject', () => {
     expect(vector.cosineSimilarity(vector)).toBeCloseTo(1);
   });
 
+  it.each([
+    [[2, 10, 11], 15],
+    [[2, 7, 26], 27],
+  ] as const)('preserves the exact magnitude of %j', (components, expected) => {
+    expect(new VectorValueObject([...components]).magnitude()).toBe(expected);
+  });
+
+  it('preserves exact normalization of an ordinary vector', () => {
+    expect(new VectorValueObject([7, 24]).normalize().value).toEqual([0.28, 0.96]);
+  });
+
+  it.each([
+    [1e149, 1e-149],
+    [1e149, 1e200],
+    [1e-149, 1e-200],
+  ])('keeps cosine stable with vectors scaled by %s and %s', (a, b) => {
+    const vector = new VectorValueObject([a, a]);
+
+    expect(vector.cosineSimilarity(new VectorValueObject([b, b]))).toBeCloseTo(1, 14);
+    expect(vector.cosineSimilarity(new VectorValueObject([b, -b]))).toBeCloseTo(0, 14);
+  });
+
   it.each([1e200, 1e-200])('keeps a representable magnitude at scale %s', (scale) => {
     const vector = new VectorValueObject([scale, scale]);
 
