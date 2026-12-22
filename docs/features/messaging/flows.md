@@ -178,8 +178,9 @@ sequenceDiagram
   then `remove` the entry: a failure between the two publishes it twice instead of losing it.
 - `relay()` rejects during an outage: catch it in the scheduler that calls it, and call it again later.
 - If `record` or `discard` rejects, `relay()` rejects and the entry stays pending.
-- If `markSent` fails after a publication, the event is published again next time. Two overlapping `relay()`
-  calls can also publish the same entry twice, or out of order.
+- If `markSent` fails after a publication, the event is published again next time.
+- A `relay()` called while another runs on the same instance joins it and settles with it. Two relays over the
+  same outbox, such as one per process, can publish the same entry twice, or out of order.
 
 ## Inbox: dropping duplicate events
 
