@@ -113,5 +113,6 @@ outside a run.
 
 ## Retention
 
-Nothing is pruned. `InMemoryWriteRepository.delete` removes one aggregate. The event store has no delete, and
+Nothing is pruned. `InMemoryWriteRepository.delete(aggregate)` removes one aggregate, after the same
+version check as `save`, and publishes its recorded events. The event store has no delete, and
 all in-memory data is lost on restart.

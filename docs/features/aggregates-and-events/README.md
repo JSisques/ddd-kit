@@ -88,7 +88,7 @@ flowchart TB
 | `DomainEvent`, `generateEventMetadata` | Event envelope and the factory that fills it. The caller passes the time | `src/domain/events/domain-event.ts` |
 | `IClock`, `SystemClock`, `FixedClock` | Port for the current time, the system adapter and a frozen one for tests | `src/application/clock/clock.ts`, `src/infrastructure/clock/` |
 | `Builder`, `IBuilderFactory` | Required-field validation before building. The factory gives a fresh builder per execution | `src/domain/builders/` |
-| `IWriteRepository`, `IReadRepository` | Separate write and read ports. The read port returns read models, never aggregates | `src/domain/repositories/` |
+| `IWriteRepository`, `IDeleteRepository`, `IReadRepository` | Separate ports. `IDeleteRepository` is apart from the write port because an event store cannot delete. The read port returns read models, never aggregates | `src/domain/repositories/` |
 | `VersionConflictException` | `VERSION_CONFLICT`: the version being written against is not the stored one | `src/domain/repositories/version-conflict.exception.ts` |
 | `InMemoryWriteRepository` | State-stored adapter: version check, store, then publish the events. With a unit of work, store and publish wait for the commit | `src/infrastructure/repositories/in-memory-write-repository.ts` |
 | `InMemoryReadRepository` | Views filled with `put` and `remove`, copied on the way in and out. A view that is a class instance is shared. Search is described in [querying](../querying/README.md) | `src/infrastructure/repositories/in-memory-read-repository.ts` |
@@ -98,7 +98,7 @@ flowchart TB
 | `UnitOfWorkCommandBusMiddleware` | Runs each command inside the unit of work | `src/infrastructure/persistence/unit-of-work-middleware.ts` |
 | `UnitOfWorkNotActiveException` | `UNIT_OF_WORK_NOT_ACTIVE`: a change registered outside `run` | `src/infrastructure/persistence/unit-of-work-not-active.exception.ts` |
 | `IEventStore`, `InMemoryEventStore` | Streams of events with a version check, plus one global order | `src/domain/events/event-store.ts`, `src/infrastructure/persistence/in-memory-event-store.ts` |
-| `EventSourcedRepository` | Write repository over the event store. It does not publish on the event bus, and `delete` throws | `src/infrastructure/persistence/event-sourced-repository.ts` |
+| `EventSourcedRepository` | Write repository over the event store. It does not publish on the event bus, and it cannot delete | `src/infrastructure/persistence/event-sourced-repository.ts` |
 | `ISnapshotStore`, `InMemorySnapshotStore` | Latest snapshot of each stream. The event store stays the source of truth | `src/domain/events/snapshot-store.ts`, `src/infrastructure/persistence/in-memory-snapshot-store.ts` |
 | `ISnapshotPolicy`, `EveryNEventsSnapshotPolicy` | Decides when to snapshot | `src/domain/events/snapshot-policy.ts`, `src/infrastructure/persistence/every-n-events-snapshot-policy.ts` |
 | `IProjection` | Contract with `checkpoint` and the async `project` and `rebuild`. No implementation and no runner ship | `src/application/projections/projection.ts` |
@@ -136,7 +136,7 @@ How to recover the events:
 
 | Case | Recovery |
 |---|---|
-| `save` without a unit of work | Save the same instance again. It still holds the events and publishes them all again, with the same `eventId`, so the handlers that already ran must be idempotent. The stored version goes up once more |
+| `save` without a unit of work | Save (or delete) the same instance again. It still holds the events and publishes them all again, with the same `eventId`, so the handlers that already ran must be idempotent. The stored version goes up once more |
 | Instance lost or reloaded, process stopped, or `save` inside a run | The events cannot be published again. Only what the outbox stored is still delivered |
 
 So the event bus is best effort across a failure. For an event that must not be lost, translate it and append it
