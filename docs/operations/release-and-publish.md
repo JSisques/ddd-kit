@@ -42,7 +42,8 @@ sequenceDiagram
 ## Release
 
 1. Every push to `main` runs `.github/workflows/release-please.yml` (`googleapis/release-please-action@v5`). It keeps a release PR open with the next version and the `CHANGELOG.md` entry.
-2. Configuration: `release-please-config.json` (`release-type: node`, `bump-minor-pre-major: false`, tags without component, e.g. `v0.1.0`) and `.release-please-manifest.json` (current version `0.1.0`).
+2. Configuration: `release-please-config.json` (`release-type: node`, `bump-minor-pre-major: true`, tags without component, e.g. `v0.1.0`) and `.release-please-manifest.json` (current version `0.1.0`).
+   While the version is `0.x`, a commit marked as breaking (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) bumps the minor version instead of releasing `1.0.0` ([ADR-0010](../decisions/0010-the-kit-defines-how-to-work.md)).
 3. The workflow uses the `RELEASE_PLEASE_TOKEN` secret instead of `GITHUB_TOKEN`, because a release created with `GITHUB_TOKEN` would not trigger `publish.yml`.
 4. Merging the release PR creates the tag and the GitHub release.
 
