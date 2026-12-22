@@ -57,8 +57,9 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
     return readOwn(this._value, key);
   }
 
+  /** The default stands in for a missing key. `null` is a value and is returned. */
   getOrDefault(key: string, defaultValue: unknown): unknown {
-    return this.get(key) ?? defaultValue;
+    return this.hasKey(key) ? this.get(key) : defaultValue;
   }
 
   keys(): string[] {
@@ -238,16 +239,19 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
     return result;
   }
 
-  /** Simple schema check: every schema key must exist, and its type must match ('array' via Array.isArray). */
+  /** Simple schema check: every schema key must exist, and its type must match: 'array', 'object' or a typeof name. */
   private static validateAgainstSchema(obj: unknown, schema: unknown): boolean {
     if (typeof schema !== 'object' || schema === null) return false;
 
     const record = obj as Record<string, unknown>;
     for (const [key, expectedType] of Object.entries(schema)) {
       if (!Object.hasOwn(record, key)) return false;
+      const value = record[key];
       if (expectedType === 'array') {
-        if (!Array.isArray(record[key])) return false;
-      } else if (typeof record[key] !== expectedType) {
+        if (!Array.isArray(value)) return false;
+      } else if (typeof value !== expectedType) {
+        return false;
+      } else if (expectedType === 'object' && (value === null || Array.isArray(value))) {
         return false;
       }
     }
