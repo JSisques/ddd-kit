@@ -33,26 +33,26 @@ class CountProjection implements IProjection {
   readonly counts = new Map<string, number>();
   checkpoint = 0;
 
-  project(events: readonly IStoredEvent[]): void {
+  async project(events: readonly IStoredEvent[]): Promise<void> {
     for (const { event, position } of events) {
       this.counts.set(event.aggregateType, (this.counts.get(event.aggregateType) ?? 0) + 1);
       this.checkpoint = Math.max(this.checkpoint, position);
     }
   }
 
-  rebuild(): void {
+  async rebuild(): Promise<void> {
     this.counts.clear();
     this.checkpoint = 0;
   }
 }
 
 describe('IProjection', () => {
-  it('starts at checkpoint 0 and consuming a batch advances the checkpoint to the highest position consumed, updating the read model', () => {
+  it('starts at checkpoint 0 and consuming a batch advances the checkpoint to the highest position consumed, updating the read model', async () => {
     const projection = new CountProjection();
     expect(projection.checkpoint).toBe(0);
     expect(projection.counts.size).toBe(0);
 
-    projection.project([
+    await projection.project([
       stored(1, event('orders')),
       stored(2, event('invoices')),
       stored(3, event('orders')),
@@ -67,13 +67,13 @@ describe('IProjection', () => {
     );
   });
 
-  it('resumes from the checkpoint: the next consume reads from the last position and does not re-process the events already consumed', () => {
+  it('resumes from the checkpoint: the next consume reads from the last position and does not re-process the events already consumed', async () => {
     const projection = new CountProjection();
-    projection.project([stored(1, event('orders')), stored(2, event('orders'))]);
+    await projection.project([stored(1, event('orders')), stored(2, event('orders'))]);
 
     // The consumption resumes at `readAll(projection.checkpoint)`, so only the events after the
     // checkpoint arrive; the events already consumed are not processed again.
-    projection.project([stored(3, event('invoices')), stored(4, event('orders'))]);
+    await projection.project([stored(3, event('invoices')), stored(4, event('orders'))]);
 
     expect(projection.checkpoint).toBe(4);
     expect(projection.counts).toEqual(
@@ -84,22 +84,38 @@ describe('IProjection', () => {
     );
   });
 
-  it('rebuild clears the read model and resets the checkpoint to 0', () => {
-    const projection = new CountProjection();
-    projection.project([stored(1, event('orders')), stored(2, event('invoices'))]);
+  it('hands the caller the failure of a read model that cannot be written, with the checkpoint unmoved', async () => {
+    const failure = new Error('database down');
+    class FailingProjection extends CountProjection {
+      override async project(): Promise<void> {
+        throw failure;
+      }
+    }
+    const projection: IProjection = new FailingProjection();
 
-    projection.rebuild();
+    // The annotation fails to compile if the port gives the caller nothing to await.
+    const consumed: Promise<void> = projection.project([stored(1, event('orders'))]);
+
+    await expect(consumed).rejects.toBe(failure);
+    expect(projection.checkpoint).toBe(0);
+  });
+
+  it('rebuild clears the read model and resets the checkpoint to 0', async () => {
+    const projection = new CountProjection();
+    await projection.project([stored(1, event('orders')), stored(2, event('invoices'))]);
+
+    await projection.rebuild();
 
     expect(projection.checkpoint).toBe(0);
     expect(projection.counts.size).toBe(0);
   });
 
-  it('after a partial consumption, the rebuild reads the whole stream from position 0 without losing the earlier events', () => {
+  it('after a partial consumption, the rebuild reads the whole stream from position 0 without losing the earlier events', async () => {
     const projection = new CountProjection();
-    projection.project([stored(1, event('orders'))]);
+    await projection.project([stored(1, event('orders'))]);
 
-    projection.rebuild();
-    projection.project([
+    await projection.rebuild();
+    await projection.project([
       stored(1, event('orders')),
       stored(2, event('invoices')),
       stored(3, event('orders')),
