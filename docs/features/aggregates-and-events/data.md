@@ -65,7 +65,7 @@ classDiagram
 |---|---|---|
 | `eventId` | Identifies the event | A new UUID v7 |
 | `schemaVersion` | Version of the envelope schema | `DEFAULT_EVENT_SCHEMA_VERSION` (1) |
-| `correlationId` | Groups the events of one business operation | A random UUID |
+| `correlationId` | Groups the events of one business operation | A new UUID v7 |
 | `causationId` | Message that caused the event | `null` |
 | `aggregateId`, `aggregateType` | Producer | Required from the caller |
 | `aggregateVersion` | Version of the aggregate after the event | Required from the caller |
