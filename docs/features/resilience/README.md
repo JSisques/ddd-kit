@@ -73,7 +73,7 @@ The arrow from `CircuitBreaker` to `Timeout` is a composition the caller writes.
 
 The kit cannot stop the underlying call. The work has to honor the signal it receives to release its resources.
 A result that arrives after the time ran out is discarded. If the external signal aborts first, the call rejects
-with that signal's reason.
+with that signal's reason; if it was already aborted, the work does not run.
 
 ## Cache
 
