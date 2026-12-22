@@ -128,6 +128,15 @@ describe('applyCriteria', () => {
     ]);
   });
 
+  it('sorts bigints by their value, not as text', () => {
+    const items = [{ id: 9n }, { id: 100n }, { id: 10n }];
+    const sorted = (direction: 'asc' | 'desc') =>
+      applyCriteria(items, new Criteria().addSort({ field: 'id', direction })).items.map((item) => item.id);
+
+    expect(sorted('asc')).toEqual([9n, 10n, 100n]);
+    expect(sorted('desc')).toEqual([100n, 10n, 9n]);
+  });
+
   it('paginates after filtering and sorting, and counts every match', () => {
     const criteria = new Criteria()
       .addFilter({ field: 'inPrint', operator: 'eq', value: true })

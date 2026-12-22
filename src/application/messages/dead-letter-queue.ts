@@ -36,10 +36,10 @@ export interface IDeadLetterQueue {
   record(message: IDeadLetterMessage): Promise<void>;
 
   /**
-   * Snapshot of the recorded messages, in record order; later records do not change earlier
-   * snapshots.
+   * Resolves with a snapshot of the recorded messages, in record order; later records do not change
+   * earlier snapshots.
    */
-  readAll(): readonly IDeadLetterMessage[];
+  readAll(): Promise<readonly IDeadLetterMessage[]>;
 }
 
 /**
