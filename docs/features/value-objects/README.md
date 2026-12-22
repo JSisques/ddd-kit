@@ -66,8 +66,8 @@ and `-0` differ. `toPrimitives()` can't return nested structures, which is why `
 
 - `ColorValueObject` checks the shape of `rgb()` and `hsl()` but not their ranges, so `rgb(999,0,0)` is valid and
   `toHex()` returns a malformed string. Is that intended? `TBD (owner: Javier Plaza Sisqués)`
-- `JsonValueObject` and `NumericRangeValueObject` keep the object passed in, so changing it later changes the value
-  object without validating again. Should they copy it? `TBD (owner: Javier Plaza Sisqués)`
+- `NumericRangeValueObject` keeps the object passed in, so changing it later changes the value object without
+  validating again. Should it copy it? `TBD (owner: Javier Plaza Sisqués)`
 
 ## See also
 
