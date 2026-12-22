@@ -10,15 +10,18 @@ import { DomainException } from '../value-objects/domain.exception.js';
 export class VersionConflictException extends DomainException<typeof VersionConflictException.CODE> {
   static readonly CODE = 'VERSION_CONFLICT';
 
-  readonly expectedVersion: number;
-  readonly actualVersion: number;
+  /** The version in the store, whoever throws. */
+  readonly storedVersion: number;
+  /** The version the caller based its write on. */
+  readonly attemptedVersion: number;
 
-  constructor(aggregateId: string, expectedVersion: number, actualVersion: number) {
+  /** `target` names what was being written: the key of the aggregate, or its stream. */
+  constructor(target: string, storedVersion: number, attemptedVersion: number) {
     super(
       VersionConflictException.CODE,
-      `Version conflict on ${aggregateId}: stored version is ${expectedVersion}, the aggregate has ${actualVersion}`,
+      `Version conflict on ${target}: stored version is ${storedVersion}, the caller has ${attemptedVersion}`,
     );
-    this.expectedVersion = expectedVersion;
-    this.actualVersion = actualVersion;
+    this.storedVersion = storedVersion;
+    this.attemptedVersion = attemptedVersion;
   }
 }

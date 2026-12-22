@@ -158,12 +158,6 @@ stored with the aggregate, and the relay publishes it at least once.
 described above. From [ADR-0019](../../decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md),
 the projection contract ships and sagas do not.
 
-## Findings
-
-- `InMemoryEventStore.append` passes the versions to `VersionConflictException` in the opposite order from
-  `InMemoryWriteRepository`, so its `expectedVersion`, `actualVersion` and message are swapped
-  (`src/infrastructure/persistence/in-memory-event-store.ts`).
-
 ## Open questions
 
 - Which layer owns retry after a version conflict? `TBD (owner: Javier Plaza Sisqués)`
