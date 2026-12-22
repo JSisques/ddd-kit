@@ -143,7 +143,7 @@ The bridge does not log what it hides. A bus middleware sees the original error 
 
 ## Client with a non-problem body
 
-`toProblemDetailsError` turns an unexpected body into an error instead of failing: a body that is not an object, or has no string `code` (a proxy 502 HTML page, `{ message: 'nope' }`), becomes `UNKNOWN_ERROR` with title `Unexpected response` and the response status (`src/presentation/errors/problem-details-error.ts`). A valid problem body without a numeric `status` falls back to the response status.
+`toProblemDetailsError` turns an unexpected body into an error instead of failing: a body that is not an object, or has no string `code` (a proxy 502 HTML page, `{ message: 'nope' }`), becomes `UNKNOWN_ERROR` with title `Unexpected response` and the response status (`src/presentation/errors/problem-details-error.ts`). A valid problem body whose `status` is not an integer in 400-599 falls back to the response status.
 
 One case does throw: an issue `pointer` with invalid percent-encoding (`#/%`) makes `decodeURIComponent` raise `URIError` (`problem-details-error.ts:fieldOfPointer`). `toProblemDetails` with `validateInput` always encodes pointers, so this takes a body from another source.
 
