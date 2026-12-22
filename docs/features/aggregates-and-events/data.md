@@ -102,7 +102,7 @@ and a store. Changing the `aggregateType` option leaves the stored streams behin
 | Member | Meaning |
 |---|---|
 | `check(earlier)` | Optional. Runs before any commit, with the changes that commit before this one. A throw discards the unit |
-| `commit()` | Applies the change, synchronously, in registration order |
+| `commit()` | Applies the change, in registration order. It may return a promise, which is awaited before the next change; meanwhile other code sees the unit half committed. The changes of the kit's adapters are synchronous |
 | `afterCommit()` | Optional. Runs after every commit, one at a time. `InMemoryWriteRepository` publishes here |
 
 `pendingChanges()` returns the uncommitted changes of the running scope and its outer ones, or `undefined`
