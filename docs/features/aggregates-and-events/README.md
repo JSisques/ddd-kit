@@ -54,6 +54,7 @@ flowchart TB
     app -->|now| clock
     app -->|save| repo
     repo -->|publish| bus
+    repo -->|registerChange| uow
     uowmw -->|"run(next)"| uow
 ```
 
@@ -73,6 +74,8 @@ flowchart TB
     repo -->|"append, read"| store
     repo -->|"load, save"| snap
     repo -->|shouldSnapshot| policy
+    store -->|registerChange| uow["InMemoryUnitOfWork"]
+    snap -->|registerChange| uow
     app -->|readAll| store
     app -->|"project, rebuild"| proj
 ```
@@ -87,7 +90,7 @@ flowchart TB
 | `Builder`, `IBuilderFactory` | Required-field validation before building. The factory gives a fresh builder per execution | `src/domain/builders/` |
 | `IWriteRepository`, `IReadRepository` | Separate write and read ports. The read port returns read models, never aggregates | `src/domain/repositories/` |
 | `VersionConflictException` | `VERSION_CONFLICT`: the version being written against is not the stored one | `src/domain/repositories/version-conflict.exception.ts` |
-| `InMemoryWriteRepository` | State-stored adapter: version check, store, then publish the events | `src/infrastructure/repositories/in-memory-write-repository.ts` |
+| `InMemoryWriteRepository` | State-stored adapter: version check, store, then publish the events. With a unit of work, store and publish wait for the commit | `src/infrastructure/repositories/in-memory-write-repository.ts` |
 | `InMemoryReadRepository` | Views filled with `put` and `remove`. Search is described in [querying](../querying/README.md) | `src/infrastructure/repositories/in-memory-read-repository.ts` |
 | `storageKey` | Map key built from the id's primitives. Stream names put the aggregate type before it | `src/infrastructure/repositories/storage-key.ts` |
 | `IPersistenceMapper` | Contract between an aggregate and its stored model. No implementation ships | `src/infrastructure/persistence/persistence-mapper.ts` |
@@ -104,9 +107,22 @@ The in-memory adapters run in one process and lose everything on restart.
 
 ## What the unit of work covers
 
-Only changes passed to `InMemoryUnitOfWork.registerChange` are held back, and the one kit adapter that does so
-is `InMemoryOutbox` ([messaging](../messaging/README.md)). `InMemoryWriteRepository` and `InMemoryEventStore`
-store immediately, so a command that throws after saving leaves the aggregate stored.
+Only changes passed to `InMemoryUnitOfWork.registerChange` are held back. `InMemoryOutbox`
+([messaging](../messaging/README.md)) always registers its appends. `InMemoryWriteRepository` (option
+`unitOfWork`), `InMemoryEventStore` and `InMemorySnapshotStore` (constructor argument) register their writes
+when they are given the unit of work and a `run` is active. Otherwise they store at once, and the repository
+publishes at once. `EventSourcedRepository` follows its stores, so give both the same unit of work: a snapshot
+stored at once could end up ahead of a stream that was rolled back.
+
+Inside a run:
+
+- The run reads its own writes (`findById`, `read`, `load`). Other code does not, and `readAll` returns only
+  committed events.
+- If another write reached the same aggregate or stream first, the outermost `run` rejects with
+  `VersionConflictException` and stores nothing.
+- Saved aggregates have already handed over their events. After a run that failed, discard them and load again.
+- Domain event handlers run after the commit, so their errors undo nothing: `run` rejects and the state stays
+  stored. Append to the outbox in the command handler, not in a domain event handler.
 
 Each `run` of `InMemoryUnitOfWork` owns its scope, carried with `AsyncLocalStorage`, so runs that overlap in time
 never see each other's changes. A nested `run` joins the outer one: its changes commit or are discarded with it,

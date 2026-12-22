@@ -29,3 +29,4 @@ The owner keeps the aggregate apart from what the database stores (2026-12-14): 
 - `EventSourcedRepository` requires an `aggregateType` and puts it in the stream name, so two types that share an id and a store have separate streams and snapshots (decided in issue [#171](https://github.com/JSisques/ddd-kit/issues/171)).
 - The mapper ships in `0.3.0`; the rest ships in `0.4.0`.
 - Each `InMemoryUnitOfWork.run` owns its scope, carried with `AsyncLocalStorage`. A nested run joins the outer one: nothing commits until the outer run succeeds, and a nested run that throws discards only its own changes (decided in issue #167).
+- The in-memory repository, event store and snapshot store take an optional unit of work. Inside a run their writes are stored at commit or not at all, versions are checked again then, and domain events are published after the commit (decided in issue [#177](https://github.com/JSisques/ddd-kit/issues/177)).

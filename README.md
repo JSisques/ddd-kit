@@ -83,9 +83,9 @@ In-memory adapters with no framework, for tests and prototypes. Nothing survives
 | Buses | `InMemoryCommandBus`, `InMemoryQueryBus` (`register`), `InMemoryEventBus` (`subscribe`), `HandlerNotFoundException`, `HandlerAlreadyRegisteredException`; each bus runs its registered middlewares in registration order (`use`), and `dispatch` / `ask` take an optional execution context |
 | Execution context | `AsyncLocalStorageExecutionContextStore`: the `AsyncLocalStorage` store for Node, isolating concurrent runs; configure it once at the composition root, and events recorded while handling take its context automatically |
 | Querying | `applyCriteria`: filters, sorts and paginates an array as a database would |
-| Repositories | `InMemoryWriteRepository` (optimistic locking by `version`, publishes the recorded events after storing), `InMemoryReadRepository` (`put`, `remove`, `findByCriteria`) |
+| Repositories | `InMemoryWriteRepository` (optimistic locking by `version`, publishes the recorded events after storing; with the `unitOfWork` option, both wait for the commit), `InMemoryReadRepository` (`put`, `remove`, `findByCriteria`) |
 | Persistence | `IPersistenceMapper` (`toDomain`, `toPersistence`), maps an aggregate to and from the model that persistence stores |
-| Unit of work | `InMemoryUnitOfWork` (in-memory transaction: `registerChange` adds a change to the running work, commits run in registration order, a throwing work discards them), `UnitOfWorkCommandBusMiddleware` (`bus.use` runs each command inside the unit of work), `UnitOfWorkNotActiveException` |
+| Unit of work | `InMemoryUnitOfWork` (in-memory transaction: `registerChange` adds a change to the running work, commits run in registration order, a throwing work discards them; `InMemoryOutbox`, `InMemoryWriteRepository`, `InMemoryEventStore` and `InMemorySnapshotStore` can take part), `UnitOfWorkCommandBusMiddleware` (`bus.use` runs each command inside the unit of work), `UnitOfWorkNotActiveException` |
 | Clock | `SystemClock`, `FixedClock` (a frozen instant for tests) |
 
 The aggregate is never the stored model: `toPersistence` flattens the aggregate into the shape the database stores, and `toDomain` reconstitutes the aggregate from it ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)).

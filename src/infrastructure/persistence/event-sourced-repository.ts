@@ -73,6 +73,11 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
  * Deleting is not supported: `IEventStore` has no delete operation and ADR-0015 defines no
  * tombstone, so `delete` throws.
  *
+ * The unit of work belongs to the stores, not to this repository: with an `InMemoryEventStore` (and
+ * `InMemorySnapshotStore`) that has one, a `save` inside a run only stages the append and the
+ * snapshot, and clears the events once staged. They are stored when the run commits; after a run
+ * that failed, discard the aggregate and load it again.
+ *
  * With the optional `snapshot` option, `findById` restores the latest snapshot of the stream and
  * replays only the events after it (`read` is inclusive, so from `version + 1`), and `save` takes a
  * snapshot per the policy after a successful append. Snapshots only skip replay: the event store
