@@ -27,6 +27,7 @@ Settled in [#9](https://github.com/JSisques/ddd-kit/issues/9) (2026-12-14):
 | `null` | Cannot be written in 0.2.0; `presentation` throws `TypeError` |
 | Empty `in` list | Cannot be written; `presentation` throws `TypeError`, since dropping the filter would match every row ([#175](https://github.com/JSisques/ddd-kit/issues/175)) |
 | Repeated keys | A filter other than `in`, or `sort`, given more than once is a 400 |
+| Repeated filters | Two filters on one field with the same operator, `in` included, cannot be written; `presentation` throws `TypeError`, since two `in` lists would be read as their union ([#235](https://github.com/JSisques/ddd-kit/issues/235)) |
 | Pagination defaults | `pageSize` alone means page 1; `page` alone needs the optional `defaultPageSize`; with `defaultPageSize`, every request is paginated; an optional `maxPageSize` caps it |
 | Input | The raw query string or `URLSearchParams`, never an object a framework already parsed with its own bracket rules |
 | Errors | One `InvalidRequestException` issue per wrong parameter, with the parameter name, so every problem is reported at once |
