@@ -59,6 +59,10 @@ const KIT_STATUSES: Readonly<Record<string, number>> = {
   [InvalidRequestException.CODE]: 400,
   [UnauthenticatedException.CODE]: 401,
   [VersionConflictException.CODE]: 409,
+  // The codes of CircuitOpenException and TimeoutException, which live in infrastructure: transport cannot
+  // import it, so tests/contracts/resilience-statuses.spec.ts keeps them in step.
+  CIRCUIT_OPEN: 503,
+  TIMEOUT: 504,
 };
 
 /**
