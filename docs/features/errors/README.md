@@ -119,7 +119,7 @@ export class InvalidUuidException extends DomainException<typeof InvalidUuidExce
 | `detail` | The exception message below 500; `An unexpected error occurred.` from 500 on, so internals do not leak | `problem-details.ts` |
 | `type` | `typeFor?.(code)` when given, else `about:blank` | `problem-details.ts` |
 | `instance` | Included only when provided, usually the request path | `problem-details.ts` |
-| `errors` | Only for `InvalidRequestException`: its `issues`, whatever its status | `problem-details.ts` |
+| `errors` | Only for `InvalidRequestException`: its `issues`, below 500 only | `problem-details.ts` |
 
 `ErrorStatusRegistry.register(code, status)` throws a `RangeError` when the status is not an integer in 400-599; an unregistered code answers 500 with its message hidden (`src/transport/errors/problem-details.spec.ts`).
 
