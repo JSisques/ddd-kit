@@ -7,7 +7,7 @@ import type { DomainEvent } from './domain-event.js';
  */
 export interface IStoredEvent {
   event: DomainEvent;
-  /** Monotonic position in the global order, assigned by the store when the event is appended. */
+  /** Monotonic position in the global order, greater than 0, assigned by the store when the event is appended. */
   position: number;
 }
 
@@ -34,8 +34,9 @@ export interface IEventStore {
   read(stream: string, fromVersion: number): Promise<DomainEvent[]>;
 
   /**
-   * Returns every stored event with `position >= fromPosition`, in one global order: by position,
-   * the append order the store assigned across streams.
+   * Returns every stored event with `position > afterPosition`, in one global order: by position,
+   * the append order the store assigned across streams. The bound is exclusive, so passing the last
+   * position consumed returns only the events after it; `0` returns every event.
    */
-  readAll(fromPosition: number): Promise<IStoredEvent[]>;
+  readAll(afterPosition: number): Promise<IStoredEvent[]>;
 }
