@@ -28,12 +28,12 @@ export class VectorValueObject extends ValueObject<number[], IVectorValueObjectO
 
   /** Returns the Euclidean norm, or Infinity if the norm overflows a number. */
   magnitude(): number {
-    const { scale, norm } = this.scaledNorm();
+    const { scale, norm } = VectorValueObject.scaledNorm(this._value);
     return scale * norm;
   }
 
   normalize(): VectorValueObject {
-    const { scale, norm } = this.scaledNorm();
+    const { scale, norm } = VectorValueObject.scaledNorm(this._value);
     if (scale === 0) throw new InvalidVectorException('cannot normalize a zero vector');
     return new VectorValueObject(this._value.map((component) => (component / scale) / norm));
   }
@@ -43,19 +43,19 @@ export class VectorValueObject extends ValueObject<number[], IVectorValueObjectO
     return this._value.reduce((sum, component, index) => sum + component * other._value[index]!, 0);
   }
 
+  /** Returns Infinity only if the distance itself overflows a number. */
   euclideanDistance(other: VectorValueObject): number {
     this.checkSameDimensions(other);
-    const sumOfSquares = this._value.reduce(
-      (sum, component, index) => sum + (component - other._value[index]!) ** 2,
-      0,
-    );
-    return Math.sqrt(sumOfSquares);
+    const differences = this._value.map((component, index) => component - other._value[index]!);
+    const { scale, norm } = VectorValueObject.scaledNorm(differences);
+    // The distance is at least as long as its longest component, and Infinity cannot be scaled.
+    return scale === Infinity ? Infinity : scale * norm;
   }
 
   cosineSimilarity(other: VectorValueObject): number {
     this.checkSameDimensions(other);
-    const a = this.scaledNorm();
-    const b = other.scaledNorm();
+    const a = VectorValueObject.scaledNorm(this._value);
+    const b = VectorValueObject.scaledNorm(other._value);
     if (a.scale === 0 || b.scale === 0) {
       throw new InvalidVectorException('cannot compute the cosine similarity with a zero vector');
     }
@@ -89,8 +89,8 @@ export class VectorValueObject extends ValueObject<number[], IVectorValueObjectO
     return [...this._value];
   }
 
-  private scaledNorm(): { scale: number; norm: number } {
-    const sumOfSquares = this._value.reduce((sum, component) => sum + component * component, 0);
+  private static scaledNorm(components: readonly number[]): { scale: number; norm: number } {
+    const sumOfSquares = components.reduce((sum, component) => sum + component * component, 0);
     // Preserve the original rounding when the squared length is safely in range.
     // Leave room at both ends for the product of norms used by cosineSimilarity.
     if (sumOfSquares > 1e-290 && sumOfSquares < 1e300) {
@@ -99,9 +99,9 @@ export class VectorValueObject extends ValueObject<number[], IVectorValueObjectO
 
     // Keep the scale separate: the length may not fit in a number even though its direction does.
     let scale = 0;
-    for (const component of this._value) scale = Math.max(scale, Math.abs(component));
+    for (const component of components) scale = Math.max(scale, Math.abs(component));
     if (scale === 0) return { scale, norm: 0 };
-    const sum = this._value.reduce((total, component) => total + (component / scale) ** 2, 0);
+    const sum = components.reduce((total, component) => total + (component / scale) ** 2, 0);
     return { scale, norm: Math.sqrt(sum) };
   }
 
