@@ -176,12 +176,13 @@ The kit ships **no default page size and no default cap**: both are per context,
 |---|---|
 | list item | must not be `null` |
 | `filters[].operator` | one of `FILTER_OPERATOR` |
-| `filters[].value` | required, and an explicit `null` is a value; `in` needs a list of strings and numbers; other operators take a string, number, boolean, `Date` or `null` |
+| `filters[].value` | required, and an explicit `null` is a value; `in` needs a list of strings and numbers; other operators take a string, number, boolean, `Date` or `null`. A number that is not finite and an invalid `Date` are rejected |
 | `sorts[].direction` | `asc` or `desc` |
 | `field` | not checked: call `FilterFieldRegistry.assertAllowed` on the result |
 | `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize`, `maxPageSize` and "`page` needs a size" work as above |
 
-There is no `fieldTypes` here: a date stays whatever the application's GraphQL scalar produced.
+`fieldTypes` works as in `parseCriteria`, and only on values that arrive as text. A field not listed stays what the
+application's GraphQL scalars produced, so a date sent as text needs either a date scalar or an entry in `fieldTypes`.
 
 ## Money rules
 

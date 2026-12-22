@@ -356,6 +356,25 @@ describe('InMemoryWriteRepository', () => {
     expect(published[0]?.correlationId).toBe('corr-handled');
     expect(published[0]?.causationId).toBe('cause-recorded');
   });
+
+  it('stores nothing when a recorded event is frozen and cannot be stamped', async () => {
+    const { repository, published } = setupEventsCapture();
+    const counter = new Counter(new UuidValueObject(ID_A), 0);
+    counter.increment();
+    counter.peekDomainEvents().forEach((event) => Object.freeze(event));
+
+    await expect(
+      runWithMessage(
+        { context: { correlationId: 'corr-handled', causationId: null, userId: null, tenantId: null }, messageId: null },
+        () => repository.save(counter),
+      ),
+    ).rejects.toThrow(TypeError);
+
+    await expect(repository.findById(new UuidValueObject(ID_A))).resolves.toBeNull();
+    expect(published).toEqual([]);
+    expect(counter.version).toBe(0);
+    expect(counter.peekDomainEvents()).toHaveLength(1);
+  });
 });
 
 interface ICounterView {
@@ -409,6 +428,44 @@ describe('InMemoryReadRepository', () => {
 
     expect(result.items).toEqual([{ id: 'c', value: 2 }]);
     expect(result.total).toBe(2);
+  });
+
+  it('copies views on the way in and out, so changing one never changes the stored view', async () => {
+    interface IOrderView {
+      id: string;
+      placedAt: Date;
+      lines: { sku: string }[];
+    }
+    const repository = new InMemoryReadRepository<string, IOrderView>({ idOf: (view) => view.id });
+    const change = (view: IOrderView | null | undefined) => {
+      view?.placedAt.setTime(0);
+      view?.lines.push({ sku: 'extra' });
+      Object.assign(view?.lines[0] ?? {}, { sku: 'changed' });
+    };
+    const original = (): IOrderView => ({ id: 'a', placedAt: new Date('2026-01-01'), lines: [{ sku: 'book' }] });
+    const view = original();
+
+    repository.put(view);
+    change(view);
+    await expect(repository.findById('a')).resolves.toEqual(original());
+
+    change(await repository.findById('a'));
+    change((await repository.findByCriteria(new Criteria())).items[0]);
+    await expect(repository.findById('a')).resolves.toEqual(original());
+  });
+
+  it('keeps a view that is a class instance as it is', async () => {
+    class CounterView {
+      constructor(
+        readonly id: string,
+        readonly value: number,
+      ) {}
+    }
+    const repository = new InMemoryReadRepository<string, CounterView>({ idOf: (view) => view.id });
+    const view = new CounterView('a', 1);
+    repository.put(view);
+
+    await expect(repository.findById('a')).resolves.toBe(view);
   });
 
   it('keys value-object ids by their primitives', async () => {
