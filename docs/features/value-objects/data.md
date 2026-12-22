@@ -36,7 +36,7 @@ Each takes one string and returns the normalized string. `null` and `undefined` 
 | `UrlValueObject` | none | Any non-empty string starting with `http` (prefix check only, case-sensitive) | `INVALID_URL` |
 | `SlugValueObject` | trim | Lowercase letters and digits joined by single hyphens; at most 100 characters | `INVALID_SLUG` |
 | `LocaleValueObject` | trim, language lowercase, region uppercase | Two-letter language with an optional two-letter or three-digit region (`en`, `en-US`, `es-419`), both named by the runtime's `Intl`. This includes `ZZ` ("Unknown Region") | `INVALID_LOCALE` |
-| `TimezoneValueObject` | trim | 2 to 50 characters, segments starting with a capital, a zone or alias the runtime's `Intl` knows. Offsets such as `+01:00` are rejected. See the [open question on case](README.md) | `INVALID_TIMEZONE` |
+| `TimezoneValueObject` | trim | 2 to 50 characters, segments starting with a capital, a zone or alias the runtime's `Intl` knows. Offsets such as `+01:00` are rejected. The case is checked, except in an alias: `US/PACIFIC` is accepted | `INVALID_TIMEZONE` |
 | `IpValueObject` | trim | IPv4 without leading zeros, or IPv6 with at most one `::` and an optional IPv4 tail. No zone id (`%eth0`) | `INVALID_IP` |
 | `PhoneValueObject` | remove all but digits and `+`, prepend `+` if missing | `+`, then 7 to 15 digits, the first not `0` | `INVALID_PHONE` |
 | `PhoneCodeValueObject` | trim, prepend `+` if missing, remove all but digits and `+` | A dialing code from the fixed list in the class | `INVALID_PHONE_CODE` |
