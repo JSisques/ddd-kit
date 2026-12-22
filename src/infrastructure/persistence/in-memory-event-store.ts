@@ -35,7 +35,7 @@ export class InMemoryEventStore implements IEventStore {
     return (this.streams.get(stream) ?? []).filter((event) => event.aggregateVersion >= fromVersion);
   }
 
-  async readAll(fromPosition: number): Promise<IStoredEvent[]> {
-    return this.global.filter((stored) => stored.position >= fromPosition);
+  async readAll(afterPosition: number): Promise<IStoredEvent[]> {
+    return this.global.filter((stored) => stored.position > afterPosition);
   }
 }

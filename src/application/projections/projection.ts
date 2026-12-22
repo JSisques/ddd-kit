@@ -5,12 +5,13 @@ import type { IStoredEvent } from '../../domain/events/event-store.js';
  * consumes events and updates a read model owned by the implementation. Its checkpoint is a
  * position of `IEventStore.readAll` ([ADR-0015](../../../docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)):
  * the highest position consumed so far, so a consumption that stops resumes from the last
- * checkpoint. Rebuilding clears the read model and reads from position 0.
+ * checkpoint. Rebuilding clears the read model and reads the whole global stream again.
  */
 export interface IProjection {
   /**
    * The highest `readAll` position consumed so far; `0` when nothing was consumed or after a
-   * rebuild. Consumption resumes from here: `readAll(projection.checkpoint)`.
+   * rebuild. Consumption resumes after it: `readAll(projection.checkpoint)` excludes that position,
+   * so each event is applied once.
    */
   readonly checkpoint: number;
 
@@ -22,7 +23,7 @@ export interface IProjection {
 
   /**
    * Clears the read model and resets the checkpoint to `0`: the next consumption reads the whole
-   * global stream from position 0.
+   * global stream, `readAll(0)`.
    */
   rebuild(): void;
 }

@@ -84,7 +84,7 @@ does not check it, and the event store takes a stream's version from its last ev
 |---|---|---|
 | State-stored aggregate | `snapshot`, `version` | `snapshot` is whatever `toSnapshot` returns, kept as is. Each save stores `version + 1` |
 | Stream | Events in append order | Stream version is the last event's `aggregateVersion`, or 0 |
-| `IStoredEvent` | `event`, `position` | `position` is monotonic across streams, starting at 1 in `InMemoryEventStore` |
+| `IStoredEvent` | `event`, `position` | `position` is monotonic across streams and greater than 0, starting at 1 in `InMemoryEventStore` |
 | `ISnapshot` | `stream`, `version`, `state`, `takenAt` | One per stream. `state` comes from the repository's `serialize`. Replay resumes at `version + 1` |
 
 Keys come from `storageKey(id)` (`src/infrastructure/repositories/storage-key.ts`): the type and value of a
