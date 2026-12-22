@@ -5,6 +5,7 @@ import { Command } from '../../application/commands/command.js';
 import type { ICommandBus } from '../../application/commands/command-bus.js';
 import type { QueryResult } from '../../application/queries/query.js';
 import { Query } from '../../application/queries/query.js';
+import type { IExecutionContext } from '../../application/execution-context/execution-context.js';
 import type { IQueryBus } from '../../application/queries/query-bus.js';
 import { InvalidRequestException } from '../errors/invalid-request.exception.js';
 import type { IStandardSchemaV1 } from '../validation/standard-schema.js';
@@ -27,14 +28,19 @@ class GetOrder extends Query<{ sku: string }> {
 /** Command bus stub: records every dispatched command and answers with `result` or throws `error`. */
 class StubCommandBus implements ICommandBus {
   readonly dispatched: Command<unknown>[] = [];
+  readonly contexts: (IExecutionContext | undefined)[] = [];
 
   constructor(
     private readonly result: unknown = undefined,
     private readonly error?: Error,
   ) {}
 
-  dispatch<TCommand extends Command<unknown>>(command: TCommand): Promise<CommandResult<TCommand>> {
+  dispatch<TCommand extends Command<unknown>>(
+    command: TCommand,
+    context?: IExecutionContext,
+  ): Promise<CommandResult<TCommand>> {
     this.dispatched.push(command);
+    this.contexts.push(context);
     if (this.error !== undefined) {
       return Promise.reject(this.error);
     }
@@ -45,14 +51,16 @@ class StubCommandBus implements ICommandBus {
 /** Query bus stub: records every asked query and answers with `result` or throws `error`. */
 class StubQueryBus implements IQueryBus {
   readonly asked: Query<unknown>[] = [];
+  readonly contexts: (IExecutionContext | undefined)[] = [];
 
   constructor(
     private readonly result: unknown = undefined,
     private readonly error?: Error,
   ) {}
 
-  ask<TQuery extends Query<unknown>>(query: TQuery): Promise<QueryResult<TQuery>> {
+  ask<TQuery extends Query<unknown>>(query: TQuery, context?: IExecutionContext): Promise<QueryResult<TQuery>> {
     this.asked.push(query);
+    this.contexts.push(context);
     if (this.error !== undefined) {
       return Promise.reject(this.error);
     }
@@ -243,6 +251,23 @@ describe('McpToolRegistry', () => {
     expect(registry.list()).toEqual([{ name: 'place-order', description: 'Places an order', inputSchema }]);
     await registry.dispatch('place-order', {});
     expect(commandBus.dispatched).toHaveLength(1);
+  });
+
+  it('passes the given context to the command and query buses, and none when there is none', async () => {
+    const commandBus = new StubCommandBus('order-1');
+    const queryBus = new StubQueryBus();
+    const registry = new McpToolRegistry(commandBus, queryBus);
+    registry.register<string>({ name: 'place', description: 'Command', createMessage: () => new PlaceOrder('book') });
+    registry.register<{ sku: string }>({ name: 'get', description: 'Query', createMessage: () => new GetOrder('1') });
+    const context = { correlationId: 'c-1', causationId: null, userId: 'u-1', tenantId: 't-1' };
+
+    await registry.dispatch('place', {}, context);
+    await registry.dispatch('get', {}, context);
+    await registry.dispatch('place', {});
+    await registry.dispatch('get', {});
+
+    expect(commandBus.contexts).toEqual([context, undefined]);
+    expect(queryBus.contexts).toEqual([context, undefined]);
   });
 
   it('rejects dispatch of a tool that is not registered without touching the buses', async () => {

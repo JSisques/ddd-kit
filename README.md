@@ -202,6 +202,22 @@ registerMcpTools(registry, server, statuses);
 
 A tool that fails answers a result with `isError: true` whose text is the JSON of `{ code, status, message }`. The status comes from the `ErrorStatusRegistry`, which is optional and defaults to the kit's own codes: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. Below 500 an `InvalidRequestException` adds its issues as `errors`, the member `toProblemDetails` uses, so the model knows which argument to correct. An unregistered code counts as 500. An unknown tool is a request error, `-32602`.
 
+To run a call as the client that made it, give `registerMcpTools` a fourth argument that builds the execution context from the data of the request (`authInfo`, `sessionId`, `requestInfo`...). It may be async, and the bus handles the message with it, so handlers read the `userId` and `tenantId`:
+
+```ts
+import { generateUuidV7 } from '@jsisques/ddd-kit';
+
+// Pass `undefined` as `statuses` to keep the default.
+registerMcpTools(registry, server, statuses, (extra) => ({
+  correlationId: generateUuidV7(),
+  causationId: null,
+  userId: (extra.authInfo?.extra?.['userId'] as string | undefined) ?? null,
+  tenantId: (extra.authInfo?.extra?.['tenantId'] as string | undefined) ?? null,
+}));
+```
+
+The kit does not verify the token: the SDK's auth layer (or your app) has to do that before it fills `authInfo`. Here `userId` and `tenantId` are whatever your token verifier put in `authInfo.extra`. If the function throws, the call is answered like a tool failure and the tool does not run.
+
 ## GraphQL
 
 `@jsisques/ddd-kit/graphql` turns the arguments of a GraphQL query into the kit's `Criteria`: filters with the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008, sorts and 1-based pagination. An explicit `null` argument counts as not given: `{ page: null }` is the same as `{}`. It also maps anything thrown to a `GraphQLError` whose `code` and `status` extensions come from the transport status registry, the GraphQL counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. The `issues` of an `InvalidRequestException` travel in the `errors` extension, as `toProblemDetails` sends them, so the client knows which argument is wrong; `toProblemDetailsErrorFromGraphQL` reads them back in the front end. An error graphql-js already wrapped, as a hook such as `formatError` receives it, is mapped by its original error and keeps its path and locations. A `GraphQLError` with no original error is returned as it is: graphql-js raised it, it was already mapped, or a resolver threw it on purpose, and then its message reaches the client. The mapped error keeps what it was mapped from as the standard `cause` property, so the server can log the real cause; it is not serialized to the client, and `originalError` stays `undefined`, because GraphQL Yoga and Envelop would mask the error otherwise.
