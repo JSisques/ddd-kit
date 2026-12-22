@@ -10,14 +10,17 @@ export interface IUnitOfWorkChange {
    * changes that commit before this one, so a version check can count the writes of the same unit.
    */
   check?(earlier: readonly UnitOfWorkChange[]): void;
-  /** Applies the change. Synchronous, so no other code sees the unit half committed. */
-  commit(): void;
+  /**
+   * Applies the change. `run` awaits an asynchronous one and rejects when it fails. Keep it synchronous
+   * when you can: while `run` waits, other code sees the unit half committed.
+   */
+  commit: (() => void) | (() => Promise<void>);
   /** Runs once every change of the unit has committed, outside the unit's scope. */
   afterCommit?(): Promise<void>;
 }
 
 /** What `registerChange` takes: a change object, or just its commit. */
-export type UnitOfWorkChange = (() => void) | IUnitOfWorkChange;
+export type UnitOfWorkChange = IUnitOfWorkChange['commit'] | IUnitOfWorkChange;
 
 /** The changes of one `run`; closed once its work settles, so late code cannot add to it. */
 interface IScope {
@@ -34,9 +37,9 @@ interface IScope {
  *
  * Each `run` owns its scope, carried with `AsyncLocalStorage` (`node:async_hooks`), so overlapping
  * runs never see each other's changes. When the work resolves, every `check` runs, then the changes
- * commit in registration order, then the `afterCommit` actions run one by one; when the work or a
+ * commit in registration order (an asynchronous one is awaited before the next), then the `afterCommit` actions run one by one; when the work or a
  * check throws, the scope's changes are discarded and the error is rethrown unchanged. A commit
- * that itself throws propagates after the changes already committed in that scope; the remaining
+ * that itself throws or rejects propagates after the changes already committed in that scope; the remaining
  * changes of the scope do not run, and no `afterCommit` does. A failing `afterCommit` undoes
  * nothing and does not stop the next ones: `run` then rejects with its error, or with an
  * `AggregateError` when several failed.
@@ -97,8 +100,9 @@ export class InMemoryUnitOfWork implements IUnitOfWork {
       if (typeof change !== 'function') change.check?.(changes.slice(0, index));
     }
     for (const change of changes) {
-      if (typeof change === 'function') change();
-      else change.commit();
+      const done = typeof change === 'function' ? change() : change.commit();
+      // Awaiting a synchronous change too would let other code run between two commits.
+      if (done instanceof Promise) await done;
     }
     const errors: unknown[] = [];
     for (const change of changes) {
