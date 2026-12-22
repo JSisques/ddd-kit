@@ -411,6 +411,44 @@ describe('InMemoryReadRepository', () => {
     expect(result.total).toBe(2);
   });
 
+  it('copies views on the way in and out, so changing one never changes the stored view', async () => {
+    interface IOrderView {
+      id: string;
+      placedAt: Date;
+      lines: { sku: string }[];
+    }
+    const repository = new InMemoryReadRepository<string, IOrderView>({ idOf: (view) => view.id });
+    const change = (view: IOrderView | null | undefined) => {
+      view?.placedAt.setTime(0);
+      view?.lines.push({ sku: 'extra' });
+      Object.assign(view?.lines[0] ?? {}, { sku: 'changed' });
+    };
+    const original = (): IOrderView => ({ id: 'a', placedAt: new Date('2026-01-01'), lines: [{ sku: 'book' }] });
+    const view = original();
+
+    repository.put(view);
+    change(view);
+    await expect(repository.findById('a')).resolves.toEqual(original());
+
+    change(await repository.findById('a'));
+    change((await repository.findByCriteria(new Criteria())).items[0]);
+    await expect(repository.findById('a')).resolves.toEqual(original());
+  });
+
+  it('keeps a view that is a class instance as it is', async () => {
+    class CounterView {
+      constructor(
+        readonly id: string,
+        readonly value: number,
+      ) {}
+    }
+    const repository = new InMemoryReadRepository<string, CounterView>({ idOf: (view) => view.id });
+    const view = new CounterView('a', 1);
+    repository.put(view);
+
+    await expect(repository.findById('a')).resolves.toBe(view);
+  });
+
   it('keys value-object ids by their primitives', async () => {
     const repository = new InMemoryReadRepository<UuidValueObject, ICounterView>({
       idOf: (view) => new UuidValueObject(view.id),
