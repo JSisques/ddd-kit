@@ -100,9 +100,19 @@ commit, in the context of the message handled at `save`
 | `IExecutionContextStore` | Port that holds the handled message; read with `currentHandledMessage` and `currentExecutionContext` | `src/application/execution-context/execution-context-store.ts` |
 | `AsyncLocalStorageExecutionContextStore` | Node store that isolates concurrent runs | `src/infrastructure/execution-context/` |
 
-The default store is portable and handles nesting, but while runs overlap, one can read the message of a run
-that started after it. A Node application should call
-`configureExecutionContextStore(new AsyncLocalStorageExecutionContextStore())` at its composition root.
+The default store uses `AsyncLocalStorage` when the runtime offers it through `process.getBuiltinModule`, as every
+supported Node version does, so requests that overlap never see each other's context. On a runtime that has
+`node:async_hooks` but not that function, call
+`configureExecutionContextStore(new AsyncLocalStorageExecutionContextStore())` at the composition root.
+
+Elsewhere, such as a browser, the default store is a portable one. It handles nesting, but while runs overlap, one
+can read the message of a run that started after it. So nothing inherits a user or a tenant there: a nested
+`dispatch` that needs them must be given the context explicitly. It still inherits the correlation. `publish` takes
+no context, so event handlers there never see the user or the tenant of the publisher.
+
+With `AsyncLocalStorage`, work started inside a handler that outlives it (a timer, a promise nobody awaits, a poller
+created on first use) keeps the context of that handler, user and tenant included. Start long-lived work at the
+composition root, or give what it dispatches its own context.
 
 ## Integration events, outbox and inbox
 
@@ -129,7 +139,8 @@ consumer. The application does that wiring, wraps its consumer in `MessageConsum
 An integration event carries `correlationId`, `causationId` and `tenantId`, so tracing does not stop at the outbox.
 On the other side, a consumer adapter runs the handler with
 `runWithMessage(integrationEventToHandledMessage(event), …)`, as `InMemoryMessageConsumer` does: what the handler
-dispatches keeps the correlation and the tenant and is caused by the event. The user does not cross: another context
+dispatches keeps the correlation and is caused by the event, and keeps the tenant too unless the portable context
+store is in use. The user does not cross: another context
 must not act with an identity it did not authenticate. The tenant is the one the producer wrote, so consume only
 from trusted sources.
 

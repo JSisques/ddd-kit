@@ -1,6 +1,6 @@
 import type { IEventBus } from '../../application/events/event-bus.js';
 import type { IEventHandler } from '../../application/events/event-handler.js';
-import { currentHandledMessage, runWithMessage } from '../../application/execution-context/execution-context-store.js';
+import { inheritedExecutionContext, runWithMessage } from '../../application/execution-context/execution-context-store.js';
 import type { IBusMiddleware } from '../../application/middleware/bus-middleware.js';
 import type { DomainEvent } from '../../domain/events/domain-event.js';
 import type { MessageType } from './message-type.js';
@@ -31,7 +31,7 @@ export class InMemoryEventBus implements IEventBus {
   }
 
   async publish(events: readonly DomainEvent[]): Promise<void> {
-    const publisher = currentHandledMessage()?.context;
+    const publisher = inheritedExecutionContext();
     const invoke = async (): Promise<void> => {
       for (const event of events) {
         const handlers = this.handlers.get(event.constructor as MessageType<DomainEvent>) ?? [];
