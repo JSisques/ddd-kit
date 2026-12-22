@@ -129,6 +129,20 @@ never see each other's changes. A nested `run` joins the outer one: its changes 
 and if only the nested one throws, only its changes are discarded. Await it: a nested `run` that ends with changes
 after the outer one has settled rejects with `UnitOfWorkNotActiveException`.
 
+## When a publish fails after a save
+
+The aggregate stays stored, and `save` (or `run`, with a unit of work) rejects with the error of the handler.
+How to recover the events:
+
+| Case | Recovery |
+|---|---|
+| `save` without a unit of work | Save the same instance again. It still holds the events and publishes them all again, with the same `eventId`, so the handlers that already ran must be idempotent. The stored version goes up once more |
+| Instance lost or reloaded, process stopped, or `save` inside a run | The events cannot be published again. Only what the outbox stored is still delivered |
+
+So the event bus is best effort across a failure. For an event that must not be lost, translate it and append it
+to the [outbox](../messaging/README.md) in the command handler, in the same unit of work as the `save`: it is
+stored with the aggregate, and the relay publishes it at least once.
+
 ## Depends on / used by
 
 - Uses: [value objects](../value-objects/README.md) for ids, and the event bus and execution context of
@@ -152,8 +166,6 @@ the projection contract ships and sagas do not.
 
 ## Open questions
 
-- Who clears the event buffer of an aggregate whose save succeeded but whose `publish` threw?
-  `TBD (owner: Javier Plaza Sisqués)`
 - Which layer owns retry after a version conflict? `TBD (owner: Javier Plaza Sisqués)`
 - `IProjection` is synchronous. How should a read model over a database implement it?
   `TBD (owner: Javier Plaza Sisqués)`

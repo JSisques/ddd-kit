@@ -56,8 +56,10 @@ interface IStagedWrite<TSnapshot> {
  * throws `VersionConflictException`. After storing, it publishes the recorded events on the event bus and then clears them. When a message is being
  * handled, the recorded events take its context's `correlationId` and its id as `causationId`
  * before publishing; outside handling they keep the envelope they were recorded with. If the bus
- * throws, the aggregate stays stored and keeps its events. A real repository must behave the same
- * on version conflicts.
+ * throws, the aggregate stays stored and keeps its events: saving the same instance again publishes
+ * them all again, so handlers must be idempotent. A reloaded aggregate no longer has them; events that
+ * must not be lost go through the outbox, inside the unit of work. A real repository must behave the
+ * same on version conflicts.
  *
  * With a `unitOfWork`, a `save` or `delete` made inside a run is applied when the outermost run
  * commits, and until then only that run finds it. The state is captured and the events are stamped
@@ -65,7 +67,7 @@ interface IStagedWrite<TSnapshot> {
  * the message handled at `save`. If another write got there first, the run rejects with
  * `VersionConflictException` and stores nothing. After a run that failed, discard the aggregates it
  * saved and load them again. A publish that fails rejects the run, but the aggregate stays stored
- * and no longer holds its events.
+ * and no longer holds its events, so only what the run appended to the outbox is still delivered.
  */
 export class InMemoryWriteRepository<
   TId extends ValueObject<unknown, unknown>,
@@ -94,7 +96,7 @@ export class InMemoryWriteRepository<
       this.stored.set(key, next);
       aggregate.restoreVersion(next.version);
       await eventBus.publish(events);
-      aggregate.clearDomainEvents();
+      aggregate.clearDomainEvents(events.length);
       return;
     }
     // The commit runs outside the handling of this message, so its context is restored for the handlers.
