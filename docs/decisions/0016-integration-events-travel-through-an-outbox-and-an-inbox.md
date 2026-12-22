@@ -23,6 +23,7 @@
 
 - No failure is swallowed: a message is published, kept pending, or sent to the dead letter queue.
 - The publisher says which failures belong to the message, with `MessageRejectedException`; only those go to the dead letter queue. The relay takes any other failure for an outage: it stops, rejects and leaves the entries pending. A publisher that never uses the exception loses nothing, but a message it cannot publish blocks the ones behind it (decided in issue [#173](https://github.com/JSisques/ddd-kit/issues/173)).
+- `OutboxRelay` requires an `IDeadLetterQueue`: without one, a rejected message would block every entry behind it, or be swallowed (decided in issue [#213](https://github.com/JSisques/ddd-kit/issues/213)).
 - One `relay()` publishes in append order and never overtakes a pending entry. A dead-lettered message is the only gap in that order.
 - A domain model can change without breaking consumers, as long as the translator keeps the integration contract.
 - Kafka, RabbitMQ, Avro or a schema registry are adapters of the application.
