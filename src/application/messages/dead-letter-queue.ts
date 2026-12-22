@@ -19,27 +19,41 @@ export interface IDeadLetterMessage {
   readonly attempts: number;
 }
 
+/** A dead letter message as the queue stores it: what was recorded, plus its identity and its time. */
+export interface IDeadLetterEntry extends IDeadLetterMessage {
+  /** Identifier the queue gave the entry; {@link IDeadLetterQueue.remove} removes by it. */
+  readonly id: string;
+  /** When the queue recorded the message. */
+  readonly recordedAt: Date;
+}
+
 /**
  * Port that receives the integration events that are given up
  * ([ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)):
  * a message is published, kept pending, or dead lettered, so no failure is swallowed. The relay (#35)
  * records through this port the messages rejected with `MessageRejectedException`; tests and later
  * inbox work read the recorded entries to inspect what never got through.
+ *
+ * To replay an entry, publish its `event` again and then `remove` it. In that order a failure between
+ * the two steps publishes the event twice instead of losing it; delivery is at least once.
  */
 export interface IDeadLetterQueue {
   /**
-   * Records `message` — the event, its last error and the attempts made — so it can be inspected
-   * and replayed later. Resolves with nothing once the message has been recorded. Implementations
+   * Records `message` — the event, its last error and the attempts made — as an entry with its own
+   * id and time, so it can be inspected and replayed later. Resolves with nothing once the message has been recorded. Implementations
    * throw when `message` carries no integration event or `attempts` is not an integer >= 1, and a
    * rejected record leaves the queue unchanged: losing the message would swallow the failure.
    */
   record(message: IDeadLetterMessage): Promise<void>;
 
   /**
-   * Resolves with a snapshot of the recorded messages, in record order; later records do not change
-   * earlier snapshots.
+   * Resolves with a snapshot of the recorded entries, in record order; later records and removals
+   * do not change earlier snapshots.
    */
-  readAll(): Promise<readonly IDeadLetterMessage[]>;
+  readAll(): Promise<readonly IDeadLetterEntry[]>;
+
+  /** Removes the entry `id`, once it has been replayed or is not needed. No-op for an unknown id. */
+  remove(id: string): Promise<void>;
 }
 
 /**
