@@ -16,16 +16,6 @@ export default [
     propsRuleIgnores: ['src/domain/value-objects/**'],
   }),
   {
-    // Rules that do not fit this kit. Re-enable each one once its cause is fixed.
-    rules: {
-      // Forbids exported constants, which the kit uses for closed value sets
-      // (`FILTER_OPERATORS`, `SORT_DIRECTIONS`). 0.3.0 relaxed `.constants.ts` files
-      // (https://github.com/JSisques/eslint-config/issues/24), but this kit exports those
-      // sets from regular modules, so the rule stays off until that changes.
-      'project-structure/file-composition': 'off',
-    },
-  },
-  {
     // `src/mcp` and `src/graphql` are top-level adapter entry points backed by optional peer
     // dependencies (`@modelcontextprotocol/sdk`, `graphql`) and shipped as the public subpaths
     // `./mcp` and `./graphql`. The 0.4.0 library layout allows only the five layer folders at the
