@@ -162,7 +162,7 @@ must be encoded as `%2B`.
 | Type | Accepted text | Conversion |
 |---|---|---|
 | `string` | anything | as it is |
-| `number` | `Number(text)` finite and not blank | `Number`; blank or `Infinity` is an issue `"<text>" is not a number` |
+| `number` | a finite decimal number, exponent notation included (`-10.5`, `1e+21`) | `Number`; anything else, such as `0x10`, `+5`, `.5` or `Infinity`, is an issue `"<text>" is not a number` |
 | `boolean` | exactly `true` or `false` | `true`/`false`; anything else is an issue |
 | `date` | ISO 8601: `YYYY-MM-DD` (UTC), or a date and time with `Z` or `±HH:MM`, seconds and fraction optional; the day must exist. Six-digit signed years, as `toISOString` writes them, are accepted | `Date`; otherwise an issue `"<text>" is not a date` |
 | `in` on a field | only `string` and `number` fields | `boolean` and `date` fields give the issue `in only accepts string or number fields` |

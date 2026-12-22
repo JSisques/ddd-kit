@@ -26,6 +26,9 @@ const POSITIVE_INTEGER = /^[1-9]\d*$/;
 const ISO_DATE =
   /^((?:\d{4}|[+-]\d{6})-(?:0[1-9]|1[0-2])-(\d{2}))(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/;
 
+// What `String` writes for a finite number, exponent notation included; `Number` alone also reads hex and blanks.
+const DECIMAL = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+
 const toDate = (text: string): Date | undefined => {
   const [, datePart, day] = ISO_DATE.exec(text) ?? [];
   // `Date` rolls a day the month does not have into the next month.
@@ -46,7 +49,7 @@ type Converted = { value: string | number | boolean | Date } | { issue: string }
 const convert = (text: string, type: FilterFieldType): Converted => {
   if (type === 'number') {
     const value = Number(text);
-    return text.trim() !== '' && Number.isFinite(value) ? { value } : { issue: `"${text}" is not a number` };
+    return DECIMAL.test(text) && Number.isFinite(value) ? { value } : { issue: `"${text}" is not a number` };
   }
   if (type === 'boolean') {
     return text === 'true' || text === 'false' ? { value: text === 'true' } : { issue: `"${text}" is not true or false` };
