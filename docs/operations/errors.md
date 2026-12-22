@@ -51,7 +51,7 @@ The sections below are grouped by the subpath export that ships each class. `Han
 |---|---|---|---|---|---|---|
 | `ApplicationException<TCode>` | — (abstract) | `Error` | base for every application failure | — | — | — |
 
-No concrete `ApplicationException` subclass ships in `application`; the kit's two come from `infrastructure` and two from `transport`.
+No concrete `ApplicationException` subclass ships in `application`; the kit's own come from `infrastructure` and `transport`.
 
 ## Infrastructure (`@jsisques/ddd-kit/infrastructure`)
 
