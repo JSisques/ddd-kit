@@ -149,4 +149,11 @@ describe('DimensionsValueObject', () => {
       false,
     );
   });
+
+  it('exposes a frozen value', () => {
+    const dimensions = new DimensionsValueObject({ length: 2, width: 3, height: 4, unit: 'METER' });
+
+    expect(() => Object.assign(dimensions.value, { length: -5 })).toThrow(TypeError);
+    expect(dimensions.getVolume()).toBe(24);
+  });
 });
