@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { generateIntegrationEvent, type IntegrationEvent } from '../../application/events/integration-event.js';
 import type { IOutbox, OutboxEntry } from '../../application/messages/outbox.js';
+import { FixedClock } from '../clock/fixed-clock.js';
 import { InMemoryUnitOfWork } from '../persistence/in-memory-unit-of-work.js';
 import { UnitOfWorkNotActiveException } from '../persistence/unit-of-work-not-active.exception.js';
 import { InMemoryOutbox } from './in-memory-outbox.js';
@@ -208,6 +209,15 @@ describe('InMemoryOutbox', () => {
       expect(entry.id.length).toBeGreaterThan(0);
       expect(entry.appendedAt).toBeInstanceOf(Date);
       expect(Number.isNaN(entry.appendedAt.getTime())).toBe(false);
+    });
+
+    it('takes appendedAt from the clock it was given', async () => {
+      const uow = new InMemoryUnitOfWork();
+      const outbox = new InMemoryOutbox(uow, new FixedClock(OCCURRED_AT));
+
+      await uow.run(() => outbox.append(integrationEvent('ORDER_PLACED')));
+
+      expect((await outbox.readPending()).map((entry) => entry.appendedAt)).toEqual([OCCURRED_AT]);
     });
 
     it('gives two entries appended in the same unit distinct ids and keeps the append order', async () => {
