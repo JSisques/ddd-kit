@@ -30,6 +30,7 @@ export class TimeoutException extends ApplicationException<typeof TimeoutExcepti
  * - The work's own error propagates unwrapped when the work fails before the timeout.
  * - An optional external `signal` composes with the timeout via `AbortSignal.any`: when it aborts,
  *   the work's signal aborts with it and the returned promise rejects with the signal's reason.
+ *   A signal that is already aborted rejects the same way, without running the work.
  * - The abort timer is cleared once the call settles, so it never keeps the event loop alive.
  *
  * Composition ([ADR-0017](../../../docs/decisions/0017-resilience-retries-circuit-breaker-timeout-cache-and-health.md)):
@@ -54,6 +55,8 @@ export class Timeout {
    * elapses before the call settles. Resolves with the call's result otherwise.
    */
   async execute<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    this.signal?.throwIfAborted();
+
     const controller = new AbortController();
     const signal = this.signal === undefined ? controller.signal : AbortSignal.any([this.signal, controller.signal]);
 
