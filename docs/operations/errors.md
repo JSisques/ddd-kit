@@ -74,7 +74,11 @@ All extend the abstract `DomainException`, which has no code of its own.
 
 ## Application (`@jsisques/ddd-kit/application`)
 
-Ships only the abstract `ApplicationException`. The concrete subclasses below live in `infrastructure` and `transport`.
+Ships the abstract `ApplicationException` and one concrete subclass; the others live in `infrastructure` and `transport`.
+
+| Class | CODE | Cause | Raised in | HTTP |
+|---|---|---|---|---|
+| `MessageRejectedException` | `MESSAGE_REJECTED` | an integration event that can never be published; the original failure stays in `cause` | the application's `IMessagePublisher` | 500 |
 
 ## Infrastructure (`@jsisques/ddd-kit/infrastructure`)
 
