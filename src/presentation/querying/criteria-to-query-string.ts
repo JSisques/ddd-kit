@@ -1,5 +1,6 @@
 import type { Criteria } from '../../domain/querying/criteria/criteria.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
+import type { ISort } from '../../domain/querying/sort/sort.js';
 
 const encode = encodeURIComponent;
 
@@ -16,18 +17,45 @@ const filterValues = ({ field, operator, value }: IFilter): readonly (string | n
   return [value as string | number | boolean | Date];
 };
 
-const writeValue = (value: string | number | boolean | Date): string =>
-  encode(value instanceof Date ? value.toISOString() : String(value));
+const writeValue = (field: string, value: string | number | boolean | Date): string => {
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    throw new TypeError(`Filter on "${field}": ${value} cannot be written in a query string`);
+  }
+  if (value instanceof Date && Number.isNaN(value.getTime())) {
+    throw new TypeError(`Filter on "${field}": an invalid date cannot be written in a query string`);
+  }
+  return encode(value instanceof Date ? value.toISOString() : String(value));
+};
+
+const writeSort = ({ field, direction }: ISort): string => {
+  // The server splits the list on commas and reads a leading `-` as descending.
+  if (field === '' || field.includes(',') || (direction === 'asc' && field.startsWith('-'))) {
+    throw new TypeError(`Sort on "${field}": this field name cannot be written in a query string`);
+  }
+  return `${direction === 'desc' ? '-' : ''}${encode(field)}`;
+};
+
+const writePositiveInteger = (name: 'page' | 'pageSize', value: number): string => {
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new TypeError(`${name} must be a positive integer to be written in a query string, not ${value}`);
+  }
+  return `${name}=${value}`;
+};
 
 /**
  * Writes a `Criteria` as a query string without the leading `?` (ADR-0008):
  * `filter[<field>][<operator>]=<value>` (repeated for each value of `in`), `sort=-createdAt,name`,
- * `page` and `pageSize`. Dates are written as ISO 8601. Throws `TypeError` for a null value or an
- * empty `in` list, or for a field filtered twice with the same operator, which the format cannot express.
+ * `page` and `pageSize`. Dates are written as ISO 8601. Throws `TypeError` for a criteria the format
+ * cannot express: a null value, an empty `in` list, a field filtered twice with the same operator, a
+ * non-finite number, an invalid date, a field name the server cannot read back, or a page or page size
+ * that is not a positive integer.
  */
 export function criteriaToQueryString(criteria: Criteria): string {
   const keys = new Set<string>();
   const parts = criteria.filters.flatMap((filter) => {
+    if (filter.field === '' || filter.field.includes(']')) {
+      throw new TypeError(`Filter on "${filter.field}": this field name cannot be written in a query string`);
+    }
     const key = `filter[${encode(filter.field)}][${filter.operator}]`;
     // A repeated key is read back as one `in` list, or rejected.
     if (keys.has(key)) {
@@ -36,14 +64,14 @@ export function criteriaToQueryString(criteria: Criteria): string {
       );
     }
     keys.add(key);
-    return filterValues(filter).map((value) => `${key}=${writeValue(value)}`);
+    return filterValues(filter).map((value) => `${key}=${writeValue(filter.field, value)}`);
   });
   if (criteria.sorts.length > 0) {
-    const sorts = criteria.sorts.map(({ field, direction }) => `${direction === 'desc' ? '-' : ''}${encode(field)}`);
-    parts.push(`sort=${sorts.join(',')}`);
+    parts.push(`sort=${criteria.sorts.map(writeSort).join(',')}`);
   }
   if (criteria.pagination !== null) {
-    parts.push(`page=${criteria.pagination.page}`, `pageSize=${criteria.pagination.pageSize}`);
+    const { page, pageSize } = criteria.pagination;
+    parts.push(writePositiveInteger('page', page), writePositiveInteger('pageSize', pageSize));
   }
   return parts.join('&');
 }
