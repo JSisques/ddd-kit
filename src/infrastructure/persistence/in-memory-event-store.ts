@@ -20,7 +20,8 @@ interface IStagedAppend {
  * before storing anything and rejects with `VersionConflictException` on a mismatch, then rejects
  * with `RangeError` a batch whose versions are not consecutive from `expectedVersion + 1`. Every appended batch
  * gets consecutive monotonic positions, so `readAll` returns the events of every stream in one
- * global order: by position, and within a batch in append order.
+ * global order: by position, and within a batch in append order. The records are frozen, so a reader
+ * cannot change that order.
  *
  * With a unit of work, an `append` made inside a run is stored when the outermost run commits. Until
  * then only that run reads it, and `readAll` returns committed events only. Positions are given at
@@ -96,7 +97,7 @@ export class InMemoryEventStore implements IEventStore {
     for (const event of events) {
       stored.push(event);
       this.lastPosition += 1;
-      this.global.push({ event, position: this.lastPosition });
+      this.global.push(Object.freeze({ event, position: this.lastPosition }));
     }
     this.streams.set(stream, stored);
   }
