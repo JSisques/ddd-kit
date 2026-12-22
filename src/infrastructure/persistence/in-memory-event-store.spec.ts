@@ -94,6 +94,26 @@ describe('InMemoryEventStore', () => {
     expect((await store.readAll(0)).map((stored) => stored.position)).toEqual([1, 2, 3]);
   });
 
+  it.each([
+    { name: 'repeats the current version', versions: [1], wanted: 2, got: 1 },
+    { name: 'skips a version', versions: [3], wanted: 2, got: 3 },
+    { name: 'is NaN', versions: [Number.NaN], wanted: 2, got: Number.NaN },
+    { name: 'breaks the sequence inside the batch', versions: [2, 2], wanted: 3, got: 2 },
+  ])('rejects the whole batch when an event version $name, and the stream still accepts the right one', async ({ versions, wanted, got }) => {
+    const store = new InMemoryEventStore();
+    await store.append(STREAM, [event(1, 1)], 0);
+
+    await expect(store.append(STREAM, versions.map((version) => event(version, 9)), 1)).rejects.toThrow(
+      new RangeError(`Event aggregateVersion in stream ${STREAM} must be ${wanted}, got ${got}`),
+    );
+
+    expect(values(await store.read(STREAM, 0))).toEqual([1]);
+    expect(await store.readAll(0)).toHaveLength(1);
+
+    await store.append(STREAM, [event(2, 2)], 1);
+    expect((await store.readAll(0)).map((stored) => stored.position)).toEqual([1, 2]);
+  });
+
   it('reads only the events at or after fromVersion, in stream order', async () => {
     const store = new InMemoryEventStore();
     await store.append(STREAM, [event(1, 1), event(2, 2), event(3, 3)], 0);

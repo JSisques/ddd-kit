@@ -22,8 +22,10 @@ export interface IStoredEvent {
 export interface IEventStore {
   /**
    * Appends `events` to `stream` only when the stream is at `expectedVersion` (0 for a stream
-   * never written); otherwise rejects with `VersionConflictException` and stores nothing. Resolves
-   * only once the events are durable: the repository drops them from the aggregate after that.
+   * never written); otherwise rejects with `VersionConflictException` and stores nothing. The
+   * events must carry consecutive `aggregateVersion`s starting at `expectedVersion + 1`; any other
+   * version, `NaN` included, rejects with `RangeError` and stores nothing. Resolves only once
+   * the events are durable: the repository drops them from the aggregate after that.
    */
   append(stream: string, events: readonly DomainEvent[], expectedVersion: number): Promise<void>;
 

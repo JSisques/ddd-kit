@@ -8,7 +8,8 @@ import { VersionConflictException } from '../../domain/repositories/version-conf
  *
  * Each stream keeps its events in append order and its stored version is the last event's
  * `aggregateVersion` (0 for a stream never written). `append` checks `expectedVersion` against it
- * before storing anything and rejects with `VersionConflictException` on a mismatch. Every appended batch
+ * before storing anything and rejects with `VersionConflictException` on a mismatch, then rejects
+ * with `RangeError` a batch whose versions are not consecutive from `expectedVersion + 1`. Every appended batch
  * gets consecutive monotonic positions, so `readAll` returns the events of every stream in one
  * global order: by position, and within a batch in append order.
  */
@@ -22,6 +23,14 @@ export class InMemoryEventStore implements IEventStore {
     const actualVersion = stored.at(-1)?.aggregateVersion ?? 0;
     if (expectedVersion !== actualVersion) {
       throw new VersionConflictException(stream, expectedVersion, actualVersion);
+    }
+    for (const [index, event] of events.entries()) {
+      const nextVersion = expectedVersion + 1 + index;
+      if (event.aggregateVersion !== nextVersion) {
+        throw new RangeError(
+          `Event aggregateVersion in stream ${stream} must be ${nextVersion}, got ${event.aggregateVersion}`,
+        );
+      }
     }
     for (const event of events) {
       stored.push(event);

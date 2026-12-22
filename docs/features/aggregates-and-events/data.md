@@ -75,10 +75,11 @@ Each subclass declares `static readonly EVENT_NAME`, the stable name for seriali
 `InMemoryWriteRepository` overwrites `correlationId` and `causationId` while a message is being handled
 ([messaging](../messaging/README.md)). `EventSourcedRepository` does not.
 
-In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. The kit
-does not check it, and the event store takes a stream's version from its last event. In a state-stored
-aggregate `record` does not advance the version and each save stores `version + 1` once, so every event
-recorded before one save carries that same `version + 1`.
+In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. `apply`
+throws `RangeError` for any other version, before changing anything. The event store takes a stream's version
+from its last event, so `append` also rejects with `RangeError`, storing nothing, a batch whose versions are not
+consecutive from `expectedVersion + 1`. In a state-stored aggregate `record` does not advance the version and
+each save stores `version + 1` once, so every event recorded before one save carries that same `version + 1`.
 
 ### Stored records
 
