@@ -12,9 +12,10 @@ S2 (repository constraint): presentation depends on domain and application; neve
 
 ## Tasks
 
-- T1 (S1, S2): new `toProblemDetailsErrorFromGraphQL` in `src/presentation/errors/graphql-response-error.ts` (+ `.spec.ts`), test-first; covers the server shape from `toGraphQLError` (`extensions.code`/`extensions.status`, hidden message for ≥500), multi-error responses, and the `UNKNOWN_ERROR` fallback policy mirroring `toProblemDetailsError` (src/presentation/errors/problem-details-error.ts:90). Route: writer. Commit: pending.
-- T2 (S1): export the mapper from `src/presentation/index.ts`; green `pnpm check` (typecheck, lint, test, build). Route: writer. Commit: pending.
+- T1 (S1, S2): new `toProblemDetailsErrorFromGraphQL` in `src/presentation/errors/graphql-response-error.ts` (+ `.spec.ts`), test-first; covers the server shape from `toGraphQLError` (`extensions.code`/`extensions.status`, hidden message for ≥500), multi-error responses, and the `UNKNOWN_ERROR` fallback policy mirroring `toProblemDetailsError` (src/presentation/errors/problem-details-error.ts:90). Route: writer. Commit: da89c7b.
+- T2 (S1): export the mapper from `src/presentation/index.ts`; green `pnpm check` (typecheck, lint, test, build). Route: writer. Commit: da89c7b.
 
 ## Log
 
 L1 (user): "Necesitamos hacer esta issue https://github.com/JSisques/ddd-kit/issues/50"
+L2 (evidence): RED observed (module not found); GREEN 17/17; PRESERVE src/presentation 41/41; `pnpm check` exit 0 (921 tests). Spot check re-run by parent: 17/17. Multi-error → `issues` (message → detail, `path` → JSON pointer); type/title `about:blank`/`Error` mirroring the REST conforming-path defaults. Commit da89c7b.
