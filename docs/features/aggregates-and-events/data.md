@@ -69,7 +69,7 @@ classDiagram
 | `causationId` | Message that caused the event | `null` |
 | `aggregateId`, `aggregateType` | Producer | Required from the caller |
 | `aggregateVersion` | Version of the aggregate after the event | Required from the caller |
-| `occurredAt` | When it happened | Required from the caller |
+| `occurredAt` | When it happened. The event keeps a copy, and its constructor throws `TypeError` for an invalid date | Required from the caller |
 
 Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization.
 `InMemoryWriteRepository` overwrites `correlationId` and `causationId` while a message is being handled
