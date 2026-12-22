@@ -177,7 +177,7 @@ describe('EventSourcedRepository', () => {
     const conflict = repository.save(second as Counter);
 
     await expect(conflict).rejects.toBeInstanceOf(VersionConflictException);
-    await expect(conflict).rejects.toMatchObject({ code: VersionConflictException.CODE, expectedVersion: 1, actualVersion: 2 });
+    await expect(conflict).rejects.toMatchObject({ code: VersionConflictException.CODE, storedVersion: 2, attemptedVersion: 1 });
     expect(values(await eventStore.read(stream, 0))).toEqual([1, 2]);
     expect(await eventStore.readAll(0)).toHaveLength(2);
     expect(second?.peekDomainEvents()).toHaveLength(1);

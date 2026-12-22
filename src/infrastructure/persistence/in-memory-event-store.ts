@@ -36,9 +36,9 @@ export class InMemoryEventStore implements IEventStore {
 
   async append(stream: string, events: readonly DomainEvent[], expectedVersion: number): Promise<void> {
     const pending = this.unitOfWork?.pendingChanges();
-    const actualVersion = this.view(stream, pending).at(-1)?.aggregateVersion ?? 0;
-    if (expectedVersion !== actualVersion) {
-      throw new VersionConflictException(stream, expectedVersion, actualVersion);
+    const storedVersion = this.view(stream, pending).at(-1)?.aggregateVersion ?? 0;
+    if (expectedVersion !== storedVersion) {
+      throw new VersionConflictException(stream, storedVersion, expectedVersion);
     }
     for (const [index, event] of events.entries()) {
       const nextVersion = expectedVersion + 1 + index;
@@ -82,9 +82,9 @@ export class InMemoryEventStore implements IEventStore {
       target: stream,
       value: append,
       check: (earlier) => {
-        const actualVersion = this.view(stream, earlier).at(-1)?.aggregateVersion ?? 0;
-        if (append.expectedVersion !== actualVersion) {
-          throw new VersionConflictException(stream, append.expectedVersion, actualVersion);
+        const storedVersion = this.view(stream, earlier).at(-1)?.aggregateVersion ?? 0;
+        if (append.expectedVersion !== storedVersion) {
+          throw new VersionConflictException(stream, storedVersion, append.expectedVersion);
         }
       },
       commit: () => this.store(stream, append.events),

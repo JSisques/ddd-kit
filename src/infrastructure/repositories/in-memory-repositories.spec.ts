@@ -245,7 +245,7 @@ describe('InMemoryWriteRepository', () => {
     const conflict = repository.save(second as Counter);
 
     await expect(conflict).rejects.toBeInstanceOf(VersionConflictException);
-    await expect(conflict).rejects.toMatchObject({ code: 'VERSION_CONFLICT', expectedVersion: 2, actualVersion: 1 });
+    await expect(conflict).rejects.toMatchObject({ code: 'VERSION_CONFLICT', storedVersion: 2, attemptedVersion: 1 });
     expect(published).toEqual([1]);
     expect(second?.peekDomainEvents()).toHaveLength(1);
   });
@@ -263,8 +263,8 @@ describe('InMemoryWriteRepository', () => {
     const { repository } = setup();
 
     await expect(repository.save(new Counter(new UuidValueObject(ID_A), 0, 3))).rejects.toMatchObject({
-      expectedVersion: 0,
-      actualVersion: 3,
+      storedVersion: 0,
+      attemptedVersion: 3,
     });
   });
 
