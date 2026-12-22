@@ -36,14 +36,14 @@ class RecordingProjection implements IProjection {
   readonly applied: number[] = [];
   checkpoint = 0;
 
-  project(events: readonly IStoredEvent[]): void {
+  async project(events: readonly IStoredEvent[]): Promise<void> {
     for (const { event, position } of events) {
       this.applied.push((event as TestEvent).value);
       this.checkpoint = position;
     }
   }
 
-  rebuild(): void {
+  async rebuild(): Promise<void> {
     this.applied.length = 0;
     this.checkpoint = 0;
   }
@@ -172,7 +172,7 @@ describe('InMemoryEventStore', () => {
     expect(projection.applied).toEqual([1, 2, 3]);
     expect(projection.checkpoint).toBe(3);
 
-    projection.rebuild();
+    await projection.rebuild();
     await poll();
 
     expect(projection.applied).toEqual([1, 2, 3]);
