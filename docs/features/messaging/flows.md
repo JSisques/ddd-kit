@@ -156,10 +156,10 @@ sequenceDiagram
         end
         alt published
             R->>O: markSent(id)
-        else MessageRejectedException, queue configured
+        else MessageRejectedException
             R->>D: record(event, lastError, attempts)
             R->>O: discard(id)
-        else any other failure, or no queue
+        else any other failure
             R-->>A: reject the last error, this entry and the rest stay pending
         end
     end
@@ -169,10 +169,10 @@ sequenceDiagram
 - The default policy makes 3 attempts, with backoff from 100 ms up to 10 s and jitter that removes up to half
   of each delay (`outbox-relay.ts`, `retry-policy.ts`).
 - The publisher throws `MessageRejectedException` when the message itself can never be published, such as one
-  over the broker's size limit. The relay does not retry it: it dead-letters the message and goes on.
+  over the broker's size limit. The relay does not retry it: it dead-letters the message and goes on, so its
+  constructor requires a dead letter queue.
 - Any other failure, `CIRCUIT_OPEN` included, is taken for an outage. The entry is tried first again on the next
-  `relay()`, so a publisher that reports a bad message with another error blocks the entries behind it. The same
-  happens to a rejected message without a dead letter queue.
+  `relay()`, so a publisher that reports a bad message with another error blocks the entries behind it.
 - Order: one `relay()` publishes in append order and never publishes an entry while an earlier one is pending. A
   dead-lettered message leaves a gap, and replaying it later publishes it out of order.
 - `relay()` rejects during an outage: catch it in the scheduler that calls it, and call it again later.
@@ -256,7 +256,7 @@ fails, the request rejects although the command ran, and a retry runs it again.
 | Save at a stale version | `InMemoryWriteRepository.save` | rejected `save`, nothing published | `VERSION_CONFLICT` |
 | `next()` called twice | the middleware chain | the operation fails | plain `Error` |
 | Publication keeps failing | `OutboxRelay.relay` | rejected `relay`, entries stay pending | the publisher's error |
-| Message can never be published | the application's `IMessagePublisher` | dead letter queue, or rejected `relay` without one | `MESSAGE_REJECTED` |
+| Message can never be published | the application's `IMessagePublisher` | dead letter queue | `MESSAGE_REJECTED` |
 | Append outside a unit of work | `InMemoryOutbox.append` | rejected promise | `UnitOfWorkNotActiveException` |
 | Consumer handler throws | `InMemoryMessageConsumer.deliver` | rejected `deliver`, no retry | the handler's error |
 
