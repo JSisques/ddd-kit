@@ -1,5 +1,5 @@
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
-import type { IStandardIssue, IStandardSchemaV1, StandardOutput } from './standard-schema.js';
+import type { IStandardIssue, IStandardSchemaV1, StandardOutput } from '../../application/validation/standard-schema.js';
 
 /**
  * RFC 6901 escaping (`~` and `/`), then percent-encoding for the URI fragment form. A lone surrogate,

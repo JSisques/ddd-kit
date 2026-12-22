@@ -11,11 +11,12 @@ function nullableString(field: string, value: unknown): string | null {
 
 /**
  * Default `IMessageSerializer` of [ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md):
- * JSON on the wire. `deserialize` resolves `name` through the registry and fails loudly when the class
- * is not registered (a message whose class is unknown cannot be reconstructed with type) or when the
- * wire data is malformed: it is not JSON, it carries another name, or its envelope breaks the rules
- * of `generateIntegrationEvent`. No field is defaulted, because an event without its own `eventId`
- * would defeat the inbox. The payload is not checked: its shape belongs to the contract.
+ * JSON on the wire. `deserialize` fails loudly when the wire data is malformed: it is not JSON, it
+ * carries another name, or its envelope breaks the rules of `generateIntegrationEvent`. No field is
+ * defaulted, because an event without its own `eventId` would defeat the inbox. It then resolves the
+ * name and the version through the registry, fails when no contract is registered or the payload does
+ * not match its schema, and returns the payload as the schema outputs it. The schema must be
+ * synchronous, because the port is.
  */
 export class JsonMessageSerializer implements IMessageSerializer {
   constructor(private readonly registry: EventNameRegistry) {}
@@ -25,9 +26,6 @@ export class JsonMessageSerializer implements IMessageSerializer {
   }
 
   deserialize(name: string, payload: string): IntegrationEvent {
-    if (this.registry.resolve(name) === undefined) {
-      throw new Error(`JsonMessageSerializer: no event class registered for name "${name}"`);
-    }
     const parsed: unknown = JSON.parse(payload);
     if (typeof parsed !== 'object' || parsed === null) {
       throw new TypeError('JsonMessageSerializer: the message must be a JSON object');
@@ -49,7 +47,7 @@ export class JsonMessageSerializer implements IMessageSerializer {
     if (typeof wire.correlationId !== 'string') {
       throw new TypeError('JsonMessageSerializer: correlationId must be a string');
     }
-    return generateIntegrationEvent({
+    const event = generateIntegrationEvent({
       eventId: wire.eventId,
       name,
       version: wire.version,
@@ -59,5 +57,22 @@ export class JsonMessageSerializer implements IMessageSerializer {
       tenantId: nullableString('tenantId', wire.tenantId),
       payload: wire.payload,
     });
+    return { ...event, payload: this.validatePayload(event) };
+  }
+
+  private validatePayload({ name, version, payload }: IntegrationEvent): unknown {
+    const contract = this.registry.resolve(name, version);
+    if (contract === undefined) {
+      throw new Error(`JsonMessageSerializer: no contract registered for "${name}" version ${version}`);
+    }
+    const result = contract.payload['~standard'].validate(payload);
+    if (result instanceof Promise) {
+      throw new TypeError(`JsonMessageSerializer: the schema of "${name}" version ${version} must be synchronous`);
+    }
+    if (result.issues !== undefined) {
+      const issues = result.issues.map((issue) => issue.message).join('; ');
+      throw new Error(`JsonMessageSerializer: the payload of "${name}" version ${version} is not valid: ${issues}`);
+    }
+    return result.value;
   }
 }

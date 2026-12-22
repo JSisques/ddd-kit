@@ -32,3 +32,4 @@ export * from './projections/projection.js';
 export * from './queries/query.js';
 export * from './queries/query-bus.js';
 export * from './queries/query-handler.js';
+export * from './validation/standard-schema.js';

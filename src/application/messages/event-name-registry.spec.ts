@@ -1,68 +1,56 @@
 import { describe, expect, it } from 'vitest';
 
+import type { IStandardSchemaV1 } from '../validation/standard-schema.js';
 import { EventNameRegistry } from './event-name-registry.js';
 
-class OrderShipped {
-  static readonly EVENT_NAME = 'ORDER_SHIPPED';
-}
+const anyPayload = (): IStandardSchemaV1 => ({
+  '~standard': { version: 1, vendor: 'spec', validate: (value) => ({ value }) },
+});
 
-class PaymentReceived {
-  static readonly EVENT_NAME = 'PAYMENT_RECEIVED';
-}
-
-class OtherOrderShipped {
-  static readonly EVENT_NAME = 'ORDER_SHIPPED';
-}
+const ORDER_SHIPPED = { name: 'ORDER_SHIPPED', version: 1, payload: anyPayload() };
+const ORDER_SHIPPED_V2 = { name: 'ORDER_SHIPPED', version: 2, payload: anyPayload() };
 
 describe('EventNameRegistry', () => {
-  it('registers a class under its EVENT_NAME and resolves it back', () => {
+  it('keeps two versions of one contract apart', () => {
     const registry = new EventNameRegistry();
 
-    registry.register(OrderShipped);
+    registry.register(ORDER_SHIPPED);
+    registry.register(ORDER_SHIPPED_V2);
 
-    expect(registry.resolve('ORDER_SHIPPED')).toBe(OrderShipped);
+    expect(registry.resolve('ORDER_SHIPPED', 1)?.payload).toBe(ORDER_SHIPPED.payload);
+    expect(registry.resolve('ORDER_SHIPPED', 2)?.payload).toBe(ORDER_SHIPPED_V2.payload);
   });
 
-  it('resolves unknown names to undefined', () => {
+  it('resolves an unknown name or version to undefined', () => {
     const registry = new EventNameRegistry();
-    registry.register(OrderShipped);
+    registry.register(ORDER_SHIPPED);
 
-    expect(registry.resolve('PAYMENT_RECEIVED')).toBeUndefined();
+    expect(registry.resolve('PAYMENT_RECEIVED', 1)).toBeUndefined();
+    expect(registry.resolve('ORDER_SHIPPED', 2)).toBeUndefined();
   });
 
-  it('keeps every registered name', () => {
+  it('throws when a name and version are registered again with another schema', () => {
     const registry = new EventNameRegistry();
+    registry.register(ORDER_SHIPPED);
 
-    registry.register(OrderShipped);
-    registry.register(PaymentReceived);
-
-    expect(registry.resolve('ORDER_SHIPPED')).toBe(OrderShipped);
-    expect(registry.resolve('PAYMENT_RECEIVED')).toBe(PaymentReceived);
+    expect(() => registry.register({ ...ORDER_SHIPPED, payload: anyPayload() })).toThrow(
+      'EventNameRegistry: "ORDER_SHIPPED" version 1 is already registered with a different schema',
+    );
+    expect(registry.resolve('ORDER_SHIPPED', 1)?.payload).toBe(ORDER_SHIPPED.payload);
   });
 
-  it('throws when the same name is registered with a different class', () => {
+  it('accepts registering the same contract again', () => {
     const registry = new EventNameRegistry();
-    registry.register(OrderShipped);
+    registry.register(ORDER_SHIPPED);
 
-    expect(() => registry.register(OtherOrderShipped)).toThrow();
-    expect(registry.resolve('ORDER_SHIPPED')).toBe(OrderShipped);
+    expect(() => registry.register({ ...ORDER_SHIPPED })).not.toThrow();
   });
 
-  it('accepts registering the same class again under its own name', () => {
-    const registry = new EventNameRegistry();
-
-    registry.register(OrderShipped);
-    registry.register(OrderShipped);
-
-    expect(registry.resolve('ORDER_SHIPPED')).toBe(OrderShipped);
+  it.each(['', '  '])('rejects the empty name %j', (name) => {
+    expect(() => new EventNameRegistry().register({ ...ORDER_SHIPPED, name })).toThrow(TypeError);
   });
 
-  it('throws when the class carries no usable EVENT_NAME', () => {
-    const registry = new EventNameRegistry();
-    const withoutName = class {
-      static readonly EVENT_NAME = '';
-    };
-
-    expect(() => registry.register(withoutName)).toThrow(TypeError);
+  it.each([0, -1, 1.5, Number.NaN])('rejects the version %s', (version) => {
+    expect(() => new EventNameRegistry().register({ ...ORDER_SHIPPED, version })).toThrow(TypeError);
   });
 });
