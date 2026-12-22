@@ -64,9 +64,6 @@ and `-0` differ. `toPrimitives()` can't return nested structures, which is why `
 
 ## Open questions
 
-- `TimezoneValueObject` accepts an alias in the wrong case, such as `ETC/UTC`, `US/PACIFIC` or `Pst`, although
-  [ADR-0023](../../decisions/0023-locale-timezone-and-ip-follow-their-standards.md) says names are case-sensitive.
-  Should they be rejected? `TBD (owner: Javier Plaza Sisqués)`
 - `ColorValueObject` checks the shape of `rgb()` and `hsl()` but not their ranges, so `rgb(999,0,0)` is valid and
   `toHex()` returns a malformed string. Is that intended? `TBD (owner: Javier Plaza Sisqués)`
 - `JsonValueObject` and `NumericRangeValueObject` keep the object passed in, so changing it later changes the value
