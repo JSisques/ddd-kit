@@ -79,7 +79,7 @@ with that signal's reason; if it was already aborted, the work does not run.
 
 - Expiry is lazy. An expired entry is dropped when its key is read, and there is no sweep or size limit, so
   entries nobody reads again stay in memory.
-- A time to live of zero or less stores nothing and removes the previous value.
+- A time to live of zero or less stores nothing and removes the previous value. `NaN` or an infinite one rejects.
 - `get` returns `undefined` for a missing key, so a stored `undefined` looks the same as a miss.
 - Values are kept by reference, with no serialization.
 
