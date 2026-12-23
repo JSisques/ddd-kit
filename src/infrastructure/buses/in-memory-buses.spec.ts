@@ -809,3 +809,58 @@ describe('InMemoryEventBus', () => {
     expect(log).toEqual(['before']);
   });
 });
+
+describe('handler registration types', () => {
+  class PlaceGiftOrder extends PlaceOrder {
+    constructor(sku: string, readonly note: string) {
+      super(sku);
+    }
+  }
+
+  class FindOrder extends Query<string> {
+    constructor(readonly orderId: string) {
+      super();
+    }
+  }
+
+  class FindGiftOrder extends FindOrder {
+    constructor(orderId: string, readonly note: string) {
+      super(orderId);
+    }
+  }
+
+  class GiftOrderPlaced extends OrderPlaced {
+    constructor(sku: string, readonly note: string) {
+      super(sku);
+    }
+  }
+
+  const giftCommandHandler = { async execute(command: PlaceGiftOrder): Promise<string> { return command.note; } };
+  const giftQueryHandler = { async execute(query: FindGiftOrder): Promise<string> { return query.note; } };
+  const giftEventHandler = { async handle(event: GiftOrderPlaced): Promise<void> { event.note.trim(); } };
+
+  it('refuses a handler that needs a subclass of the registered message', () => {
+    // @ts-expect-error the handler reads fields PlaceOrder does not have
+    new InMemoryCommandBus().register(PlaceOrder, giftCommandHandler);
+    // @ts-expect-error the handler reads fields FindOrder does not have
+    new InMemoryQueryBus().register(FindOrder, giftQueryHandler);
+    // @ts-expect-error the handler reads fields OrderPlaced does not have
+    new InMemoryEventBus().subscribe(OrderPlaced, giftEventHandler);
+  });
+
+  it('takes a handler of the base message for a subclass', async () => {
+    const commandBus = new InMemoryCommandBus();
+    const queryBus = new InMemoryQueryBus();
+    const eventBus = new InMemoryEventBus();
+    const placed: string[] = [];
+    commandBus.register(PlaceGiftOrder, { async execute(command: PlaceOrder): Promise<string> { return command.sku; } });
+    queryBus.register(FindGiftOrder, { async execute(query: FindOrder): Promise<string> { return query.orderId; } });
+    eventBus.subscribe(GiftOrderPlaced, { async handle(event: OrderPlaced): Promise<void> { placed.push(event.sku); } });
+
+    await eventBus.publish([new GiftOrderPlaced('book', 'for you')]);
+
+    await expect(commandBus.dispatch(new PlaceGiftOrder('book', 'for you'))).resolves.toBe('book');
+    await expect(queryBus.ask(new FindGiftOrder('order-1', 'for you'))).resolves.toBe('order-1');
+    expect(placed).toEqual(['book']);
+  });
+});
