@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/JSisques/ddd-kit/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **application:** `LogLevel` includes `debug`. An implementation of `ILogger` that lists every level has to add it.
+
+### Features
+
+* **application:** add a debug level to ILogger ([#443](https://github.com/JSisques/ddd-kit/issues/443)) ([53875d4](https://github.com/JSisques/ddd-kit/commit/53875d43a028f2c87eae91c09b9713ff5f652ce0))
+
 ## [0.2.0](https://github.com/JSisques/ddd-kit/compare/v0.1.0...v0.2.0) (2026-12-23)
 
 
