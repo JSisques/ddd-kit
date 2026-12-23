@@ -47,6 +47,22 @@ sequenceDiagram
 3. The workflow uses the `RELEASE_PLEASE_TOKEN` secret instead of `GITHUB_TOKEN`, because a release created with `GITHUB_TOKEN` would not trigger `publish.yml`.
 4. Merging the release PR creates the tag and the GitHub release.
 
+### Announce a breaking change
+
+A change is breaking when code that works with the last version on npm stops compiling or behaves differently. Mark its commit with `!` (`fix(domain)!: ...`). The pull requests are squashed, so the marker goes in the title of the pull request. release-please then lists the subject under "BREAKING CHANGES" in the release pull request and in `CHANGELOG.md`; a `BREAKING CHANGE:` footer replaces the subject with a longer text. Only the last footer of a commit counts.
+
+If a merged commit lacks the marker, announce it from the description of a later pull request, with one block per change at the end:
+
+```text
+BEGIN_NESTED_COMMIT
+chore(domain)!: rename the old name to the new one
+
+BREAKING CHANGE: what breaks and what to do instead
+END_NESTED_COMMIT
+```
+
+Before merging the release pull request, check that its list covers every change to the public API since the last version.
+
 ## Publish
 
 1. A published release triggers `.github/workflows/publish.yml`; it can also be run by hand (`workflow_dispatch`) with a `tag` input such as `v0.1.0`.
