@@ -118,4 +118,14 @@ describe('toProblemDetailsError', () => {
     expect(error.fieldErrors['constructor']).toBeUndefined();
     expect(error.fieldErrors['__proto__']).toBeUndefined();
   });
+
+  it.each([
+    ['#/100%', '100%'],
+    ['#/order/%E0%A4%A/sku', 'order.%E0%A4%A.sku'],
+  ])('keeps the raw text of a pointer that cannot be decoded: %s', (pointer, field) => {
+    const error = toProblemDetailsError({ status: 400, code: 'INVALID_REQUEST', errors: [{ detail: 'bad', pointer }] }, 400);
+
+    expect(error).toBeInstanceOf(ProblemDetailsError);
+    expect(Object.entries(error.fieldErrors)).toEqual([[field, ['bad']]]);
+  });
 });

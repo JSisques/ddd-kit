@@ -28,13 +28,14 @@ status: current
 
 Every exception class the kit ships, its `CODE`, where it is raised and the HTTP status of the default `ErrorStatusRegistry` (`src/transport/errors/error-status-registry.ts:KIT_STATUSES`). The registry rules are in [ADR-0006](../decisions/0006-http-status-comes-from-a-per-context-registry.md); how a code reaches the client over REST, GraphQL and MCP is in [Errors](../features/errors/README.md).
 
-The sections are grouped by the layer (and subpath export) that ships each class. There are 34 codes: 31 registered in `KIT_STATUSES` and 3 that answer 500 because they are not. A context can override any of them.
+The sections are grouped by the layer (and subpath export) that ships each class. There are 35 codes: 32 registered in `KIT_STATUSES` and 3 that answer 500 because they are not. A context can override any of them.
 
 ## Retries
 
 - `VERSION_CONFLICT`: the caller reloads and retries, or gives up (`version-conflict.exception.ts`).
 - `TIMEOUT`: the `Timeout` source comment shows it wrapped in `RetryPolicy`, one time budget per attempt (`timeout.ts`).
 - `RetryPolicy` does not look at the code: it retries whatever its `work` throws, up to `maxAttempts`, unless its optional `shouldRetry(error)` returns false for that error (`src/infrastructure/messaging/retry-policy.ts:execute`; see [messaging](../features/messaging/README.md)).
+- `MESSAGE_IN_PROGRESS`: send the same message or request again later (`message-in-progress.exception.ts`).
 - `INVALID_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`: not worth repeating unchanged; the request, the token or the permissions must change.
 - `HANDLER_NOT_FOUND`, `UNIT_OF_WORK_NOT_ACTIVE`: wiring mistakes, to be fixed in code.
 - Every other code: `TBD (owner: Javier Plaza Sisqués)`; no source says.
@@ -74,11 +75,12 @@ All extend the abstract `DomainException`, which has no code of its own.
 
 ## Application (`@jsisques/ddd-kit/application`)
 
-Ships the abstract `ApplicationException` and one concrete subclass; the others live in `infrastructure` and `transport`.
+Ships the abstract `ApplicationException` and two concrete subclasses; the others live in `infrastructure` and `transport`.
 
 | Class | CODE | Cause | Raised in | HTTP |
 |---|---|---|---|---|
 | `MessageRejectedException` | `MESSAGE_REJECTED` | an integration event that can never be published; the original failure stays in `cause` | the application's `IMessagePublisher` | 500 |
+| `MessageInProgressException` | `MESSAGE_IN_PROGRESS` | a duplicate arrived while the first run of the same message or `Idempotency-Key` is still going | `src/infrastructure/messaging/duplicate-drop-middleware.ts`, `src/transport/idempotency/idempotent-dispatch.ts` | 409 |
 
 ## Infrastructure (`@jsisques/ddd-kit/infrastructure`)
 
