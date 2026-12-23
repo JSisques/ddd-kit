@@ -149,18 +149,22 @@ sequenceDiagram
     participant P as IMessagePublisher
     participant D as IDeadLetterQueue
     A->>R: relay()
-    R->>O: readPending()
-    loop each entry, in append order
-        loop until success, rejection or attempts run out (RetryPolicy)
-            R->>P: publish(event)
-        end
-        alt published
-            R->>O: markSent(id)
-        else MessageRejectedException
-            R->>D: record(event, lastError, attempts)
-            R->>O: discard(id)
-        else any other failure
-            R-->>A: reject the last error, this entry and the rest stay pending
+    R->>O: release(claimant), what an earlier relay left claimed
+    loop until a claim returns fewer entries than the batch size
+        R->>O: claimPending(claimant, limit, leaseMs)
+        loop each entry, in append order, during the first half of the lease
+            loop until success, rejection or attempts run out (RetryPolicy)
+                R->>P: publish(event)
+            end
+            alt published
+                R->>O: markSent(id)
+            else MessageRejectedException
+                R->>D: record(event, lastError, attempts)
+                R->>O: discard(id)
+            else any other failure
+                R->>O: release(claimant)
+                R-->>A: reject the last error, this entry and the rest stay pending
+            end
         end
     end
     R-->>A: resolve
@@ -173,16 +177,23 @@ sequenceDiagram
   constructor requires a dead letter queue.
 - Any other failure, `CIRCUIT_OPEN` included, is taken for an outage. The entry is tried first again on the next
   `relay()`, so a publisher that reports a bad message with another error blocks the entries behind it.
-- Order: one `relay()` publishes in append order and never publishes an entry while an earlier one is pending. A
-  dead-lettered message leaves a gap, and replaying it later publishes it out of order. To replay it, publish the entry's `event` and
+- By default a relay claims 100 entries at a time for 60 s (`batchSize` and `leaseMs`). It starts entries only in the
+  first half of the lease, then releases what is left and claims again. Keep `leaseMs` above twice the time that
+  publishing one entry can take, retries included.
+- Order: `relay()` publishes in append order and never publishes an entry while an earlier one is pending, as long as
+  no other relay instance holds entries. A dead-lettered message leaves a gap, and replaying it later publishes it out of order. To replay it, publish the entry's `event` and
   then `remove` the entry: a failure between the two publishes it twice instead of losing it.
 - `relay()` rejects during an outage: catch it in the scheduler that calls it, and call it again later.
 - If `record` rejects, `relay()` rejects with an `AggregateError` whose `errors` are the publisher's rejection and
   the queue's error, in that order. If `discard` rejects, `relay()` rejects with that error. Either way the entry
   stays pending.
-- If `markSent` fails after a publication, the event is published again next time.
-- A `relay()` called while another runs on the same instance joins it and settles with it. Two relays over the
-  same outbox, such as one per process, can publish the same entry twice, or out of order.
+- If `markSent` fails after a publication, the event is published again next time. An entry that takes longer than
+  half the lease to publish can also be published twice.
+- A `relay()` called while another runs on the same instance joins it and settles with it.
+- Several relays over the same outbox, such as one per process, share the entries: a claimed one belongs to one relay
+  until its lease ends. There is no order between relays. The entries of a relay that died wait for its lease to end,
+  while later ones are published. When the order matters, run one relay and, after a crash, wait for `leaseMs` before
+  the new process relays: it is another instance, and the entries of the old one are still claimed.
 
 ## Inbox: dropping duplicate events
 

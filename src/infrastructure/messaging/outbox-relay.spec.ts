@@ -83,6 +83,141 @@ describe('OutboxRelay', () => {
     expect(await outbox.readPending()).toEqual([]);
   });
 
+  it('publishes the whole backlog in append order, claiming at most batchSize entries at a time', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow);
+    const claimed: number[] = [];
+    const claimPending = outbox.claimPending.bind(outbox);
+    outbox.claimPending = async (claim) => {
+      const batch = await claimPending(claim);
+      claimed.push(batch.length);
+      return batch;
+    };
+    const publisher = new StubPublisher();
+    const relay = new OutboxRelay(outbox, publisher, new InMemoryDeadLetterQueue(), undefined, { batchSize: 2 });
+    await appendEntries(5, outbox, uow);
+
+    await relay.relay();
+
+    expect(publisher.published.map((event) => event.name)).toEqual([1, 2, 3, 4, 5].map((index) => `ORDER_PLACED_${index}`));
+    expect(claimed).toEqual([2, 2, 1]);
+    expect(await outbox.readPending()).toEqual([]);
+  });
+
+  it('shares the entries between two relays that run at once: each entry is published once', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow);
+    const first = new StubPublisher();
+    const second = new StubPublisher();
+    await appendEntries(6, outbox, uow);
+
+    await Promise.all([
+      new OutboxRelay(outbox, first, new InMemoryDeadLetterQueue(), undefined, { batchSize: 2 }).relay(),
+      new OutboxRelay(outbox, second, new InMemoryDeadLetterQueue(), undefined, { batchSize: 2 }).relay(),
+    ]);
+
+    const published = [...first.published, ...second.published].map((event) => event.name).sort();
+    expect(published).toEqual([1, 2, 3, 4, 5, 6].map((index) => `ORDER_PLACED_${index}`));
+    expect(first.published).not.toHaveLength(0);
+    expect(second.published).not.toHaveLength(0);
+    expect(await outbox.readPending()).toEqual([]);
+  });
+
+  it('stops publishing a batch when its lease ends, so it leaves alone what another relay took', async () => {
+    let now = OCCURRED_AT.getTime();
+    const clock = { now: () => new Date(now) };
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow, clock);
+    const published: string[] = [];
+    const publisher: IMessagePublisher = {
+      publish: async (event) => {
+        published.push(event.name);
+        if (published.length > 1) return;
+        // The first publication outlives the lease; meanwhile another relay claims the second entry.
+        now += 1_000;
+        const [sent] = await outbox.readPending();
+        await outbox.markSent(sent!.id);
+        await outbox.claimPending({ claimant: 'other relay', limit: 1, leaseMs: 60_000 });
+      },
+    };
+    const relay = new OutboxRelay(outbox, publisher, new InMemoryDeadLetterQueue(), undefined, { batchSize: 3, leaseMs: 1_000, clock });
+    await appendEntries(3, outbox, uow);
+
+    await relay.relay();
+
+    expect(published).toEqual(['ORDER_PLACED_1', 'ORDER_PLACED_3']);
+    expect((await outbox.readPending()).map((entry) => entry.event.name)).toEqual(['ORDER_PLACED_2']);
+  });
+
+  it('keeps an entry to itself while publishing it, even when it starts late in the lease', async () => {
+    let now = OCCURRED_AT.getTime();
+    const clock = { now: () => new Date(now) };
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow, clock);
+    const takenByOther: string[] = [];
+    const publisher: IMessagePublisher = {
+      publish: async () => {
+        now += 400;
+        const taken = await outbox.claimPending({ claimant: 'other relay', limit: 1, leaseMs: 1 });
+        takenByOther.push(...taken.map((entry) => entry.event.name));
+      },
+    };
+    const relay = new OutboxRelay(outbox, publisher, new InMemoryDeadLetterQueue(), undefined, { batchSize: 4, leaseMs: 1_000, clock });
+    await appendEntries(4, outbox, uow);
+
+    await relay.relay();
+
+    expect(takenByOther).toEqual([]);
+    expect(await outbox.readPending()).toEqual([]);
+  });
+
+  it('starts again from the oldest entry after an outage in which its claim could not be released', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const outbox = new InMemoryOutbox(uow);
+    const release = outbox.release.bind(outbox);
+    let isDown = false;
+    outbox.release = async (claimant) => {
+      if (isDown) throw new Error('database down');
+      await release(claimant);
+    };
+    const failure = new Error('broker down');
+    const publisher = new StubPublisher((attempt) => {
+      if (attempt > 1) return;
+      isDown = true;
+      throw failure;
+    });
+    const relay = new OutboxRelay(
+      outbox,
+      publisher,
+      new InMemoryDeadLetterQueue(),
+      deterministicRetryPolicy(1, async () => undefined),
+      { batchSize: 2 },
+    );
+    await appendEntries(3, outbox, uow);
+
+    await expect(relay.relay()).rejects.toBe(failure);
+    await expect(relay.relay()).rejects.toThrow('database down');
+    isDown = false;
+    await relay.relay();
+
+    expect(publisher.published.map((event) => event.name)).toEqual([
+      'ORDER_PLACED_1',
+      'ORDER_PLACED_1',
+      'ORDER_PLACED_2',
+      'ORDER_PLACED_3',
+    ]);
+    expect(await outbox.readPending()).toEqual([]);
+  });
+
+  it.each([
+    [{ batchSize: 0 }, 'limit to be an integer >= 1'],
+    [{ leaseMs: 0 }, 'leaseMs to be a finite number > 0'],
+  ])('refuses the options %o', (options, message) => {
+    const outbox = new InMemoryOutbox(new InMemoryUnitOfWork());
+
+    expect(() => new OutboxRelay(outbox, new StubPublisher(), new InMemoryDeadLetterQueue(), undefined, options)).toThrow(message);
+  });
+
   it('retries a transient failure and marks the entry sent once the publisher recovers', async () => {
     const uow = new InMemoryUnitOfWork();
     const outbox = new InMemoryOutbox(uow);

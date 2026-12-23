@@ -107,7 +107,7 @@ that started after it. A Node application should call
 ```mermaid
 flowchart LR
     tr["IDomainEventTranslator"] -->|integration events| ob["IOutbox"]
-    relay["OutboxRelay"] -->|reads| ob
+    relay["OutboxRelay"] -->|claims| ob
     relay --> retry["RetryPolicy"]
     relay --> pub["IMessagePublisher"]
     relay -->|rejected message| dlq["IDeadLetterQueue"]
@@ -136,8 +136,8 @@ consumer. The application does that wiring, wraps its consumer in `MessageConsum
 | `MessageConsumerPipeline` | Wraps an `IMessageConsumer` with the inbox, the retry policy and the dead letter queue, in that order | `src/infrastructure/messaging/message-consumer-pipeline.ts` |
 | `RetryPolicy` | Exponential backoff with jitter and a maximum of attempts; an optional `shouldRetry(error)` stops at an error not worth retrying. `maxDelayMs` cannot exceed 2147483647, the longest delay a Node.js timer can hold | `src/infrastructure/messaging/retry-policy.ts` |
 | `IDeadLetterQueue`, `InMemoryDeadLetterQueue` | Keeps the event, last error and attempt count of a message that was given up, with an id and the time it was recorded; `remove` takes an entry out | `src/application/messages/dead-letter-queue.ts`, `src/infrastructure/messaging/in-memory-dead-letter-queue.ts` |
-| `IOutbox`, `InMemoryOutbox` | Pending integration events, appended inside a unit of work and visible only after it commits | `src/application/messages/outbox.ts`, `src/infrastructure/messaging/in-memory-outbox.ts` |
-| `OutboxRelay` | Publishes pending entries in order, at least once; an outage stops it and keeps them pending | `src/infrastructure/messaging/outbox-relay.ts` |
+| `IOutbox`, `InMemoryOutbox` | Pending integration events, appended inside a unit of work and visible only after it commits; `claimPending` leases a batch to one relay | `src/application/messages/outbox.ts`, `src/infrastructure/messaging/in-memory-outbox.ts` |
+| `OutboxRelay` | Claims pending entries in batches and publishes them, at least once; an outage stops it and keeps them pending. In order with one relay; several share the work without an order between them | `src/infrastructure/messaging/outbox-relay.ts` |
 | `IInbox`, `InMemoryInbox` | Claims an id before the work and remembers the processed ones with their values; the in-memory adapter never prunes | `src/application/messages/inbox.ts`, `src/infrastructure/messaging/in-memory-inbox.ts` |
 | `MessageInProgressException` | `MESSAGE_IN_PROGRESS`: a duplicate arrived while the first run is still going | `src/application/messages/message-in-progress.exception.ts` |
 | `DuplicateDropEventBusMiddleware` | Skips an already processed integration event; it takes one `IntegrationEvent`, so it goes on `InMemoryMessageConsumer.use`, not on `InMemoryEventBus.use` despite its name | `src/infrastructure/messaging/duplicate-drop-middleware.ts` |
