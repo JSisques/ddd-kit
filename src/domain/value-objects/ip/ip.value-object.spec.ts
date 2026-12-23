@@ -12,7 +12,6 @@ describe('IpValueObject', () => {
   });
 
   it.each([
-    ['a full IPv6 address', '2001:0db8:85a3:0000:0000:8a2e:0370:7334'],
     ['a compressed IPv6 address', '::1'],
     ['a compressed IPv6 address with trailing groups', '::1:2:3'],
     ['the highest IPv4 octets', '255.255.255.255'],
@@ -21,11 +20,28 @@ describe('IpValueObject', () => {
     ['the all-zeros IPv6 address', '::'],
     ['a group before ::', 'fe80::1'],
     ['several groups before ::', '2001:db8::1'],
-    ['a trailing ::', '1:2:3:4:5:6:7::'],
+    ['a trailing ::', '1:2:3::'],
     ['an IPv4-mapped IPv6 address', '::ffff:192.168.1.1'],
-    ['six IPv6 groups followed by an IPv4 address', '1:2:3:4:5:6:1.2.3.4'],
   ])('accepts %s', (_label, value) => {
     expect(new IpValueObject(value).value).toBe(value);
+  });
+
+  it.each([
+    ['lowercases the digits', '2001:DB8::ABCD', '2001:db8::abcd'],
+    ['removes leading zeros', '2001:0db8:85a3:0000:0000:8a2e:0370:7334', '2001:db8:85a3::8a2e:370:7334'],
+    ['compresses the zeros', '0:0:0:0:0:0:0:1', '::1'],
+    ['compresses the all-zeros address', '0:0:0:0:0:0:0:0', '::'],
+    ['compresses the longest run of zeros', '1:0:0:2:0:0:0:3', '1:0:0:2::3'],
+    ['compresses the first run when two are as long', '2001:db8:0:0:1:0:0:1', '2001:db8::1:0:0:1'],
+    ['compresses the trailing zeros', '1:2:3:0:0:0:0:0', '1:2:3::'],
+    ['does not compress a single zero group', '2001:db8::1:1:1:1:1', '2001:db8:0:1:1:1:1:1'],
+    ['writes an IPv4-mapped address with its IPv4 tail', '::FFFF:c0a8:0101', '::ffff:192.168.1.1'],
+    ['writes any other IPv4 tail as groups', '1:2:3:4:5:6:1.2.3.4', '1:2:3:4:5:6:102:304'],
+  ])('%s', (_label, value, canonical) => {
+    const vo = new IpValueObject(value);
+
+    expect(vo.value).toBe(canonical);
+    expect(vo.equals(new IpValueObject(canonical))).toBe(true);
   });
 
   it.each([
