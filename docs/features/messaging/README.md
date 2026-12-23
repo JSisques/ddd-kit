@@ -112,14 +112,17 @@ flowchart LR
     relay --> pub["IMessagePublisher"]
     relay -->|rejected message| dlq["IDeadLetterQueue"]
     cons["IMessageConsumer"] --> handler["MessageHandler"]
-    cons -->|use| dedupe["DuplicateDropEventBusMiddleware"]
+    pipe["MessageConsumerPipeline"] -->|1 drops duplicates| dedupe["DuplicateDropEventBusMiddleware"]
+    pipe -->|2 retries| retry
+    pipe -->|3 failed event| dlq
+    pipe -->|delivers| cons
     dedupe --> inbox["IInbox"]
     ser["IMessageSerializer"] --> reg["EventNameRegistry"]
 ```
 
 The diagram has gaps on purpose: the kit does not connect the translator to the outbox or the publisher to the
-consumer. The application does that wiring, adds the duplicate-drop middleware with
-`InMemoryMessageConsumer.use`, and calls `relay()` itself. [Flows](flows.md) shows the behaviour and the failure paths.
+consumer. The application does that wiring, wraps its consumer in `MessageConsumerPipeline`, and calls
+`relay()` itself. [Flows](flows.md) shows the behaviour and the failure paths.
 
 | Component | Responsibility | Code |
 |---|---|---|
@@ -130,6 +133,7 @@ consumer. The application does that wiring, adds the duplicate-drop middleware w
 | `IMessagePublisher`, `InMemoryMessagePublisher` | Sends an event out; the in-memory one only records it | `src/application/messages/message-publisher.ts`, `src/infrastructure/messaging/in-memory-message-publisher.ts` |
 | `MessageRejectedException` | `MESSAGE_REJECTED`: the publisher throws it when the message itself can never be published, never for an outage | `src/application/messages/message-rejected.exception.ts` |
 | `IMessageConsumer`, `InMemoryMessageConsumer` | One handler per event name; an unknown name is ignored, a handler error propagates, with no retry or dead letter. The in-memory one takes middleware with `use`, first added outermost, and runs it only for events that have a handler | `src/application/messages/message-consumer.ts`, `src/infrastructure/messaging/in-memory-message-consumer.ts` |
+| `MessageConsumerPipeline` | Wraps an `IMessageConsumer` with the inbox, the retry policy and the dead letter queue, in that order | `src/infrastructure/messaging/message-consumer-pipeline.ts` |
 | `RetryPolicy` | Exponential backoff with jitter and a maximum of attempts; an optional `shouldRetry(error)` stops at an error not worth retrying. `maxDelayMs` cannot exceed 2147483647, the longest delay a Node.js timer can hold | `src/infrastructure/messaging/retry-policy.ts` |
 | `IDeadLetterQueue`, `InMemoryDeadLetterQueue` | Keeps the event, last error and attempt count of a message that was given up, with an id and the time it was recorded; `remove` takes an entry out | `src/application/messages/dead-letter-queue.ts`, `src/infrastructure/messaging/in-memory-dead-letter-queue.ts` |
 | `IOutbox`, `InMemoryOutbox` | Pending integration events, appended inside a unit of work and visible only after it commits | `src/application/messages/outbox.ts`, `src/infrastructure/messaging/in-memory-outbox.ts` |
@@ -164,7 +168,6 @@ application.
 - Broker adapters. The buses, publisher and consumer work in one process, and cross-process delivery and
   ordering belong to the adapters an application writes.
 - Durable outbox, inbox and dead letter queue adapters. The in-memory ones lose everything on restart.
-- Retry and dead letter on the consuming side, which ADR-0016 describes.
 - A command that replays dead letters. The application publishes the entry's event and then removes the entry.
 - Implementations of `IDomainEventTranslator`, `IAuthenticator` and `IAuthorizer`.
 

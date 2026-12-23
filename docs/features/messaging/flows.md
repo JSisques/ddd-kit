@@ -218,6 +218,54 @@ The claim is atomic, so two simultaneous deliveries run the handler once. If `co
 propagates and the claim is kept. An adapter must let the claim of a crashed process expire; `InMemoryInbox`
 does not, because it lives in one process ([ADR-0024](../../decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)).
 
+## Consumer pipeline
+
+`new MessageConsumerPipeline(consumer, inbox, retryPolicy, deadLetterQueue)` wraps any `IMessageConsumer`. The
+application registers its handlers on the pipeline and calls its `deliver` with each event the broker sends.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Broker adapter
+    participant P as MessageConsumerPipeline
+    participant I as IInbox
+    participant C as Wrapped consumer
+    participant D as IDeadLetterQueue
+    B->>P: deliver(event)
+    P->>I: claim(eventId)
+    alt already processed
+        P-->>B: resolve, event dropped
+    else claimed
+        loop until success or the policy gives up (RetryPolicy)
+            P->>C: deliver(event)
+        end
+        alt handler succeeded
+            P->>I: complete(eventId)
+        else policy gave up
+            P->>D: record(event, lastError, attempts)
+            P->>I: release(eventId)
+        end
+        P-->>B: resolve
+    end
+```
+
+The order matters: one claim covers every attempt, and only an event that ran out of attempts is given up. If
+`deliver` resolves, the broker can acknowledge the event. If it rejects, the broker must deliver it again:
+
+| Step that fails | `deliver` | The event |
+|---|---|---|
+| `claim`, or the event is still in progress | rejects with that error, or `MESSAGE_IN_PROGRESS` | the handler does not run |
+| Handler, with attempts left | goes on | the policy retries it |
+| Handler, given up | resolves | in the dead letter queue, claim released |
+| `record` | rejects with an `AggregateError` of the handler's and the queue's errors | claim released, a redelivery starts again |
+| `complete` | rejects with that error | processed, claim kept until it expires |
+| `release` | the same as if it had worked | a redelivery or replay is rejected as in progress until the claim expires |
+
+A dead-lettered event is released and not marked as processed, because a replay carries the same `eventId`. So if
+the broker delivers it again anyway, the handler runs again and can leave a second entry in the queue. An event
+nobody handles is marked as processed. In an inbox whose claims expire, a claim must last longer than all the
+attempts and the delays between them.
+
 ## Idempotent dispatch
 
 `dispatchIdempotently({ headers, inbox, scope, payload, dispatch })` applies the same rule to a client request
@@ -281,6 +329,7 @@ not run it again until the claim expires.
 | Duplicate while the first run is going | `DuplicateDropEventBusMiddleware`, `dispatchIdempotently` | rejected promise | `MESSAGE_IN_PROGRESS` |
 | Key reused with another payload | `dispatchIdempotently` | rejected promise | `IDEMPOTENCY_KEY_REUSED` |
 | Consumer handler throws | `InMemoryMessageConsumer.deliver` | rejected `deliver`, no retry | the handler's error |
+| Consumer handler keeps failing | `MessageConsumerPipeline.deliver` | dead letter queue, `deliver` resolves | the handler's error |
 
 ## See also
 
@@ -294,5 +343,5 @@ not run it again until the claim expires.
 
 ## Open questions
 
-- What retries or redelivery should a real bus or consumer give a handler that throws, and is "stop the batch"
-  the behaviour an application inherits? `TBD (owner: Javier Plaza Sisqués)`
+- What retries should a real event bus give a handler that throws, and is "stop the batch" the behaviour an
+  application inherits? `TBD (owner: Javier Plaza Sisqués)`

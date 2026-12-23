@@ -31,8 +31,8 @@ export interface IDeadLetterEntry extends IDeadLetterMessage {
  * Port that receives the integration events that are given up
  * ([ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)):
  * a message is published, kept pending, or dead lettered, so no failure is swallowed. The relay (#35)
- * records through this port the messages rejected with `MessageRejectedException`; tests and later
- * inbox work read the recorded entries to inspect what never got through.
+ * records through this port the messages rejected with `MessageRejectedException`, and
+ * `MessageConsumerPipeline` the events whose handler keeps failing.
  *
  * To replay an entry, publish its `event` again and then `remove` it. In that order a failure between
  * the two steps publishes the event twice instead of losing it; delivery is at least once.
