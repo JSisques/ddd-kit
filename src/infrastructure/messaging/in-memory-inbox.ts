@@ -1,25 +1,32 @@
-import type { IInbox } from '../../application/messages/inbox.js';
+import type { IInbox, InboxClaim } from '../../application/messages/inbox.js';
 
 /**
  * In-memory `IInbox` for tests and prototypes, in the same spirit as the other in-memory adapters:
- * one process, nothing survives a restart. Ids live in a set, so marking is idempotent by
- * construction — a redelivered event that arrives after its first delivery was marked is
- * recognized as already processed and the duplicate-dropping middleware drops it.
+ * one process, nothing survives a restart. That is also why its claims never expire: a crash takes
+ * them with it.
  *
- * The set never prunes: it grows with every distinct `eventId` it sees. That is fine for tests and
- * prototypes; a production adapter must persist the processed ids or bound their growth (for
- * example with a time-windowed or capped store), or memory grows without limit.
+ * It never prunes: it grows with every distinct id it sees. That is fine for tests and prototypes;
+ * a production adapter must persist the processed ids or bound their growth (for example with a
+ * time-windowed or capped store), or memory grows without limit.
  */
 export class InMemoryInbox implements IInbox {
-  private readonly processedEventIds = new Set<string>();
+  private readonly claimedIds = new Set<string>();
+  private readonly processedIds = new Set<string>();
 
-  /** True once {@link markProcessed} recorded the id; false for an id nobody marked. */
-  async isProcessed(eventId: string): Promise<boolean> {
-    return this.processedEventIds.has(eventId);
+  /** Atomic because nothing awaits between the check and the claim. */
+  async claim(id: string): Promise<InboxClaim> {
+    if (this.processedIds.has(id)) return { status: 'processed' };
+    if (this.claimedIds.has(id)) return { status: 'in-progress' };
+    this.claimedIds.add(id);
+    return { status: 'claimed' };
   }
 
-  /** Records the id as processed. Idempotent: marking the same id twice changes nothing. */
-  async markProcessed(eventId: string): Promise<void> {
-    this.processedEventIds.add(eventId);
+  async complete(id: string): Promise<void> {
+    this.claimedIds.delete(id);
+    this.processedIds.add(id);
+  }
+
+  async release(id: string): Promise<void> {
+    this.claimedIds.delete(id);
   }
 }

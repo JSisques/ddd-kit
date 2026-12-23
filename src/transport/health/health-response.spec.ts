@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { IHealthReport } from '../../application/health/health-aggregator.js';
+import { HealthAggregator, type IHealthReport } from '../../application/health/health-aggregator.js';
 import type { IHealthResult } from '../../application/health/health.js';
 import { toLivenessResponse, toReadinessResponse } from './health-response.js';
 
@@ -70,5 +70,40 @@ describe('health response mapping does not mutate the report', () => {
     toLivenessResponse(DATABASE_REPORT);
     toReadinessResponse(DATABASE_REPORT);
     expect(DATABASE_REPORT).toEqual(before);
+  });
+});
+
+describe('toReadinessResponse and thrown errors', () => {
+  const secret = 'connect failed postgres://user:password@host/db';
+
+  it('never sends the message of an error an indicator threw, keeping it in the report for the server', async () => {
+    const report = await new HealthAggregator([
+      {
+        name: 'db',
+        check: async () => {
+          throw new Error(secret);
+        },
+      },
+    ]).check();
+
+    const response = toReadinessResponse(report);
+
+    expect(response).toEqual({ status: 503, body: { status: 'unhealthy', indicators: { db: { status: 'unhealthy' } } } });
+    expect(JSON.stringify(response)).not.toContain('password');
+    expect((report.errors?.['db'] as Error).message).toBe(secret);
+  });
+
+  it('sends only the status and the details of each result', () => {
+    const report = {
+      status: 'unhealthy' as const,
+      indicators: { db: { status: 'unhealthy' as const, details: { latencyMs: 3 }, cause: secret } },
+      errors: { db: new Error(secret) },
+      extra: secret,
+    };
+
+    expect(toReadinessResponse(report).body).toEqual({
+      status: 'unhealthy',
+      indicators: { db: { status: 'unhealthy', details: { latencyMs: 3 } } },
+    });
   });
 });

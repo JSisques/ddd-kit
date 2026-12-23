@@ -75,4 +75,26 @@ describe('criteriaToQueryString', () => {
       new TypeError('Filter on "status": an empty list cannot be written in a query string'),
     );
   });
+
+  it.each([
+    ['in', ['a', 'b'], ['b', 'c']],
+    ['neq', 'a', 'b'],
+    ['eq', 'a', 'a'],
+  ] as const)('refuses two %s filters on one field, which would not be read back as two', (operator, first, second) => {
+    const criteria = new Criteria()
+      .addFilter({ field: 'status', operator, value: first })
+      .addFilter({ field: 'status', operator, value: second });
+
+    expect(() => criteriaToQueryString(criteria)).toThrow(
+      new TypeError(`Filter on "status": "${operator}" is used more than once, which a query string cannot express`),
+    );
+  });
+
+  it('writes one field with different operators', () => {
+    const criteria = new Criteria()
+      .addFilter({ field: 'total', operator: 'gte', value: 1 })
+      .addFilter({ field: 'total', operator: 'lte', value: 2 });
+
+    expect(criteriaToQueryString(criteria)).toBe('filter[total][gte]=1&filter[total][lte]=2');
+  });
 });

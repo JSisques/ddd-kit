@@ -14,32 +14,48 @@ describe('InMemoryInbox', () => {
     expect(inbox).toBeDefined();
   });
 
-  it('reports an eventId nobody marked as not processed', async () => {
-    await expect(inbox.isProcessed(EVENT_ID)).resolves.toBe(false);
-  });
-
-  it('reports an eventId as processed once marked', async () => {
+  it('gives an id to only one of two simultaneous claims', async () => {
     const fresh = new InMemoryInbox();
 
-    await fresh.markProcessed(EVENT_ID);
+    const claims = await Promise.all([fresh.claim(EVENT_ID), fresh.claim(EVENT_ID)]);
 
-    await expect(fresh.isProcessed(EVENT_ID)).resolves.toBe(true);
+    expect(claims).toEqual([{ status: 'claimed' }, { status: 'in-progress' }]);
   });
 
-  it('marks the same eventId twice idempotently: still processed and no error', async () => {
+  it('answers processed once the claim is completed, also when completed twice', async () => {
     const fresh = new InMemoryInbox();
 
-    await fresh.markProcessed(EVENT_ID);
-    await expect(fresh.markProcessed(EVENT_ID)).resolves.toBeUndefined();
+    await fresh.claim(EVENT_ID);
+    await fresh.complete(EVENT_ID);
+    await expect(fresh.complete(EVENT_ID)).resolves.toBeUndefined();
 
-    await expect(fresh.isProcessed(EVENT_ID)).resolves.toBe(true);
+    await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'processed' });
   });
 
-  it('keeps marks independent: one eventId does not mark another', async () => {
+  it('can claim a released id again', async () => {
     const fresh = new InMemoryInbox();
 
-    await fresh.markProcessed(EVENT_ID);
+    await fresh.claim(EVENT_ID);
+    await fresh.release(EVENT_ID);
 
-    await expect(fresh.isProcessed(OTHER_EVENT_ID)).resolves.toBe(false);
+    await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'claimed' });
+  });
+
+  it('keeps a processed id processed when released', async () => {
+    const fresh = new InMemoryInbox();
+
+    await fresh.claim(EVENT_ID);
+    await fresh.complete(EVENT_ID);
+    await fresh.release(EVENT_ID);
+
+    await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'processed' });
+  });
+
+  it('keeps claims independent: one id does not claim another', async () => {
+    const fresh = new InMemoryInbox();
+
+    await fresh.claim(EVENT_ID);
+
+    await expect(fresh.claim(OTHER_EVENT_ID)).resolves.toEqual({ status: 'claimed' });
   });
 });

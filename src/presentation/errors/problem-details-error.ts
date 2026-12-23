@@ -27,13 +27,22 @@ const readIssues = (value: unknown): IProblemIssue[] =>
     return [{ detail, ...(pointer === undefined ? {} : { pointer }), ...(parameter === undefined ? {} : { parameter }) }];
   });
 
+/** A token with a bad percent escape stays as it came, so reading a body never fails. */
+const decodeToken = (token: string): string => {
+  try {
+    return decodeURIComponent(token);
+  } catch {
+    return token;
+  }
+};
+
 /** `#/items/0/sku` becomes `items.0.sku`; `#` (the whole body) becomes the empty string. */
 const fieldOfPointer = (pointer: string): string =>
   pointer
     .replace(/^#/, '')
     .split('/')
     .slice(1)
-    .map((token) => decodeURIComponent(token).replaceAll('~1', '/').replaceAll('~0', '~'))
+    .map((token) => decodeToken(token).replaceAll('~1', '/').replaceAll('~0', '~'))
     .join('.');
 
 /**
