@@ -26,7 +26,7 @@ const writeOwn = (target: object, key: string, value: unknown): void => {
  */
 export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown>>, IJsonValueObjectOptions> {
   constructor(value?: Record<string, unknown> | string, options: IJsonValueObjectOptions = {}) {
-    super(copyJson(JsonValueObject.processValue(value)), options);
+    super(copyJson(JsonValueObject.processValue(value), options.maxDepth), options);
   }
 
   get value(): Readonly<Record<string, unknown>> {
@@ -173,7 +173,6 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
 
   protected validate(): void {
     this.checkEmpty();
-    this.checkDepth();
     this.checkRequiredKeys();
     this.checkAllowedKeys();
     this.checkSchema();
@@ -182,16 +181,6 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
   private checkEmpty(): void {
     if (this.options.allowEmpty === false && this.isEmpty()) {
       throw new InvalidJsonException('JSON cannot be empty');
-    }
-  }
-
-  private checkDepth(): void {
-    const { maxDepth } = this.options;
-    if (maxDepth !== undefined) {
-      const depth = this.getDepth(this._value);
-      if (depth > maxDepth) {
-        throw new InvalidJsonException(`JSON depth (${depth}) exceeds maximum allowed depth (${maxDepth})`);
-      }
     }
   }
 
@@ -222,16 +211,6 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
     if (schema && !JsonValueObject.validateAgainstSchema(this._value, schema)) {
       throw new InvalidJsonException('JSON does not match required schema');
     }
-  }
-
-  private getDepth(obj: unknown, currentDepth = 0): number {
-    if (typeof obj !== 'object' || obj === null) return currentDepth;
-
-    let maxDepth = currentDepth;
-    Object.values(obj).forEach((value) => {
-      maxDepth = Math.max(maxDepth, this.getDepth(value, currentDepth + 1));
-    });
-    return maxDepth;
   }
 
   private static deepMerge(target: Record<string, unknown>, source: Record<string, unknown>): Record<string, unknown> {

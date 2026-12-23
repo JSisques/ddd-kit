@@ -296,4 +296,29 @@ describe('JsonValueObject', () => {
       expect(new JsonValueObject(bare).toString()).toBe('{"a":1}');
     });
   });
+
+  describe('maxDepth', () => {
+    const nested = (levels: number): string => `${'{"a":'.repeat(levels)}1${'}'.repeat(levels)}`;
+
+    it.each([6, 1_000, 3_000, 100_000])('rejects %i levels over a limit of 5 with the typed exception', (levels) => {
+      expect(() => new JsonValueObject(nested(levels), { maxDepth: 5 })).toThrow(
+        'Invalid JSON: JSON exceeds the maximum allowed depth (5)',
+      );
+    });
+
+    it('accepts a value at the limit, and only {} with a limit of 0', () => {
+      expect(() => new JsonValueObject(nested(5), { maxDepth: 5 })).not.toThrow();
+      expect(() => new JsonValueObject({ a: [1] }, { maxDepth: 2 })).not.toThrow();
+      expect(() => new JsonValueObject({ a: [1] }, { maxDepth: 1 })).toThrow(InvalidJsonException);
+      expect(() => new JsonValueObject({ a: [] }, { maxDepth: 1 })).not.toThrow();
+      expect(() => new JsonValueObject({}, { maxDepth: 0 })).not.toThrow();
+      expect(() => new JsonValueObject({ a: 1 }, { maxDepth: 0 })).toThrow(InvalidJsonException);
+    });
+
+    it.each([Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY])('rejects the option %s', (maxDepth) => {
+      expect(() => new JsonValueObject({}, { maxDepth })).toThrow(
+        'Invalid JSON: maxDepth must be a non-negative integer',
+      );
+    });
+  });
 });
