@@ -7,7 +7,7 @@ import { InMemoryUnitOfWork } from './in-memory-unit-of-work.js';
 const STREAM = 'orders-1';
 
 function snapshot(version: number, value: number): ISnapshot {
-  return { stream: STREAM, version, state: { value }, takenAt: new Date('2026-12-21T00:00:00Z') };
+  return { stream: STREAM, version, schemaVersion: 1, state: { value }, takenAt: new Date('2026-12-21T00:00:00Z') };
 }
 
 describe('InMemorySnapshotStore', () => {
@@ -28,7 +28,7 @@ describe('InMemorySnapshotStore', () => {
 
   it('keeps its own copy of the state, whoever changes the saved or the loaded one', async () => {
     const store = new InMemorySnapshotStore();
-    const saved = { stream: STREAM, version: 2, state: { items: [1, 2] }, takenAt: new Date('2026-12-21T00:00:00Z') };
+    const saved = { stream: STREAM, version: 2, schemaVersion: 1, state: { items: [1, 2] }, takenAt: new Date('2026-12-21T00:00:00Z') };
     await store.save(saved);
 
     saved.state.items.push(3);

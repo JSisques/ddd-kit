@@ -4,12 +4,14 @@ import { EventSourcedAggregateRoot } from '../../domain/aggregate-root/event-sou
 import type { DomainEvent } from '../../domain/events/domain-event.js';
 import type { IEventStore } from '../../domain/events/event-store.js';
 import type { ISnapshotPolicy } from '../../domain/events/snapshot-policy.js';
-import type { ISnapshotStore } from '../../domain/events/snapshot-store.js';
+import type { ISnapshot, ISnapshotStore } from '../../domain/events/snapshot-store.js';
 import type { IWriteRepository } from '../../domain/repositories/write.repository.js';
 import type { ValueObject } from '../../domain/value-objects/value-object.js';
 import { SystemClock } from '../clock/system-clock.js';
 import { stampEventEnvelopes } from '../execution-context/stamp-event-envelopes.js';
 import { storageKey } from '../repositories/storage-key.js';
+
+const DEFAULT_SNAPSHOT_SCHEMA_VERSION = 1;
 
 /**
  * The snapshot wiring of the repository ([ADR-0015](../../../docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)),
@@ -22,6 +24,12 @@ export interface ISnapshotOptions<TAggregate> {
   store: ISnapshotStore;
   /** Decides when `save` takes a snapshot, from the events recorded since the last snapshot. */
   policy: ISnapshotPolicy;
+  /**
+   * Version of the shape `serialize` writes and `restore` reads. Raise it whenever that shape changes:
+   * a stored snapshot with another version is ignored, so the aggregate loads by full replay and a
+   * later save replaces the snapshot. Defaults to 1.
+   */
+  schemaVersion?: number;
   /** Flattens the aggregate's state into the shape the snapshot stores. */
   serialize(aggregate: TAggregate): unknown;
   /** Restores a stored state into an aggregate built by `create`, before replaying the later events. */
@@ -86,7 +94,8 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
  * replays only the events after it (`read` is inclusive, so from `version + 1`), and `save` takes a
  * snapshot per the policy after a successful append. Snapshots only skip replay: the event store
  * stays the source of truth, and the expected version stays correct because the rehydrated
- * aggregate carries the snapshot's version. When the snapshot cannot be loaded or restored, `findById`
+ * aggregate carries the snapshot's version. A snapshot
+ * with another `schemaVersion` is ignored. When the snapshot cannot be loaded or restored, `findById`
  * reports the error to `snapshot.onSnapshotError` and replays the whole stream. On `save`, the snapshot step is best-effort: it runs after the
  * events are durable, so any failure in it (`serialize`, the store's load or save) is swallowed and
  * never turns the committed save into a reported failure — the events stay the source of truth and
@@ -144,7 +153,7 @@ export class EventSourcedRepository<
       return null;
     }
     try {
-      const snapshot = await snapshots.store.load(stream);
+      const snapshot = await loadCurrentSnapshot(snapshots, stream);
       if (snapshot === null) {
         return null;
       }
@@ -172,7 +181,7 @@ export class EventSourcedRepository<
       return;
     }
     try {
-      const last = await snapshots.store.load(stream);
+      const last = await loadCurrentSnapshot(snapshots, stream);
       if (aggregate.peekDomainEvents().length > 0) {
         // The state already includes events that are not stored; a later save takes the snapshot.
         return;
@@ -184,6 +193,7 @@ export class EventSourcedRepository<
       await snapshots.store.save({
         stream,
         version: aggregate.version,
+        schemaVersion: schemaVersionOf(snapshots),
         state: snapshots.serialize(aggregate),
         takenAt: (snapshots.clock ?? new SystemClock()).now(),
       });
@@ -196,6 +206,19 @@ export class EventSourcedRepository<
   async delete(): Promise<void> {
     throw new Error('EventSourcedRepository does not support delete: the event store has no delete operation');
   }
+}
+
+function schemaVersionOf<TAggregate>(snapshots: ISnapshotOptions<TAggregate>): number {
+  return snapshots.schemaVersion ?? DEFAULT_SNAPSHOT_SCHEMA_VERSION;
+}
+
+/** The latest snapshot of the stream, or null when there is none or its state has another shape. */
+async function loadCurrentSnapshot<TAggregate>(
+  snapshots: ISnapshotOptions<TAggregate>,
+  stream: string,
+): Promise<ISnapshot | null> {
+  const snapshot = await snapshots.store.load(stream);
+  return snapshot?.schemaVersion === schemaVersionOf(snapshots) ? snapshot : null;
 }
 
 function reportSnapshotError<TAggregate>(snapshots: ISnapshotOptions<TAggregate>, error: unknown): void {

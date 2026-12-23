@@ -39,6 +39,7 @@ classDiagram
     class ISnapshot {
         stream
         version
+        schemaVersion
         state
         takenAt
     }
@@ -89,7 +90,7 @@ each save stores `version + 1` once, so every event recorded before one save car
 | State-stored aggregate | `snapshot`, `version` | `snapshot` is whatever `toSnapshot` returns, kept as is. Each save stores `version + 1` |
 | Stream | Events in append order | Stream version is the last event's `aggregateVersion`, or 0 |
 | `IStoredEvent` | `event`, `position` | `position` is monotonic across streams and greater than 0, starting at 1 in `InMemoryEventStore` |
-| `ISnapshot` | `stream`, `version`, `state`, `takenAt` | One per stream. `state` comes from the repository's `serialize` and must be plain data: `InMemorySnapshotStore` copies it with `structuredClone` on save and on load. Replay resumes at `version + 1` |
+| `ISnapshot` | `stream`, `version`, `schemaVersion`, `state`, `takenAt` | One per stream. `schemaVersion` is the version of the shape of `state`, from the `snapshot.schemaVersion` option (1 by default). `state` comes from the repository's `serialize` and must be plain data: `InMemorySnapshotStore` copies it with `structuredClone` on save and on load. Replay resumes at `version + 1` |
 
 Keys come from `storageKey(id)` (`src/infrastructure/repositories/storage-key.ts`): the type and value of a
 primitive, or the sorted entries of an object. `EventSourcedRepository` names streams and snapshots
