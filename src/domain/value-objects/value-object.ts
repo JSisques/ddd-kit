@@ -29,6 +29,10 @@ const primitivesEqual = (a: ValueObjectPrimitives, b: ValueObjectPrimitives): bo
  * Base for every value object. `validate()` is mandatory and runs on construction,
  * after `_value` and `options` are set, so it can read both.
  *
+ * It runs inside `super()`, before the fields of the subclass get their values. A field such as `max = 3` is
+ * still `undefined` there, so a check against it lets anything through. Put the rules in the options or in
+ * `static` members.
+ *
  * TypeScript compares types by structure, so two subclasses with the same members are the same type: an
  * `OrderId` accepts a `UserId`. Give each one a brand to keep them apart; it has no runtime cost:
  *
@@ -42,7 +46,8 @@ export abstract class ValueObject<TValue, TOptions = undefined> {
   protected readonly _value: TValue;
   protected readonly options: TOptions;
 
-  constructor(value: TValue, options?: TOptions) {
+  /** The options are required unless `TOptions` includes `undefined`, as it does by default. */
+  constructor(value: TValue, ...[options]: undefined extends TOptions ? [options?: TOptions] : [options: TOptions]) {
     this._value = value;
     this.options = options as TOptions;
     this.validate();

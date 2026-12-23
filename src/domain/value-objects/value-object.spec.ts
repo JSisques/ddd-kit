@@ -95,6 +95,45 @@ describe('ValueObject with composite primitives', () => {
   });
 });
 
+describe('ValueObject options', () => {
+  interface IMaxOptions {
+    max: number;
+  }
+
+  it('does not compile when a subclass omits options that its type requires', () => {
+    class Forgetful extends ValueObject<string, IMaxOptions> {
+      constructor(value: string) {
+        // @ts-expect-error the options are required
+        super(value);
+      }
+
+      protected validate(): void {}
+
+      toPrimitives(): string {
+        return this._value;
+      }
+    }
+
+    expect(new Forgetful('a').toPrimitives()).toBe('a');
+  });
+
+  it('lets a subclass omit options whose type includes undefined', () => {
+    class Lenient extends ValueObject<string, IMaxOptions | undefined> {
+      protected validate(): void {
+        if (this.options !== undefined && this._value.length > this.options.max) throw new Error('too long');
+      }
+
+      toPrimitives(): string {
+        return this._value;
+      }
+    }
+
+    expect(new Lenient('abc').toPrimitives()).toBe('abc');
+    expect(new Lenient('abc', { max: 3 }).toPrimitives()).toBe('abc');
+    expect(() => new Lenient('abcd', { max: 3 })).toThrow('too long');
+  });
+});
+
 describe('ValueObject', () => {
   it('runs validate() on construction', () => {
     validations = 0;
