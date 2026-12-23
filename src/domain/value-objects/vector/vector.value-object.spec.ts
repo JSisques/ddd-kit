@@ -167,4 +167,14 @@ describe('VectorValueObject', () => {
     expect(vector.equals(new VectorValueObject([3, 2, 1]))).toBe(false);
     expect(vector.equals(new VectorValueObject([1, 2]))).toBe(false);
   });
+
+  it('limits the cosine similarity to [-1, 1], where rounding would pass it', () => {
+    // Without the limit these give 1.0000000000000002 and -1.0000000000000002.
+    const vector = new VectorValueObject([0.1, 0.6]);
+    const opposite = new VectorValueObject(vector.value.map((component) => -component));
+
+    expect(vector.cosineSimilarity(vector)).toBe(1);
+    expect(vector.cosineSimilarity(opposite)).toBe(-1);
+    expect(Math.acos(vector.cosineSimilarity(vector))).toBe(0);
+  });
 });
