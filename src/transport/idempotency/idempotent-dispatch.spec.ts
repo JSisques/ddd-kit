@@ -7,23 +7,26 @@ import { dispatchIdempotently, type IIdempotencyScope, type RequestHeaders } fro
 
 /** Minimal in-memory inbox: transport may not import infrastructure, so the spec keeps its own. */
 class FakeInbox implements IInbox {
-  readonly claimed = new Set<string>();
+  readonly claimed = new Map<string, string>();
+  private claims = 0;
   readonly processed = new Map<string, unknown>();
 
   async claim(id: string): Promise<InboxClaim> {
     if (this.processed.has(id)) return { status: 'processed', value: this.processed.get(id) };
     if (this.claimed.has(id)) return { status: 'in-progress' };
-    this.claimed.add(id);
-    return { status: 'claimed' };
+    const token = `token-${++this.claims}`;
+    this.claimed.set(id, token);
+    return { status: 'claimed', token };
   }
 
-  async complete(id: string, value?: unknown): Promise<void> {
+  async complete(id: string, token: string, value?: unknown): Promise<void> {
+    if (this.claimed.get(id) !== token) return;
     this.claimed.delete(id);
     this.processed.set(id, value);
   }
 
-  async release(id: string): Promise<void> {
-    this.claimed.delete(id);
+  async release(id: string, token: string): Promise<void> {
+    if (this.claimed.get(id) === token) this.claimed.delete(id);
   }
 }
 
@@ -137,7 +140,7 @@ describe('dispatchIdempotently', () => {
   it('runs a command whose key equals an event id already in the inbox', async () => {
     const inbox = new FakeInbox();
     const eventId = '0194a4a4-0000-7000-8000-000000000000';
-    await inbox.complete(eventId);
+    inbox.processed.set(eventId, undefined);
     const dispatch = vi.fn(async () => 'order-1');
 
     const result = await run({ 'Idempotency-Key': eventId }, inbox, dispatch);
@@ -219,7 +222,9 @@ describe('dispatchIdempotently', () => {
   it('returns the original result on a replay, also after the inbox serialized it', async () => {
     const inbox = new FakeInbox();
     const complete = inbox.complete.bind(inbox);
-    vi.spyOn(inbox, 'complete').mockImplementation((id, value) => complete(id, JSON.parse(JSON.stringify(value))));
+    vi.spyOn(inbox, 'complete').mockImplementation((id, token, value) =>
+      complete(id, token, JSON.parse(JSON.stringify(value))),
+    );
     const dispatch = vi.fn(async () => ({ orderId: 'order-1', lines: 2 }));
 
     await run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch);
