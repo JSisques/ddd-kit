@@ -20,9 +20,8 @@ export type InboxReleaseErrorHandler = (error: unknown, id: string) => void;
  * [ADR-0024](../../../docs/decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)): delivery
  * across the boundary is at least once and clients repeat requests, sometimes at the same time. A
  * caller claims the id, does the work and then completes the claim, or releases it when the work
- * failed. It stores ids and
- * the value each was completed with — no pruning or capacity semantics are specified, and a value is kept
- * as long as its id.
+ * failed. It stores ids and the value each was completed with, and keeps a value as long as its id. It
+ * deletes neither: that is {@link IInboxPruner}, a port of its own.
  *
  * An adapter must let the claim of a crashed process expire, because nothing else completes or
  * releases it and the message would never run. A processed id does not expire with it.
@@ -50,4 +49,20 @@ export interface IInbox {
    * one of the current claim, in one atomic step, nor to a processed id.
    */
   release(id: string, token: string): Promise<void>;
+}
+
+/**
+ * Port that deletes old processed ids, so the inbox does not grow with every message. The application
+ * decides how long to keep them and when to prune: the kit schedules nothing.
+ *
+ * A deleted id can be claimed again, so its message runs again if it arrives. Keep the ids for longer
+ * than the broker can redeliver a message, and than a client can repeat an idempotency key when the
+ * inbox stores those too.
+ */
+export interface IInboxPruner {
+  /**
+   * Deletes the ids processed before `processedBefore`, with their values, and returns how many. An id
+   * processed exactly then stays. Never touches a claim in progress, whatever its age.
+   */
+  prune(processedBefore: Date): Promise<number>;
 }

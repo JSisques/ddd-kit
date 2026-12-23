@@ -236,6 +236,21 @@ If the handler fails and `release` fails too, the caller gets the error of the h
 Pass `{ onReleaseError: (error, id) => … }` as the last argument of the middleware or the pipeline, or as an
 option of `dispatchIdempotently`, to log it.
 
+### Pruning the inbox
+
+The inbox grows with every message. `IInboxPruner.prune(processedBefore)` deletes the ids processed before that
+date, with their values, and returns how many. It never touches a claim in progress. The kit schedules nothing:
+the application decides how long to keep the ids and when to prune.
+
+```ts
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000; // longer than the broker can redeliver
+await inbox.prune(new Date(clock.now().getTime() - KEEP_MS));
+```
+
+A deleted id can be claimed again, so its message runs again if it arrives. Keep the ids for longer than the
+broker can redeliver a message. If the inbox also serves `dispatchIdempotently`, keep them for longer than a
+client can repeat a request too.
+
 ## Consumer pipeline
 
 `new MessageConsumerPipeline(consumer, inbox, retryPolicy, deadLetterQueue)` wraps any `IMessageConsumer`. The

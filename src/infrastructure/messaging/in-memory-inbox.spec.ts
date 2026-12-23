@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
-import type { IInbox } from '../../application/messages/inbox.js';
+import type { IClock } from '../../application/clock/clock.js';
+import type { IInbox, IInboxPruner } from '../../application/messages/inbox.js';
 import { InMemoryInbox } from './in-memory-inbox.js';
 
 const EVENT_ID = '0194a4a4-0000-7000-8000-000000000000';
 const OTHER_EVENT_ID = '0194a4a4-0000-7000-8000-000000000001';
 
-// Compile-time conformance: the in-memory adapter implements its port.
-const inbox: IInbox = new InMemoryInbox();
+// Compile-time conformance: the in-memory adapter implements its ports.
+const inbox: IInbox & IInboxPruner = new InMemoryInbox();
+
+class AdvanceableClock implements IClock {
+  constructor(private current: Date) {}
+
+  now(): Date {
+    return new Date(this.current);
+  }
+
+  set(value: Date): void {
+    this.current = value;
+  }
+}
 
 /** Claims `id`, which must be free, and returns the token of the claim. */
 async function claimToken(target: IInbox, id: string): Promise<string> {
@@ -115,5 +128,56 @@ describe('InMemoryInbox', () => {
     await fresh.claim(EVENT_ID);
 
     await expect(fresh.claim(OTHER_EVENT_ID)).resolves.toEqual({ status: 'claimed', token: expect.any(String) });
+  });
+
+  describe('prune', () => {
+    const CUTOFF = new Date('2026-12-24T10:00:00.000Z');
+    const BEFORE_CUTOFF = new Date('2026-12-24T09:59:59.999Z');
+
+    it('deletes the ids processed before the date with their values, and returns how many', async () => {
+      const clock = new AdvanceableClock(BEFORE_CUTOFF);
+      const fresh = new InMemoryInbox(clock);
+      await fresh.complete(EVENT_ID, await claimToken(fresh, EVENT_ID), 'old');
+      await fresh.complete(OTHER_EVENT_ID, await claimToken(fresh, OTHER_EVENT_ID), 'old too');
+
+      await expect(fresh.prune(CUTOFF)).resolves.toBe(2);
+      await expect(fresh.prune(CUTOFF)).resolves.toBe(0);
+
+      // Claimable again, and the value of the deleted run does not come back.
+      await fresh.complete(EVENT_ID, await claimToken(fresh, EVENT_ID));
+      await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'processed', value: undefined });
+    });
+
+    it('keeps an id processed exactly at the date, counting from complete and not from claim', async () => {
+      const clock = new AdvanceableClock(BEFORE_CUTOFF);
+      const fresh = new InMemoryInbox(clock);
+      const token = await claimToken(fresh, EVENT_ID);
+      clock.set(CUTOFF);
+      await fresh.complete(EVENT_ID, token, 'kept');
+
+      await expect(fresh.prune(CUTOFF)).resolves.toBe(0);
+
+      await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'processed', value: 'kept' });
+    });
+
+    it('never touches a claim in progress, whatever its age', async () => {
+      const fresh = new InMemoryInbox(new AdvanceableClock(new Date(0)));
+      const token = await claimToken(fresh, EVENT_ID);
+
+      await expect(fresh.prune(CUTOFF)).resolves.toBe(0);
+
+      await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'in-progress' });
+      await fresh.complete(EVENT_ID, token, 'done');
+      await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'processed', value: 'done' });
+    });
+
+    it('uses the system clock by default', async () => {
+      const fresh = new InMemoryInbox();
+      const start = new Date();
+      await fresh.complete(EVENT_ID, await claimToken(fresh, EVENT_ID));
+
+      await expect(fresh.prune(start)).resolves.toBe(0);
+      await expect(fresh.prune(new Date(Date.now() + 1))).resolves.toBe(1);
+    });
   });
 });
