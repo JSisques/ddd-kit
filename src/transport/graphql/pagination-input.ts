@@ -12,7 +12,12 @@ export interface IGraphQLPaginationInput {
 /** The page size options of `parseCriteria`. With `defaultPageSize`, every query is paginated. */
 export type GraphQLPaginationOptions = Pick<IParseCriteriaOptions, 'defaultPageSize' | 'maxPageSize'>;
 
-const isPositiveInteger = (value: number): boolean => Number.isInteger(value) && value >= 1;
+/** What is wrong with a page or a page size, or `undefined`. `Criteria` accepts only safe integers. */
+const problemOf = (value: number, max = Infinity): string | undefined => {
+  if (!Number.isInteger(value) || value < 1) return `"${value}" is not a positive integer`;
+  if (!Number.isSafeInteger(value)) return 'too large';
+  return value > max ? `must be at most ${max}` : undefined;
+};
 
 /**
  * Turns the pagination arguments of a GraphQL query into the kit's `IPagination`, with the rules
@@ -27,16 +32,10 @@ export function toPagination(input: IGraphQLPaginationInput, options: GraphQLPag
   const pageSize = input.pageSize ?? options.defaultPageSize;
   if (page === undefined && pageSize === undefined) return null;
   const issues: IRequestIssue[] = [];
-  if (page !== undefined && !isPositiveInteger(page)) {
-    issues.push({ parameter: 'page', detail: `"${page}" is not a positive integer` });
-  }
-  if (pageSize === undefined) {
-    issues.push({ parameter: 'pageSize', detail: 'required with page' });
-  } else if (!isPositiveInteger(pageSize)) {
-    issues.push({ parameter: 'pageSize', detail: `"${pageSize}" is not a positive integer` });
-  } else if (options.maxPageSize !== undefined && pageSize > options.maxPageSize) {
-    issues.push({ parameter: 'pageSize', detail: `must be at most ${options.maxPageSize}` });
-  }
+  const pageProblem = page === undefined ? undefined : problemOf(page);
+  if (pageProblem !== undefined) issues.push({ parameter: 'page', detail: pageProblem });
+  const pageSizeProblem = pageSize === undefined ? 'required with page' : problemOf(pageSize, options.maxPageSize);
+  if (pageSizeProblem !== undefined) issues.push({ parameter: 'pageSize', detail: pageSizeProblem });
   if (issues.length > 0) throw new InvalidRequestException(issues);
   // No issue means there is a `pageSize`, given or by default.
   return { page: page ?? 1, pageSize: pageSize as number };
