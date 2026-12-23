@@ -68,4 +68,13 @@ describe('UuidValueObject', () => {
     expect(new UuidValueObject(UUID_V4).equals(new UuidValueObject(UUID_V4))).toBe(true);
     expect(new UuidValueObject(UUID_V4).equals(new UuidValueObject(UUID_V7))).toBe(false);
   });
+
+  it('stores the value in lowercase, so the case does not change the identity', () => {
+    const id = '0191d2f0-7c1b-7abc-8def-0123456789ab';
+    const upper = new UuidValueObject(id.toUpperCase());
+
+    expect(upper.value).toBe(id);
+    expect(upper.toPrimitives()).toBe(id);
+    expect(upper.equals(new UuidValueObject(id))).toBe(true);
+  });
 });
