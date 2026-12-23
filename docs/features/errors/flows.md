@@ -134,7 +134,7 @@ sequenceDiagram
         else anything thrown
             R-->>B: error
             B->>B: toMcpErrorResult(error, statuses)
-            B-->>C: isError true, code, status, message
+            B-->>C: isError true, code, status, message (errors too for an invalid request)
         end
     end
 ```

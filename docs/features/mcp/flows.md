@@ -29,7 +29,7 @@ sequenceDiagram
         R-->>B: true
         B->>R: dispatch(name, arguments)
         R->>T: createMessage(arguments)
-        T-->>R: command or query
+        T-->>R: command or query, or a promise of it
         R->>Bus: dispatch or ask
         alt success
             Bus-->>R: result

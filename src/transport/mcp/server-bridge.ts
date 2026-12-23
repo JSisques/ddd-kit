@@ -12,7 +12,7 @@ import type { McpToolRegistry } from './tool-registry.js';
 
 /**
  * Registers every tool of `registry` on the MCP SDK `server`: `tools/list` advertises each tool's
- * name and description, and `tools/call` hands the request arguments to the registry, which
+ * name, description and input schema, and `tools/call` hands the request arguments to the registry, which
  * dispatches the command or query through the buses and returns the serialized result as text
  * content. Build the `server` with the `tools` capability.
  *
@@ -32,8 +32,8 @@ export function registerMcpTools(
     tools: registry.list().map((tool) => ({
       name: tool.name,
       description: tool.description,
-      // The tool builds its message from the raw input, so the advertised schema accepts any object.
-      inputSchema: { type: 'object' as const },
+      // The tool builds its message from the raw input, so without a schema of its own any object is accepted.
+      inputSchema: tool.inputSchema ?? { type: 'object' as const },
     })),
   }));
   server.setRequestHandler(CallToolRequestSchema, async (request) => {

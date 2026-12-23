@@ -213,14 +213,17 @@ The MCP SDK is an optional peer dependency: importing the package root or any ot
 ```ts
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { McpToolRegistry, registerMcpTools } from '@jsisques/ddd-kit/mcp';
-import { ErrorStatusRegistry } from '@jsisques/ddd-kit/transport';
+import { ErrorStatusRegistry, validateInput } from '@jsisques/ddd-kit/transport';
 
 const registry = new McpToolRegistry(commandBus, queryBus);
 
 registry.register<string>({
   name: 'place-order',
   description: 'Places an order',
-  createMessage: (input) => new PlaceOrder((input as { sku: string }).sku),
+  // Optional, sent in tools/list so the model knows the arguments. The kit does not validate against it.
+  inputSchema: { type: 'object', properties: { sku: { type: 'string' } }, required: ['sku'] },
+  // May be async: invalid input fails the call with INVALID_REQUEST and nothing is dispatched.
+  createMessage: async (input) => new PlaceOrder((await validateInput(placeOrderSchema, input)).sku),
 });
 
 const server = new Server({ name: 'shop', version: '1.0.0' }, { capabilities: { tools: {} } });
@@ -228,7 +231,7 @@ const statuses = new ErrorStatusRegistry({ OUT_OF_STOCK: 409 }); // the codes of
 registerMcpTools(registry, server, statuses);
 ```
 
-A tool that fails answers a result with `isError: true` whose text is the JSON of `{ code, status, message }`. The status comes from the `ErrorStatusRegistry`, which is optional and defaults to the kit's own codes: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. An unregistered code counts as 500. An unknown tool is a request error, `-32602`.
+A tool that fails answers a result with `isError: true` whose text is the JSON of `{ code, status, message }`. The status comes from the `ErrorStatusRegistry`, which is optional and defaults to the kit's own codes: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. Below 500 an `InvalidRequestException` adds its issues as `errors`, the member `toProblemDetails` uses, so the model knows which argument to correct. An unregistered code counts as 500. An unknown tool is a request error, `-32602`.
 
 ## GraphQL
 
