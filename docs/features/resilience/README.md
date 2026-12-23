@@ -97,9 +97,9 @@ with that signal's reason; if it was already aborted, the work does not run.
 - Both responses answer 200 when healthy and 503 when unhealthy. Liveness sends the status only. Readiness also
   sends the `status` and `details` of every indicator, and nothing else of the report: a thrown error never
   reaches the body. The `details` an indicator returns on purpose are sent as they are.
+- Liveness needs its own aggregator, only with indicators of the process itself. An orchestrator such as Kubernetes
   restarts what fails its liveness probe, so with the report of readiness an outage of the database would restart
   every instance.
-
 
 ## Depends on / used by
 
