@@ -346,27 +346,37 @@ describe('repositories in a unit of work', () => {
     expect((await sourced.findById(id()))?.value).toBe(1);
   });
 
-  it('stages a delete and publishes nothing for it', async () => {
-    const { unitOfWork, stored } = setup();
+  it('stages a delete and publishes its events only after the commit', async () => {
+    const { unitOfWork, published, stored } = setup();
     await stored.save(total(1));
+    const load = async (): Promise<Total> => (await stored.findById(id())) as Total;
 
     await expect(
       unitOfWork.run(async () => {
-        await stored.delete(id());
+        const loaded = await load();
+        loaded.add(5);
+        await stored.delete(loaded);
         await expect(stored.findById(id())).resolves.toBeNull();
         throw failure;
       }),
     ).rejects.toBe(failure);
     expect((await stored.findById(id()))?.value).toBe(1);
+    expect(published).toEqual([1]);
 
     await unitOfWork.run(async () => {
-      await stored.delete(id());
+      await stored.delete(await load());
       await stored.save(total(3));
     });
     expect((await stored.findById(id()))?.value).toBe(3);
 
-    await unitOfWork.run(() => stored.delete(id()));
+    await unitOfWork.run(async () => {
+      const loaded = await load();
+      loaded.add(4);
+      await stored.delete(loaded);
+      expect(published).toEqual([1, 3]);
+    });
     await expect(stored.findById(id())).resolves.toBeNull();
+    expect(published).toEqual([1, 3, 4]);
   });
 
   it('rejects a staged delete when another write got there first', async () => {
@@ -376,7 +386,7 @@ describe('repositories in a unit of work', () => {
     const release = deferred();
 
     const late = unitOfWork.run(async () => {
-      await stored.delete(id());
+      await stored.delete((await stored.findById(id())) as Total);
       staged.resolve();
       await release.promise;
     });

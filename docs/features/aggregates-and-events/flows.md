@@ -46,6 +46,8 @@ This is the flow without a unit of work, or outside a run. Inside a run of its `
 version, stages the snapshot and clears the events. The outermost run stores it at commit and publishes
 afterwards: see [Run a command in a unit of work](#run-a-command-in-a-unit-of-work).
 
+`delete(aggregate)` follows the same flow, but removes the aggregate and sets the instance back to version 0.
+
 The instance takes the stored version, so it can be changed and saved again without a reload.
 
 If the publish fails, see [how to recover the events](README.md#when-a-publish-fails-after-a-save).

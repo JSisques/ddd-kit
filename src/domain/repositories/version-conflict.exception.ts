@@ -1,7 +1,7 @@
 import { DomainException } from '../value-objects/domain.exception.js';
 
 /**
- * Part of the `IWriteRepository` contract: the aggregate being saved was loaded at a version that is
+ * Part of the `IWriteRepository` and `IDeleteRepository` contracts: the aggregate being saved or deleted was loaded at a version that is
  * no longer the stored one, so another save got there first. The caller reloads and retries, or gives up.
  *
  * The exception is also thrown by the event store port (`IEventStore.append` in

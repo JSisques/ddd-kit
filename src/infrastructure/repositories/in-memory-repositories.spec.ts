@@ -268,15 +268,76 @@ describe('InMemoryWriteRepository', () => {
     });
   });
 
-  it('deletes by id and keeps the others', async () => {
+  it('deletes the aggregate and keeps the others', async () => {
     const { repository } = setup();
-    await repository.save(new Counter(new UuidValueObject(ID_A), 1));
+    const counter = new Counter(new UuidValueObject(ID_A), 1);
+    await repository.save(counter);
     await repository.save(new Counter(new UuidValueObject(ID_B), 2));
 
-    await repository.delete(new UuidValueObject(ID_A));
+    await repository.delete(counter);
 
     await expect(repository.findById(new UuidValueObject(ID_A))).resolves.toBeNull();
     expect((await repository.findById(new UuidValueObject(ID_B)))?.value).toBe(2);
+  });
+
+  it('refuses to delete from a stale copy, and keeps the newer aggregate and the recorded events', async () => {
+    const { repository, published } = setup();
+    await repository.save(new Counter(new UuidValueObject(ID_A), 1));
+    const stale = (await repository.findById(new UuidValueObject(ID_A))) as Counter;
+    const newer = (await repository.findById(new UuidValueObject(ID_A))) as Counter;
+    await repository.save(newer);
+    stale.increment();
+
+    await expect(repository.delete(stale)).rejects.toMatchObject({
+      code: 'VERSION_CONFLICT',
+      storedVersion: 2,
+      attemptedVersion: 1,
+    });
+
+    expect(await repository.findById(new UuidValueObject(ID_A))).toMatchObject({ value: 1, version: 2 });
+    expect(stale.peekDomainEvents()).toHaveLength(1);
+    expect(published).toEqual([]);
+  });
+
+  it('publishes the events recorded before a delete, stamped with the handled message, then clears them', async () => {
+    const { repository, published } = setupEventsCapture();
+    const counter = new Counter(new UuidValueObject(ID_A), 1);
+    await repository.save(counter);
+    counter.increment();
+    const context = { correlationId: 'corr-1', causationId: null, userId: null, tenantId: null };
+
+    await runWithMessage({ context, messageId: 'message-1' }, () => repository.delete(counter));
+
+    expect(published).toHaveLength(1);
+    expect(published[0]).toMatchObject({ value: 2, correlationId: 'corr-1', causationId: 'message-1' });
+    expect(counter.peekDomainEvents()).toEqual([]);
+  });
+
+  it('publishes the events again when the same instance is deleted after a failed publish', async () => {
+    const eventBus = new InMemoryEventBus();
+    const delivered: number[] = [];
+    let brokerDown = true;
+    eventBus.subscribe(CounterIncremented, {
+      handle: async (event) => {
+        if (brokerDown) throw new Error('publish failed');
+        delivered.push(event.value);
+      },
+    });
+    const repository = new InMemoryWriteRepository<UuidValueObject, Counter, ICounterSnapshot>({
+      eventBus,
+      toSnapshot: (counter) => ({ id: counter.id.value, value: counter.value }),
+      fromSnapshot: (snapshot, version) => new Counter(new UuidValueObject(snapshot.id), snapshot.value, version),
+    });
+    const counter = new Counter(new UuidValueObject(ID_A), 1);
+    await repository.save(counter);
+    counter.increment();
+
+    await expect(repository.delete(counter)).rejects.toThrow('publish failed');
+    await expect(repository.findById(new UuidValueObject(ID_A))).resolves.toBeNull();
+    brokerDown = false;
+    await repository.delete(counter);
+
+    expect(delivered).toEqual([2]);
   });
 
   it('stamps the recorded events with the ambient context while a message is handled', async () => {

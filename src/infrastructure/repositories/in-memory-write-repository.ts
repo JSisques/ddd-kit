@@ -2,6 +2,7 @@ import type { IEventBus } from '../../application/events/event-bus.js';
 import { currentHandledMessage, runWithMessage } from '../../application/execution-context/execution-context-store.js';
 import { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
+import type { IDeleteRepository } from '../../domain/repositories/delete.repository.js';
 import type { IWriteRepository } from '../../domain/repositories/write.repository.js';
 import type { ValueObject } from '../../domain/value-objects/value-object.js';
 import { stampEventEnvelopes } from '../execution-context/stamp-event-envelopes.js';
@@ -47,6 +48,9 @@ interface IStagedWrite<TSnapshot> {
  * must not be lost go through the outbox, inside the unit of work. A real repository must behave the
  * same on version conflicts.
  *
+ * `delete` checks the version and publishes the recorded events in the same way. The instance goes back
+ * to version 0, the one of an id never stored, so after a failed publish it can be deleted again.
+ *
  * With a `unitOfWork`, a `save` or `delete` made inside a run is applied when the outermost run
  * commits, and until then only that run finds it. The state is captured and the events are stamped
  * and cleared from the aggregate at `save`; they are published after the commit, in the context of
@@ -59,12 +63,32 @@ export class InMemoryWriteRepository<
   TId extends ValueObject<unknown, unknown>,
   TAggregate extends AggregateRoot<TId>,
   TSnapshot,
-> implements IWriteRepository<TId, TAggregate> {
+> implements IWriteRepository<TId, TAggregate>, IDeleteRepository<TId, TAggregate> {
   private readonly stored = new Map<string, IStored<TSnapshot>>();
 
   constructor(private readonly options: IInMemoryWriteRepositoryOptions<TAggregate, TSnapshot>) {}
 
   async save(aggregate: TAggregate): Promise<void> {
+    await this.write(aggregate, (storedVersion) => ({
+      snapshot: this.options.toSnapshot(aggregate),
+      version: storedVersion + 1,
+    }));
+  }
+
+  async delete(aggregate: TAggregate): Promise<void> {
+    await this.write(aggregate, () => undefined);
+  }
+
+  async findById(id: TId): Promise<TAggregate | null> {
+    const stored = this.current(storageKey(id), this.options.unitOfWork?.pendingChanges());
+    return stored === undefined ? null : this.options.fromSnapshot(stored.snapshot, stored.version);
+  }
+
+  /** Checks the version, leaves what `nextOf` returns stored (undefined deletes) and publishes the events. */
+  private async write(
+    aggregate: TAggregate,
+    nextOf: (storedVersion: number) => IStored<TSnapshot> | undefined,
+  ): Promise<void> {
     const key = storageKey(aggregate.id);
     const { unitOfWork, eventBus } = this.options;
     const pending = unitOfWork?.pendingChanges();
@@ -72,13 +96,15 @@ export class InMemoryWriteRepository<
     if (aggregate.version !== storedVersion) {
       throw new VersionConflictException(key, storedVersion, aggregate.version);
     }
-    const next = { snapshot: this.options.toSnapshot(aggregate), version: storedVersion + 1 };
+    const write = { expectedVersion: storedVersion, next: nextOf(storedVersion) };
+    // Nothing stored counts as version 0, so a deleted aggregate goes back to it.
+    const nextVersion = write.next?.version ?? 0;
     const events = aggregate.peekDomainEvents();
     const handled = currentHandledMessage();
     stampEventEnvelopes(events, handled);
     if (unitOfWork === undefined || pending === undefined) {
-      this.stored.set(key, next);
-      AggregateRoot.restoreVersion(aggregate, next.version);
+      this.apply(key, write.next);
+      AggregateRoot.restoreVersion(aggregate, nextVersion);
       await eventBus.publish(events);
       aggregate.clearDomainEvents(events.length);
       return;
@@ -89,26 +115,14 @@ export class InMemoryWriteRepository<
         ? eventBus.publish(events)
         : runWithMessage(handled, () => eventBus.publish(events)));
     };
-    unitOfWork.registerChange({ ...this.stage(key, { expectedVersion: storedVersion, next }), afterCommit: publish });
-    AggregateRoot.restoreVersion(aggregate, next.version);
+    unitOfWork.registerChange({ ...this.stage(key, write), afterCommit: publish });
+    AggregateRoot.restoreVersion(aggregate, nextVersion);
     aggregate.clearDomainEvents();
   }
 
-  async findById(id: TId): Promise<TAggregate | null> {
-    const stored = this.current(storageKey(id), this.options.unitOfWork?.pendingChanges());
-    return stored === undefined ? null : this.options.fromSnapshot(stored.snapshot, stored.version);
-  }
-
-  async delete(id: TId): Promise<void> {
-    const key = storageKey(id);
-    const { unitOfWork } = this.options;
-    const pending = unitOfWork?.pendingChanges();
-    if (unitOfWork === undefined || pending === undefined) {
-      this.stored.delete(key);
-      return;
-    }
-    const expectedVersion = this.current(key, pending)?.version ?? 0;
-    unitOfWork.registerChange(this.stage(key, { expectedVersion, next: undefined }));
+  private apply(key: string, next: IStored<TSnapshot> | undefined): void {
+    if (next === undefined) this.stored.delete(key);
+    else this.stored.set(key, next);
   }
 
   /** What is stored under `key` as the running work sees it: its latest staged write wins. */
@@ -128,10 +142,7 @@ export class InMemoryWriteRepository<
           throw new VersionConflictException(key, storedVersion, write.expectedVersion);
         }
       },
-      commit: () => {
-        if (write.next === undefined) this.stored.delete(key);
-        else this.stored.set(key, write.next);
-      },
+      commit: () => this.apply(key, write.next),
     };
   }
 }

@@ -20,6 +20,7 @@ export * from './querying/paginated-result.js';
 export * from './querying/pagination/pagination.js';
 export * from './querying/sort/sort.js';
 export * from './querying/sort/sort-direction.constants.js';
+export * from './repositories/delete.repository.js';
 export * from './repositories/read.repository.js';
 export * from './repositories/version-conflict.exception.js';
 export * from './repositories/write.repository.js';
