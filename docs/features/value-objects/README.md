@@ -38,7 +38,7 @@ flowchart TB
 
 | Component | Responsibility | Code |
 |---|---|---|
-| `ValueObject<TValue, TOptions>` | Base class. Runs the subclass's `validate()` after setting the value and options, and compares by primitives | `src/domain/value-objects/value-object.ts` |
+| `ValueObject<TValue, TOptions>` | Base class. Runs the subclass's `validate()` after setting the value and options, and compares by primitives. The constructor requires the options unless `TOptions` includes `undefined`, as it does by default | `src/domain/value-objects/value-object.ts` |
 | Primitives | String, number, boolean, date, enum and UUID, configured with options | `src/domain/value-objects/{string,number,boolean,date,enum,uuid}` |
 | Web and files | Email, URL, slug, locale, timezone, IP, phone, phone code, file name, MIME type | `src/domain/value-objects/{email,url,slug,locale,timezone,ip,phone,phone-code,filename,mime-type}` |
 | Numbers and measures | Numeric range, dimensions, length unit, vector | `src/domain/value-objects/{numeric-range,dimensions,length-unit,vector}` |
@@ -48,6 +48,26 @@ flowchart TB
 | `generateUuidV7` | Time-ordered UUID (RFC 9562 v7). A function, not a value object | `src/domain/value-objects/uuid/generate-uuid-v7.ts` |
 
 `LengthUnitValueObject` extends `EnumValueObject`. Every other value object extends `ValueObject` directly.
+
+## Rules of a subclass
+
+`validate()` runs inside `super()`, before the fields of the subclass get their values. Put its rules in the options or
+in `static` members, never in instance fields:
+
+```ts
+class ShortName extends ValueObject<string> {
+  private static readonly MAX_LENGTH = 3;
+  // max = 3; is still undefined when validate() runs, so `length > this.max` would accept any text
+
+  protected validate(): void {
+    if (this._value.length > ShortName.MAX_LENGTH) throw new InvalidShortNameException();
+  }
+
+  toPrimitives(): string {
+    return this._value;
+  }
+}
+```
 
 ## Equality
 
