@@ -84,4 +84,20 @@ describe('HealthAggregator', () => {
         ]),
     ).toThrow('HealthAggregator: more than one indicator is named "db"');
   });
+
+  it.each([undefined, null, 'healthy', {}, { status: 'ok' }])(
+    'reports as unhealthy an indicator that resolves %j, which is not a result, and keeps the others',
+    async (invalid) => {
+      const aggregator = new HealthAggregator([
+        new FixedIndicator('queue', invalid as unknown as IHealthResult),
+        new FixedIndicator('database', { status: 'healthy' }),
+      ]);
+
+      const report = await aggregator.check();
+
+      expect(report.status).toBe('unhealthy');
+      expect(report.indicators).toEqual({ queue: { status: 'unhealthy' }, database: { status: 'healthy' } });
+      expect(report.errors).toEqual({ queue: new TypeError('HealthAggregator: "queue" did not return a health result') });
+    },
+  );
 });
