@@ -17,7 +17,8 @@ export interface ICache {
   /**
    * Stores `value` under `key` for `ttlMilliseconds`, replacing any previous value and restarting
    * the time to live. A non-positive `ttlMilliseconds` stores nothing and drops any value already
-   * stored under `key`: the value never becomes visible.
+   * stored under `key`: the value never becomes visible. Rejects, changing nothing, when
+   * `ttlMilliseconds` is not a finite number, because such an entry would never expire.
    */
   set<T>(key: string, value: T, ttlMilliseconds: number): Promise<void>;
 

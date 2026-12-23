@@ -254,6 +254,15 @@ describe('RetryPolicy', () => {
       );
     });
 
+    it('refuses a maxDelayMs above the longest delay a timer can hold, and accepts that delay', () => {
+      expect(() => new RetryPolicy({ maxAttempts: 2, baseDelayMs: 2 ** 31, maxDelayMs: 2 ** 31 })).toThrow(
+        'RetryPolicy requires maxDelayMs to be <= 2147483647',
+      );
+
+      const longest = new RetryPolicy({ maxAttempts: 2, baseDelayMs: 2 ** 31 - 1, maxDelayMs: 2 ** 31 - 1, ...NO_JITTER });
+      expect(longest.delayBefore(1)).toBe(2 ** 31 - 1);
+    });
+
     it('refuses a maxDelayMs below the baseDelayMs', () => {
       expect(
         () => new RetryPolicy({ ...valid, baseDelayMs: 100, maxDelayMs: 50 }),

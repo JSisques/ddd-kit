@@ -19,9 +19,10 @@ export abstract class EventSourcedAggregateRoot<TId extends ValueObject<unknown,
    * nothing is recorded and the version is untouched. The event must carry `this.version + 1` as
    * its `aggregateVersion`: the event store takes a stream's version from its last event, which
    * optimistic locking compares against on the next save. Any other version throws `RangeError`
-   * before anything changes.
+   * before anything changes. Protected, so application code changes the aggregate only through its
+   * business methods.
    */
-  apply(event: DomainEvent): void {
+  protected apply(event: DomainEvent): void {
     const nextVersion = this.version + 1;
     if (event.aggregateVersion !== nextVersion) {
       throw new RangeError(`Event aggregateVersion must be ${nextVersion}, got ${event.aggregateVersion}`);

@@ -77,4 +77,40 @@ describe('JsonMessageSerializer', () => {
 
     expect(() => serializer.deserialize('ORDER_SHIPPED', '{not json')).toThrow();
   });
+
+  it.each(['{}', '5', 'null', '[]', '"text"'])('throws on deserialize when the wire data is %s, not an event', (wire) => {
+    const { serializer } = serializerWithRegistry();
+
+    expect(() => serializer.deserialize('ORDER_SHIPPED', wire)).toThrow(TypeError);
+  });
+
+  it.each([
+    ['eventId', undefined],
+    ['eventId', ''],
+    ['eventId', 'not-a-uuid'],
+    ['eventId', null],
+    ['name', undefined],
+    ['version', undefined],
+    ['version', null],
+    ['version', 0],
+    ['version', '2'],
+    ['occurredAt', undefined],
+    ['occurredAt', null],
+    ['occurredAt', 0],
+    ['occurredAt', 'not a date'],
+  ])('throws on deserialize when %s is %j', (field, value) => {
+    const { serializer } = serializerWithRegistry();
+    const wire = JSON.stringify({ ...ORDER_SHIPPED, [field]: value });
+
+    expect(() => serializer.deserialize('ORDER_SHIPPED', wire)).toThrow(TypeError);
+  });
+
+  it('throws on deserialize when the event on the wire has another name', () => {
+    const { serializer } = serializerWithRegistry();
+    const wire = JSON.stringify({ ...ORDER_SHIPPED, name: 'OTHER' });
+
+    expect(() => serializer.deserialize('ORDER_SHIPPED', wire)).toThrow(
+      'JsonMessageSerializer: expected an event named "ORDER_SHIPPED", received "OTHER"',
+    );
+  });
 });

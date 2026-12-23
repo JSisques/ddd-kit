@@ -52,6 +52,17 @@ describe('Timeout option validation', () => {
     );
   });
 
+  it('rejects a timeoutMs above the longest delay a timer can hold, and accepts that delay', async () => {
+    expect(() => new Timeout({ timeoutMs: 2 ** 31 })).toThrowError('Timeout requires timeoutMs to be <= 2147483647');
+
+    const longest = new Timeout({ timeoutMs: 2 ** 31 - 1 });
+    const slowCall = async (): Promise<string> => {
+      await sleep(20);
+      return 'ok';
+    };
+    await expect(longest.execute(slowCall)).resolves.toBe('ok');
+  });
+
   it('rejects a signal option that is not an AbortSignal', () => {
     expect(() => new Timeout({ timeoutMs: 50, signal: {} as AbortSignal })).toThrowError(
       'Timeout requires signal to be an AbortSignal when provided',
