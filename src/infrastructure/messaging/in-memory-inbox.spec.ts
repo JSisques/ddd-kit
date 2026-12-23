@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import type { IClock } from '../../application/clock/clock.js';
-import type { IInbox, IInboxPruner } from '../../application/messages/inbox.js';
+import type { IInbox } from '../../application/messages/inbox.js';
 import { InMemoryInbox } from './in-memory-inbox.js';
 
 const EVENT_ID = '0194a4a4-0000-7000-8000-000000000000';
 const OTHER_EVENT_ID = '0194a4a4-0000-7000-8000-000000000001';
 
-// Compile-time conformance: the in-memory adapter implements its ports.
-const inbox: IInbox & IInboxPruner = new InMemoryInbox();
+// Compile-time conformance: the in-memory adapter implements its port.
+const inbox: IInbox = new InMemoryInbox();
 
 class AdvanceableClock implements IClock {
   constructor(private current: Date) {}

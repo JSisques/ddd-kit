@@ -238,7 +238,7 @@ option of `dispatchIdempotently`, to log it.
 
 ### Pruning the inbox
 
-The inbox grows with every message. `IInboxPruner.prune(processedBefore)` deletes the ids processed before that
+The inbox grows with every message. `IInbox.prune(processedBefore)` deletes the ids processed before that
 date, with their values, and returns how many. It never touches a claim in progress. The kit schedules nothing:
 the application decides how long to keep the ids and when to prune.
 

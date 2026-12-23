@@ -1,5 +1,5 @@
 import type { IClock } from '../../application/clock/clock.js';
-import type { IInbox, IInboxPruner, InboxClaim } from '../../application/messages/inbox.js';
+import type { IInbox, InboxClaim } from '../../application/messages/inbox.js';
 import { generateUuidV7 } from '../../domain/value-objects/uuid/generate-uuid-v7.js';
 import { SystemClock } from '../clock/system-clock.js';
 
@@ -10,7 +10,7 @@ interface IProcessedRecord {
 }
 
 /**
- * In-memory `IInbox` and `IInboxPruner` for tests and prototypes, in the same spirit as the other in-memory adapters:
+ * In-memory `IInbox` for tests and prototypes, in the same spirit as the other in-memory adapters:
  * one process, nothing survives a restart. That is also why its claims never expire: a crash takes
  * them with it.
  *
@@ -21,7 +21,7 @@ interface IProcessedRecord {
  * It grows with every distinct id it sees until someone calls {@link prune}. The time each id was
  * processed comes from the clock, the system one by default.
  */
-export class InMemoryInbox implements IInbox, IInboxPruner {
+export class InMemoryInbox implements IInbox {
   /** The token of the current claim of each id. */
   private readonly claimTokens = new Map<string, string>();
   private readonly processed = new Map<string, IProcessedRecord>();
