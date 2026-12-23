@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { generateIntegrationEvent, type IntegrationEvent } from '../../application/events/integration-event.js';
 import type { IMessageConsumer, MessageHandler } from '../../application/messages/message-consumer.js';
@@ -145,5 +145,43 @@ describe('InMemoryMessageConsumer', () => {
 
     expect(() => inMemory.register('ORDER_PLACED', handler)).not.toThrow();
     await expect(inMemory.deliver(integrationEvent('ORDER_PLACED'))).resolves.toBeUndefined();
+  });
+
+  it('wraps the handler with its middlewares: the first added is the outermost, and errors pass unchanged', async () => {
+    const inMemory = new InMemoryMessageConsumer();
+    const event = generateIntegrationEvent({ name: 'ORDER_PLACED', occurredAt: OCCURRED_AT, payload: {} });
+    const failure = new Error('handler failed');
+    const log: string[] = [];
+    for (const name of ['first', 'second']) {
+      inMemory.use({
+        handle: async (message, next) => {
+          expect(message).toBe(event);
+          log.push(`${name} in`);
+          try {
+            return await next();
+          } finally {
+            log.push(`${name} out`);
+          }
+        },
+      });
+    }
+    inMemory.register(event.name, () => {
+      log.push('handler');
+      throw failure;
+    });
+
+    await expect(inMemory.deliver(event)).rejects.toBe(failure);
+
+    expect(log).toEqual(['first in', 'second in', 'handler', 'second out', 'first out']);
+  });
+
+  it('does not run its middlewares for an event without a handler', async () => {
+    const inMemory = new InMemoryMessageConsumer();
+    const handle = vi.fn(async (_message: unknown, next: () => Promise<unknown>) => next());
+    inMemory.use({ handle });
+
+    await inMemory.deliver(generateIntegrationEvent({ name: 'UNKNOWN', occurredAt: OCCURRED_AT, payload: {} }));
+
+    expect(handle).not.toHaveBeenCalled();
   });
 });
