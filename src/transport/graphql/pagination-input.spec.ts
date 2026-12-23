@@ -135,6 +135,17 @@ describe('toPagination', () => {
       ]);
     });
 
+    it.each([{}, { maxPageSize: 100 }])('rejects integers too large to be safe, with the options %o', (options) => {
+      expect(toPagination({ page: Number.MAX_SAFE_INTEGER, pageSize: 10 }, options)).toEqual({
+        page: Number.MAX_SAFE_INTEGER,
+        pageSize: 10,
+      });
+      expect(issuesOf({ page: 2 ** 53, pageSize: 2 ** 53 }, options)).toEqual([
+        { parameter: 'page', detail: 'too large' },
+        { parameter: 'pageSize', detail: 'too large' },
+      ]);
+    });
+
     it('does not paginate because of a maximum alone', () => {
       expect(toPagination({}, { maxPageSize: 100 })).toBeNull();
     });

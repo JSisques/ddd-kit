@@ -186,7 +186,7 @@ must be encoded as `%2B`.
 | `filters[].value` | required, and an explicit `null` is a value; `in` needs a list of strings and numbers; other operators take a string, number, boolean, `Date` or `null`. A number that is not finite and an invalid `Date` are rejected |
 | `sorts[].direction` | `asc` or `desc` |
 | `field` | not checked: call `FilterFieldRegistry.assertAllowed` on the result |
-| `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize`, `maxPageSize` and "`page` needs a size" work as above. An integer above `Number.MAX_SAFE_INTEGER` is not an issue here: `toCriteria` then throws a native `RangeError` |
+| `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize`, `maxPageSize` and "`page` needs a size" work as above, and an integer above `Number.MAX_SAFE_INTEGER` is an issue `too large` |
 
 `fieldTypes` works as in `parseCriteria`, and only on values that arrive as text. A field not listed stays what the
 application's GraphQL scalars produced, so a date sent as text needs either a date scalar or an entry in `fieldTypes`.
