@@ -6,6 +6,31 @@ import { UuidValueObject } from './uuid.value-object.js';
 const UUID_V7 = '018f3c1e-7b5a-7cde-8f12-3456789abcde';
 const UUID_V4 = '3b241101-e2bb-4255-8caf-4136c566a962';
 
+class OrderId extends UuidValueObject {
+  protected declare readonly brand: 'OrderId';
+}
+
+class UserId extends UuidValueObject {
+  protected declare readonly brand: 'UserId';
+}
+
+describe('branded ids', () => {
+  it('does not compile when one typed id is given where another is expected', () => {
+    const orderId: OrderId = new OrderId(UUID_V7);
+    // @ts-expect-error a UserId is not an OrderId
+    const mixedUp: OrderId = new UserId(UUID_V7);
+
+    expect(orderId.equals(mixedUp)).toBe(false);
+  });
+
+  it('keeps a typed id usable as its base class, with no brand at runtime', () => {
+    const id: UuidValueObject = new OrderId(UUID_V7);
+
+    expect(id.value).toBe(UUID_V7);
+    expect('brand' in id).toBe(false);
+  });
+});
+
 describe('UuidValueObject', () => {
   it('accepts a well-formed UUID', () => {
     const vo = new UuidValueObject(UUID_V4);

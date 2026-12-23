@@ -7,6 +7,7 @@ import type { FilterValue } from '../../domain/querying/filter/filter-value.js';
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
+import { convertFilterText } from './convert-filter-text.js';
 
 /** How the text of a filter value is converted. Fields not listed stay strings. */
 export type FilterFieldType = 'string' | 'number' | 'boolean' | 'date';
@@ -22,20 +23,6 @@ export interface IParseCriteriaOptions {
 
 const FILTER_KEY = /^filter\[([^\]]+)\]\[([^\]]+)\]$/;
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
-// ISO 8601: a date, or a date and time with an offset. Six-digit signed years are what `toISOString` writes.
-const ISO_DATE =
-  /^((?:\d{4}|[+-]\d{6})-(?:0[1-9]|1[0-2])-(\d{2}))(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/;
-
-// What `String` writes for a finite number, exponent notation included; `Number` alone also reads hex and blanks.
-const DECIMAL = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
-
-const toDate = (text: string): Date | undefined => {
-  const [, datePart, day] = ISO_DATE.exec(text) ?? [];
-  // `Date` rolls a day the month does not have into the next month.
-  if (datePart === undefined || new Date(datePart).getUTCDate() !== Number(day)) return undefined;
-  const value = new Date(text);
-  return Number.isNaN(value.getTime()) ? undefined : value;
-};
 
 interface IFilterGroup {
   readonly parameter: string;
@@ -43,23 +30,6 @@ interface IFilterGroup {
   readonly operator: FilterOperator;
   readonly values: string[];
 }
-
-type Converted = { value: string | number | boolean | Date } | { issue: string };
-
-const convert = (text: string, type: FilterFieldType): Converted => {
-  if (type === 'number') {
-    const value = Number(text);
-    return DECIMAL.test(text) && Number.isFinite(value) ? { value } : { issue: `"${text}" is not a number` };
-  }
-  if (type === 'boolean') {
-    return text === 'true' || text === 'false' ? { value: text === 'true' } : { issue: `"${text}" is not true or false` };
-  }
-  if (type === 'date') {
-    const value = toDate(text);
-    return value === undefined ? { issue: `"${text}" is not a date` } : { value };
-  }
-  return { value: text };
-};
 
 /** Runs the registry rule on one filter or sort, and returns its message instead of throwing. */
 const registryIssue = (fields: FilterFieldRegistry, criteria: Criteria): string | undefined => {
@@ -129,7 +99,7 @@ function toFilter(group: IFilterGroup, options: IParseCriteriaOptions): IFilter 
   if (operator === 'in' && type !== 'string' && type !== 'number') {
     return { parameter, detail: 'in only accepts string or number fields' };
   }
-  const converted = values.map((text) => convert(text, type));
+  const converted = values.map((text) => convertFilterText(text, type));
   const failed = converted.find((result) => 'issue' in result);
   if (failed !== undefined && 'issue' in failed) return { parameter, detail: failed.issue };
   const typed = converted.map((result) => ('value' in result ? result.value : ''));

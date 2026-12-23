@@ -25,6 +25,15 @@ const primitivesEqual = (a: ValueObjectPrimitives, b: ValueObjectPrimitives): bo
 /**
  * Base for every value object. `validate()` is mandatory and runs on construction,
  * after `_value` and `options` are set, so it can read both.
+ *
+ * TypeScript compares types by structure, so two subclasses with the same members are the same type: an
+ * `OrderId` accepts a `UserId`. Give each one a brand to keep them apart; it has no runtime cost:
+ *
+ * ```ts
+ * class OrderId extends UuidValueObject {
+ *   protected declare readonly brand: 'OrderId';
+ * }
+ * ```
  */
 export abstract class ValueObject<TValue, TOptions = undefined> {
   protected readonly _value: TValue;

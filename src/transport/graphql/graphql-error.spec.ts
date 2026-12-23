@@ -1,4 +1,14 @@
-import { buildSchema, graphql, GraphQLError } from 'graphql';
+import {
+  buildSchema,
+  graphql,
+  GraphQLError,
+  GraphQLObjectType,
+  GraphQLScalarType,
+  GraphQLSchema,
+  GraphQLString,
+  parse,
+  subscribe,
+} from 'graphql';
 import { describe, expect, it } from 'vitest';
 
 import { ApplicationException } from '../../application/exceptions/application.exception.js';
@@ -185,5 +195,87 @@ describe('toGraphQLError with an error already wrapped by graphql-js', () => {
     const mapped = toGraphQLError(thrown, new ErrorStatusRegistry());
     expect(toGraphQLError(mapped, new ErrorStatusRegistry())).toBe(mapped);
     expect(mapped.cause).toBe(thrown);
+  });
+});
+
+/** A schema with a custom scalar that refuses every input, and server faults around it. */
+function scalarSchema(thrown: unknown): GraphQLSchema {
+  const fail = (): never => {
+    throw thrown;
+  };
+  const Money = new GraphQLScalarType({ name: 'Money', parseValue: fail, parseLiteral: fail, serialize: fail });
+  return new GraphQLSchema({
+    query: new GraphQLObjectType({
+      name: 'Query',
+      fields: {
+        pay: { type: GraphQLString, args: { amount: { type: Money } }, resolve: () => 'ok' },
+        total: { type: Money, resolve: () => 1 },
+        note: { type: GraphQLString, resolve: fail },
+      },
+    }),
+    subscription: new GraphQLObjectType({
+      name: 'Subscription',
+      fields: { paid: { type: GraphQLString, subscribe: fail } },
+    }),
+  });
+}
+
+describe('toGraphQLError with what a custom scalar throws', () => {
+  const inputs = [
+    ['a variable', 'query ($amount: Money) { pay(amount: $amount) }', { amount: 'zzz' }],
+    ['a literal', '{ pay(amount: "zzz") }', undefined],
+  ] as const;
+  const internal = { code: 'INTERNAL_ERROR', status: 500 };
+
+  async function scalarError(thrown: unknown, source: string, variableValues?: Record<string, unknown>) {
+    const result = await graphql({ schema: scalarSchema(thrown), source, ...(variableValues && { variableValues }) });
+    const error = result.errors?.[0];
+    if (error === undefined) throw new Error('The query was expected to fail');
+    return error;
+  }
+
+  it.each(inputs)('answers 400 for a bad value in %s, without the message of the error', async (_case, source, values) => {
+    const thrown = new TypeError('secret');
+    const error = toGraphQLError(await scalarError(thrown, source, values), new ErrorStatusRegistry());
+    expect(error.message).toBe('The request has a value that is not valid.');
+    expect(error.extensions).toEqual({ code: 'INVALID_REQUEST', status: 400 });
+    expect(error.locations).toHaveLength(1);
+    expect(error.cause).toBe(thrown);
+    expect(JSON.stringify(error)).not.toContain('secret');
+  });
+
+  it.each(inputs)('keeps the kit exception thrown for %s', async (_case, source, values) => {
+    const thrown = new InvalidFilterFieldException('unknown field "x"');
+    const error = toGraphQLError(await scalarError(thrown, source, values), new ErrorStatusRegistry());
+    expect(error.message).toBe(thrown.message);
+    expect(error.extensions).toEqual({ code: 'INVALID_FILTER_FIELD', status: 400 });
+  });
+
+  it.each(inputs)('keeps the GraphQLError thrown for %s', async (_case, source, values) => {
+    const wrapped = await scalarError(new GraphQLError('amount must be positive'), source, values);
+    const error = toGraphQLError(wrapped, new ErrorStatusRegistry());
+    expect(error).toBe(wrapped);
+    expect(error.message).toContain('amount must be positive');
+  });
+
+  it.each([
+    ['a nullable resolver', '{ note }'],
+    ['serialize', '{ total }'],
+  ])('still answers 500 for an error of %s', async (_case, source) => {
+    const error = toGraphQLError(await scalarError(new TypeError('secret'), source), new ErrorStatusRegistry());
+    expect(error.message).toBe('An unexpected error occurred.');
+    expect(error.extensions).toEqual(internal);
+  });
+
+  it('still answers 500 for an error of subscribe', async () => {
+    const schema = scalarSchema(new TypeError('secret'));
+    const result = await subscribe({ schema, document: parse('subscription { paid }') });
+    const [wrapped] = 'errors' in result ? (result.errors ?? []) : [];
+    expect(toGraphQLError(wrapped, new ErrorStatusRegistry()).extensions).toEqual(internal);
+  });
+
+  it('still answers 500 for a wrapped error with no path and no document node, as of a failed context', () => {
+    const wrapped = new GraphQLError('Context creation failed', { originalError: new TypeError('secret') });
+    expect(toGraphQLError(wrapped, new ErrorStatusRegistry()).extensions).toEqual(internal);
   });
 });
