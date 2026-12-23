@@ -217,19 +217,6 @@ async function loadCurrentSnapshot<TAggregate>(
   return snapshot?.schemaVersion === schemaVersionOf(snapshots) ? snapshot : null;
 }
 
-function schemaVersionOf<TAggregate>(snapshots: ISnapshotOptions<TAggregate>): number {
-  return snapshots.schemaVersion ?? DEFAULT_SNAPSHOT_SCHEMA_VERSION;
-}
-
-/** The latest snapshot of the stream, or null when there is none or its state has another shape. */
-async function loadCurrentSnapshot<TAggregate>(
-  snapshots: ISnapshotOptions<TAggregate>,
-  stream: string,
-): Promise<ISnapshot | null> {
-  const snapshot = await snapshots.store.load(stream);
-  return snapshot?.schemaVersion === schemaVersionOf(snapshots) ? snapshot : null;
-}
-
 function reportSnapshotError<TAggregate>(snapshots: ISnapshotOptions<TAggregate>, error: unknown): void {
   try {
     const reported: unknown = snapshots.onSnapshotError?.(error);
