@@ -49,6 +49,33 @@ describe('InMemoryInbox', () => {
     await expect(fresh.claim(EVENT_ID)).resolves.toStrictEqual({ status: 'processed', value: { orderId: 'order-1' } });
   });
 
+  it('keeps its own copy of the value: a change on either side does not reach it', async () => {
+    const fresh = new InMemoryInbox();
+    const value = { lines: [{ sku: 'sku-1' }] };
+    await fresh.complete(EVENT_ID, await claimToken(fresh, EVENT_ID), value);
+
+    value.lines[0]!.sku = 'changed by the first caller';
+    const replay = await fresh.claim(EVENT_ID);
+    expect(replay).toEqual({ status: 'processed', value: { lines: [{ sku: 'sku-1' }] } });
+
+    (replay as { value: typeof value }).value.lines[0]!.sku = 'changed by a replay';
+    await expect(fresh.claim(EVENT_ID)).resolves.toEqual({
+      status: 'processed',
+      value: { lines: [{ sku: 'sku-1' }] },
+    });
+  });
+
+  it('rejects a value it cannot copy and keeps the claim', async () => {
+    const fresh = new InMemoryInbox();
+    const token = await claimToken(fresh, EVENT_ID);
+
+    await expect(fresh.complete(EVENT_ID, token, { run: () => 'work' })).rejects.toMatchObject({
+      name: 'DataCloneError',
+    });
+
+    await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'in-progress' });
+  });
+
   it('can claim a released id again', async () => {
     const fresh = new InMemoryInbox();
 
