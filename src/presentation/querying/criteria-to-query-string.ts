@@ -27,19 +27,27 @@ const writeValue = (field: string, value: string | number | boolean | Date): str
   return encode(value instanceof Date ? value.toISOString() : String(value));
 };
 
-const writeSort = ({ field, direction }: ISort): string => {
-  // The server splits the list on commas and reads a leading `-` as descending.
-  if (field === '' || field.includes(',') || (direction === 'asc' && field.startsWith('-'))) {
-    throw new TypeError(`Sort on "${field}": this field name cannot be written in a query string`);
-  }
-  return `${direction === 'desc' ? '-' : ''}${encode(field)}`;
-};
-
 const writePositiveInteger = (name: 'page' | 'pageSize', value: number): string => {
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new TypeError(`${name} must be a positive integer to be written in a query string, not ${value}`);
   }
   return `${name}=${value}`;
+};
+
+/** `]` closes the field in `filter[<field>]`, also when it is percent-encoded. */
+const filterField = ({ field }: IFilter): string => {
+  if (field === '' || field.includes(']')) {
+    throw new TypeError(`Filter on "${field}": the field name cannot be written in a query string`);
+  }
+  return encode(field);
+};
+
+/** `,` separates sorts, and a leading `-` means descending, so an ascending sort cannot start with it. */
+const writeSort = ({ field, direction }: ISort): string => {
+  if (field === '' || field.includes(',') || (direction === 'asc' && field.startsWith('-'))) {
+    throw new TypeError(`Sort on "${field}": the field name cannot be written in a query string`);
+  }
+  return `${direction === 'desc' ? '-' : ''}${encode(field)}`;
 };
 
 /**
@@ -53,10 +61,7 @@ const writePositiveInteger = (name: 'page' | 'pageSize', value: number): string 
 export function criteriaToQueryString(criteria: Criteria): string {
   const keys = new Set<string>();
   const parts = criteria.filters.flatMap((filter) => {
-    if (filter.field === '' || filter.field.includes(']')) {
-      throw new TypeError(`Filter on "${filter.field}": this field name cannot be written in a query string`);
-    }
-    const key = `filter[${encode(filter.field)}][${filter.operator}]`;
+    const key = `filter[${filterField(filter)}][${filter.operator}]`;
     // A repeated key is read back as one `in` list, or rejected.
     if (keys.has(key)) {
       throw new TypeError(

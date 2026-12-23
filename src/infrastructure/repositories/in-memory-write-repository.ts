@@ -1,6 +1,6 @@
 import type { IEventBus } from '../../application/events/event-bus.js';
 import { currentHandledMessage, runWithMessage } from '../../application/execution-context/execution-context-store.js';
-import type { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
+import { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import type { IWriteRepository } from '../../domain/repositories/write.repository.js';
 import type { ValueObject } from '../../domain/value-objects/value-object.js';
@@ -40,7 +40,8 @@ interface IStagedWrite<TSnapshot> {
  * stores it at the next version, which the instance takes too, so it can be saved again; otherwise it
  * throws `VersionConflictException`. After storing, it publishes the recorded events on the event bus and then clears them. When a message is being
  * handled, the recorded events take its context's `correlationId` and its id as `causationId`
- * before publishing; outside handling they keep the envelope they were recorded with. If the bus
+ * before publishing; outside handling they keep the envelope they were recorded with. The stamp writes
+ * on the event, so a frozen one rejects the save with `TypeError` before anything is stored. If the bus
  * throws, the aggregate stays stored and keeps its events: saving the same instance again publishes
  * them all again, so handlers must be idempotent. A reloaded aggregate no longer has them; events that
  * must not be lost go through the outbox, inside the unit of work. A real repository must behave the
@@ -77,7 +78,7 @@ export class InMemoryWriteRepository<
     stampEventEnvelopes(events, handled);
     if (unitOfWork === undefined || pending === undefined) {
       this.stored.set(key, next);
-      aggregate.restoreVersion(next.version);
+      AggregateRoot.restoreVersion(aggregate, next.version);
       await eventBus.publish(events);
       aggregate.clearDomainEvents(events.length);
       return;
@@ -89,7 +90,7 @@ export class InMemoryWriteRepository<
         : runWithMessage(handled, () => eventBus.publish(events)));
     };
     unitOfWork.registerChange({ ...this.stage(key, { expectedVersion: storedVersion, next }), afterCommit: publish });
-    aggregate.restoreVersion(next.version);
+    AggregateRoot.restoreVersion(aggregate, next.version);
     aggregate.clearDomainEvents();
   }
 

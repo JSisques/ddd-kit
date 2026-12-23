@@ -27,11 +27,11 @@ export function withClientHeaders(
   headers: Readonly<Record<string, string>> = {},
   options: IClientHeadersOptions = {},
 ): Record<string, string> {
-  const result = withoutHeader(headers, CORRELATION_ID_HEADER);
+  let result = withoutHeader(headers, CORRELATION_ID_HEADER);
   result[CORRELATION_ID_HEADER] = nonEmpty(options.correlationId) ?? generateUuidV7();
   const idempotencyKey = nonEmpty(options.idempotencyKey);
   if (idempotencyKey !== undefined) {
-    delete result[IDEMPOTENCY_KEY_HEADER];
+    result = withoutHeader(result, IDEMPOTENCY_KEY_HEADER);
     result[IDEMPOTENCY_KEY_HEADER] = idempotencyKey;
   }
   return result;
