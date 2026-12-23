@@ -133,7 +133,7 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 | `IDeadLetterQueue`, `InMemoryDeadLetterQueue` | Keeps the event, last error and attempt count of a message that was given up, with an id and the time it was recorded; `remove` takes an entry out | `src/application/messages/dead-letter-queue.ts`, `src/infrastructure/messaging/in-memory-dead-letter-queue.ts` |
 | `IOutbox`, `InMemoryOutbox` | Pending integration events, appended inside a unit of work and visible only after it commits | `src/application/messages/outbox.ts`, `src/infrastructure/messaging/in-memory-outbox.ts` |
 | `OutboxRelay` | Publishes pending entries in order, at least once; an outage stops it and keeps them pending | `src/infrastructure/messaging/outbox-relay.ts` |
-| `IInbox`, `InMemoryInbox` | Claims an id before the work and remembers the processed ones; the in-memory adapter never prunes | `src/application/messages/inbox.ts`, `src/infrastructure/messaging/in-memory-inbox.ts` |
+| `IInbox`, `InMemoryInbox` | Claims an id before the work and remembers the processed ones with their values; the in-memory adapter never prunes | `src/application/messages/inbox.ts`, `src/infrastructure/messaging/in-memory-inbox.ts` |
 | `MessageInProgressException` | `MESSAGE_IN_PROGRESS`: a duplicate arrived while the first run is still going | `src/application/messages/message-in-progress.exception.ts` |
 | `DuplicateDropEventBusMiddleware` | Skips an already processed integration event; it takes one `IntegrationEvent`, so `InMemoryEventBus.use` does not accept it despite its name | `src/infrastructure/messaging/duplicate-drop-middleware.ts` |
 
@@ -145,7 +145,7 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 | `IAuthenticator`, `IPrincipal` | Port that turns a token into a user and tenant; a rejected token is `UnauthenticatedException` | `src/transport/auth/authenticator.ts`, `src/transport/auth/principal.ts`, `src/transport/auth/unauthenticated.exception.ts` |
 | `toAuthContext` | Takes `userId` and `tenantId` from a principal; the application merges them into the context | `src/transport/auth/principal.ts` |
 | `IAuthorizer` | Port that checks a permission per tenant; a null tenant never means any tenant. A denied permission is `ForbiddenException` | `src/transport/auth/authorizer.ts` |
-| `dispatchIdempotently` | Skips a request whose `Idempotency-Key` the inbox already holds for the same operation, user and tenant | `src/transport/idempotency/idempotent-dispatch.ts` |
+| `dispatchIdempotently` | Returns the stored result for an `Idempotency-Key` the same operation, user and tenant already used, and rejects another payload | `src/transport/idempotency/idempotent-dispatch.ts` |
 | `withClientHeaders` | Front end helper that sets `x-correlation-id` and, when given, `Idempotency-Key` | `src/presentation/headers/client-headers.ts` |
 
 The token format, the permission model and the reading of the token from the request belong to the

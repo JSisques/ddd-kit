@@ -28,7 +28,7 @@ status: current
 
 Every exception class the kit ships, its `CODE`, where it is raised and the HTTP status of the default `ErrorStatusRegistry` (`src/transport/errors/error-status-registry.ts:KIT_STATUSES`). The registry rules are in [ADR-0006](../decisions/0006-http-status-comes-from-a-per-context-registry.md); how a code reaches the client over REST, GraphQL and MCP is in [Errors](../features/errors/README.md).
 
-The sections are grouped by the layer (and subpath export) that ships each class. There are 35 codes: 32 registered in `KIT_STATUSES` and 3 that answer 500 because they are not. A context can override any of them.
+The sections are grouped by the layer (and subpath export) that ships each class. There are 36 codes: 33 registered in `KIT_STATUSES` and 3 that answer 500 because they are not. A context can override any of them.
 
 ## Retries
 
@@ -36,7 +36,7 @@ The sections are grouped by the layer (and subpath export) that ships each class
 - `TIMEOUT`: the `Timeout` source comment shows it wrapped in `RetryPolicy`, one time budget per attempt (`timeout.ts`).
 - `RetryPolicy` does not look at the code: it retries whatever its `work` throws, up to `maxAttempts`, unless its optional `shouldRetry(error)` returns false for that error (`src/infrastructure/messaging/retry-policy.ts:execute`; see [messaging](../features/messaging/README.md)).
 - `MESSAGE_IN_PROGRESS`: send the same message or request again later (`message-in-progress.exception.ts`).
-- `INVALID_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`: not worth repeating unchanged; the request, the token or the permissions must change.
+- `INVALID_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `IDEMPOTENCY_KEY_REUSED`: not worth repeating unchanged; the request, the token or the permissions must change.
 - `HANDLER_NOT_FOUND`, `UNIT_OF_WORK_NOT_ACTIVE`: wiring mistakes, to be fixed in code.
 - Every other code: `TBD (owner: Javier Plaza Sisqués)`; no source says.
 
@@ -103,6 +103,7 @@ All extend `ApplicationException`.
 | `InvalidRequestException` | `INVALID_REQUEST` | a request is not valid; carries every `IRequestIssue` (`detail`, `pointer`, `parameter`) | `validation/validate-input.ts`, `querying/parse-criteria.ts`, `graphql/criteria-input.ts`, `graphql/pagination-input.ts` (under `src/transport/`) | 400 |
 | `UnauthenticatedException` | `UNAUTHENTICATED` | no token, or a malformed, invalid or expired one; the reason stays in `cause` and is never sent | the application's `IAuthenticator`, or the code that reads the token | 401 |
 | `ForbiddenException` | `FORBIDDEN` | the user does not hold the permission; its message does not name it, and the reason stays in `cause` | the application, when `IAuthorizer.can` resolves false | 403 |
+| `IdempotencyKeyReusedException` | `IDEMPOTENCY_KEY_REUSED` | an `Idempotency-Key` already processed arrives with another payload | `idempotency/idempotent-dispatch.ts` (under `src/transport/`) | 422 |
 
 ## Codes without a class
 
