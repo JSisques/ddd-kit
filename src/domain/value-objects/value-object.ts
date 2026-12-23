@@ -13,13 +13,16 @@ const isScalarArray = (primitives: ValueObjectPrimitives): primitives is readonl
 const isRecord = (primitives: ValueObjectPrimitives): primitives is { readonly [key: string]: Scalar } =>
   typeof primitives === 'object' && !Array.isArray(primitives);
 
+/** `0` equals `-0`, which JSON writes as `0`, and `NaN` equals `NaN`. */
+const scalarsEqual = (a: unknown, b: unknown): boolean => a === b || Object.is(a, b);
+
 const primitivesEqual = (a: ValueObjectPrimitives, b: ValueObjectPrimitives): boolean => {
   if (isScalarArray(a) && isScalarArray(b)) {
-    return a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
+    return a.length === b.length && a.every((value, index) => scalarsEqual(value, b[index]));
   }
-  if (!isRecord(a) || !isRecord(b)) return Object.is(a, b);
+  if (!isRecord(a) || !isRecord(b)) return scalarsEqual(a, b);
   const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => key in b && Object.is(a[key], b[key]));
+  return keys.length === Object.keys(b).length && keys.every((key) => key in b && scalarsEqual(a[key], b[key]));
 };
 
 /**

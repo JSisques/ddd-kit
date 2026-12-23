@@ -22,6 +22,14 @@ class Label extends ValueObject<string> {
   }
 }
 
+class Quantity extends ValueObject<number> {
+  protected validate(): void {}
+
+  toPrimitives(): number {
+    return this._value;
+  }
+}
+
 // Composite primitives must be a type alias: an interface has no index signature and is not assignable to ValueObjectPrimitives.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 type PointPrimitives = { x: number; y: number };
@@ -104,6 +112,17 @@ describe('ValueObject', () => {
 
   it('is not equal to a value object of another class with the same primitives', () => {
     expect(new Name('a').equals(new Label('a'))).toBe(false);
+  });
+
+  it('treats 0 and -0 as equal in a scalar, an array and a record', () => {
+    expect(new Quantity(0).equals(new Quantity(-0))).toBe(true);
+    expect(new Mixed([0]).equals(new Mixed([-0]))).toBe(true);
+    expect(new Mixed({ a: 0 }).equals(new Mixed({ a: -0 }))).toBe(true);
+  });
+
+  it('is equal when both scalars are NaN', () => {
+    expect(new Quantity(NaN).equals(new Quantity(NaN))).toBe(true);
+    expect(new Quantity(NaN).equals(new Quantity(0))).toBe(false);
   });
 
   it('is not equal to null or undefined', () => {
