@@ -93,7 +93,8 @@ each save stores `version + 1` once, so every event recorded before one save car
 | `ISnapshot` | `stream`, `version`, `schemaVersion`, `state`, `takenAt` | One per stream. `schemaVersion` is the version of the shape of `state`, from the `snapshot.schemaVersion` option (1 by default). `state` comes from the repository's `serialize` and must be plain data: `InMemorySnapshotStore` copies it with `structuredClone` on save and on load. Replay resumes at `version + 1` |
 
 Keys come from `storageKey(id)` (`src/infrastructure/repositories/storage-key.ts`): the type and value of a
-primitive, or the sorted entries of an object. `EventSourcedRepository` names streams and snapshots
+primitive, the instant of a `Date`, or the sorted entries of a plain object. An invalid `Date` or any other object,
+such as a `Map`, throws a `TypeError`. `EventSourcedRepository` names streams and snapshots
 `<aggregateType>:<storageKey(id)>`, for example `Order:string:0190a1b2-…`, so two aggregate types can share an id
 and a store. Changing the `aggregateType` option leaves the stored streams behind.
 
