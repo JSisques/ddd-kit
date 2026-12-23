@@ -74,9 +74,9 @@ flowchart TB
 | Component | Responsibility | Code |
 |---|---|---|
 | `Criteria` | Immutable description of a query: `filters`, `sorts`, `pagination`; `addFilter`, `addSort`, `paginate` each return a new instance | `src/domain/querying/criteria/criteria.ts:Criteria` |
-| `IFilter` | One predicate: `field`, `operator`, `value` | `src/domain/querying/filter/filter.ts:IFilter` |
+| `IFilter` | One predicate: `field`, `operator`, `value`. A union of `IListFilter` (`in`, with a list) and `ISingleValueFilter` (the other operators, with one value) | `src/domain/querying/filter/filter.ts:IFilter` |
 | `FilterOperator` / `FILTER_OPERATOR` | The eight operators, runtime list and type from one source | `src/domain/querying/filter/filter-operator.constants.ts` |
-| `FilterValue` | What a filter can carry; deliberately no `any` or `unknown` | `src/domain/querying/filter/filter-value.ts:FilterValue` |
+| `FilterValue` | What a filter can carry, `FilterSingleValue` or `FilterListValue`; deliberately no `any` or `unknown` | `src/domain/querying/filter/filter-value.ts:FilterValue` |
 | `ISort` / `SortDirection` | One sort key and its direction (`SORT_DIRECTION`) | `src/domain/querying/sort/sort.ts`, `src/domain/querying/sort/sort-direction.constants.ts` |
 | `IPagination` | `page` (1-based) and `pageSize` | `src/domain/querying/pagination/pagination.ts:IPagination` |
 | `FilterFieldRegistry` | Whitelist of filterable and sortable fields with the operators each accepts; `assertAllowed(criteria)` | `src/domain/querying/filter-field-registry/filter-field-registry.ts:FilterFieldRegistry` |

@@ -3,7 +3,7 @@ import type { FilterFieldRegistry } from '../../domain/querying/filter-field-reg
 import { InvalidFilterFieldException } from '../../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
 import { FILTER_OPERATOR, type FilterOperator } from '../../domain/querying/filter/filter-operator.constants.js';
-import type { FilterValue } from '../../domain/querying/filter/filter-value.js';
+import type { FilterListValue, FilterSingleValue } from '../../domain/querying/filter/filter-value.js';
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
@@ -103,8 +103,8 @@ function toFilter(group: IFilterGroup, options: IParseCriteriaOptions): IFilter 
   const failed = converted.find((result) => 'issue' in result);
   if (failed !== undefined && 'issue' in failed) return { parameter, detail: failed.issue };
   const typed = converted.map((result) => ('value' in result ? result.value : ''));
-  const value = (operator === 'in' ? typed : typed[0]) as FilterValue;
-  return { field, operator, value };
+  if (operator === 'in') return { field, operator, value: typed as FilterListValue };
+  return { field, operator, value: typed[0] as FilterSingleValue };
 }
 
 function parseSorts(params: URLSearchParams, fields: FilterFieldRegistry, issues: IRequestIssue[]): ISort[] {

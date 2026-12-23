@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
+import type { IFilter } from '../../domain/querying/filter/filter.js';
 import { criteriaToQueryString } from './criteria-to-query-string.js';
 
 describe('criteriaToQueryString', () => {
@@ -82,8 +83,8 @@ describe('criteriaToQueryString', () => {
     ['eq', 'a', 'a'],
   ] as const)('refuses two %s filters on one field, which would not be read back as two', (operator, first, second) => {
     const criteria = new Criteria()
-      .addFilter({ field: 'status', operator, value: first })
-      .addFilter({ field: 'status', operator, value: second });
+      .addFilter({ field: 'status', operator, value: first } as IFilter)
+      .addFilter({ field: 'status', operator, value: second } as IFilter);
 
     expect(() => criteriaToQueryString(criteria)).toThrow(
       new TypeError(`Filter on "status": "${operator}" is used more than once, which a query string cannot express`),

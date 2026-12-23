@@ -15,7 +15,8 @@ const copyValue = (value: FilterValue): FilterValue => {
   return Array.isArray(value) ? Object.freeze([...(value as readonly (string | number)[])]) : value;
 };
 
-const copyFilter = (filter: IFilter): IFilter => Object.freeze({ ...filter, value: copyValue(filter.value) });
+// The cast is safe: the copy keeps the operator and the type of the value.
+const copyFilter = (filter: IFilter): IFilter => Object.freeze({ ...filter, value: copyValue(filter.value) } as IFilter);
 
 const assertPositiveInteger = (name: string, value: number): void => {
   if (!Number.isSafeInteger(value) || value < 1) {
