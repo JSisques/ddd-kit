@@ -28,7 +28,7 @@ describe('IHealthIndicator port', () => {
       details: { error: 'connection refused' },
     });
 
-    await expect(indicator.check()).resolves.toEqual({
+    await expect(indicator.check(new AbortController().signal)).resolves.toEqual({
       status: 'unhealthy',
       details: { error: 'connection refused' },
     });
@@ -38,6 +38,6 @@ describe('IHealthIndicator port', () => {
   it('documents that details are optional', async () => {
     const indicator: IHealthIndicator = new FixedIndicator('cache', { status: 'healthy' });
 
-    await expect(indicator.check()).resolves.toEqual({ status: 'healthy' });
+    await expect(indicator.check(new AbortController().signal)).resolves.toEqual({ status: 'healthy' });
   });
 });

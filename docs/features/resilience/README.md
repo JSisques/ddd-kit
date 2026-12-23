@@ -51,7 +51,7 @@ flowchart TB
     cb --> clock
     cb -->|wraps work| to
     to -->|AbortSignal| dep
-    agg -->|check| ind
+    agg -->|check, AbortSignal| ind
     ind --> dep
     resp -->|reads the report of| agg
 ```
@@ -94,9 +94,12 @@ with that signal's reason; if it was already aborted, the work does not run.
   other than a health result, such as `undefined`; its error is a `TypeError`.
 - Results are keyed by `name`, so the constructor of `HealthAggregator` throws if two indicators share one.
 - Each check has 5 seconds to answer, or the `timeoutMs` given to `new HealthAggregator(indicators, { timeoutMs })`.
-  After that the indicator is `unhealthy`, with an error in `errors`, and the report does not wait for it. The check
-  is not cancelled: to release its resources, use a `Timeout` inside the indicator. Set a limit below the timeout of
-  the probe (1 second by default in Kubernetes), or the probe gives up before the report is ready.
+  After that the indicator is `unhealthy`, with an error in `errors`, and the report does not wait for it. Set a
+  limit below the timeout of the probe (1 second by default in Kubernetes), or the probe gives up before the report
+  is ready.
+- `check` receives an `AbortSignal` of its own, which aborts when that time passes. An indicator should pass it to its
+  client, such as `fetch(url, { signal })`. The kit cannot stop the call itself: if the indicator ignores the signal,
+  the call stays open, and each new probe can add another one.
 - Both responses answer 200 when healthy and 503 when unhealthy. Liveness sends the status only. Readiness also
   sends the `status` and `details` of every indicator, and nothing else of the report: a thrown error never
   reaches the body. The `details` an indicator returns on purpose are sent as they are.
