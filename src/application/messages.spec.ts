@@ -62,6 +62,16 @@ describe('Command', () => {
     const dispatch = (bus: ICommandBus) => bus.dispatch(new PlaceOrder());
     expectTypeOf(dispatch).returns.toEqualTypeOf<Promise<string>>();
   });
+
+  it('is not a query for the type checker, so each bus rejects the messages of the other', () => {
+    expectTypeOf<PlaceOrder>().not.toExtend<Query<unknown>>();
+    expectTypeOf<CountOrders>().not.toExtend<Command<unknown>>();
+    // @ts-expect-error a command bus does not take a query
+    const dispatchQuery = (bus: ICommandBus) => bus.dispatch(new CountOrders());
+    // @ts-expect-error a query bus does not take a command
+    const askCommand = (bus: IQueryBus) => bus.ask(new PlaceOrder());
+    expect([dispatchQuery, askCommand]).toHaveLength(2);
+  });
 });
 
 describe('Query', () => {
