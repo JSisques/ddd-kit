@@ -401,7 +401,7 @@ describe('repositories in a unit of work', () => {
 
   it('stamps the events at save time and publishes them in that message context', async () => {
     const { unitOfWork, eventBus, stored } = setup();
-    const context: IExecutionContext = { correlationId: 'corr-1', causationId: null, userId: null, tenantId: null };
+    const context = { correlationId: 'corr-1', causationId: null, userId: 'user-1', tenantId: 'tenant-1' };
     const seen: (IExecutionContext | undefined)[] = [];
     const correlations: string[] = [];
     eventBus.subscribe(CounterIncremented, {
@@ -416,7 +416,7 @@ describe('repositories in a unit of work', () => {
     });
 
     expect(correlations).toEqual(['corr-1']);
-    expect(seen).toEqual([context]);
+    expect(seen).toEqual([{ ...context, causationId: 'message-1' }]);
   });
 
   it('rejects run() when a publish fails, keeping the state and running the other publishes', async () => {

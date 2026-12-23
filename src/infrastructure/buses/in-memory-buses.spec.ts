@@ -717,6 +717,58 @@ describe('InMemoryEventBus', () => {
     expect(seen).toEqual([]);
   });
 
+  it('makes each event the handled message of its handlers, so what they dispatch is caused by it', async () => {
+    const commands = new InMemoryCommandBus();
+    const handled: (IHandledMessage | undefined)[] = [];
+    commands.register(CancelOrder, {
+      execute: async () => {
+        handled.push(currentHandledMessage());
+      },
+    });
+    const events = new InMemoryEventBus();
+    events.subscribe(OrderPlaced, {
+      handle: async () => {
+        await commands.dispatch(new CancelOrder());
+      },
+    });
+    const first = new OrderPlaced('book');
+    const second = new OrderPlaced('pen');
+
+    await events.publish([first, second]);
+
+    expect(handled.map((message) => message?.context)).toEqual([
+      { correlationId: first.correlationId, causationId: first.eventId, userId: null, tenantId: null },
+      { correlationId: second.correlationId, causationId: second.eventId, userId: null, tenantId: null },
+    ]);
+    expect(currentHandledMessage()).toBeUndefined();
+  });
+
+  it('keeps the user and tenant of the message that published the event', async () => {
+    const events = new InMemoryEventBus();
+    const seen: (IHandledMessage | undefined)[] = [];
+    events.subscribe(OrderPlaced, {
+      handle: async () => {
+        seen.push(currentHandledMessage());
+      },
+    });
+    const event = new OrderPlaced('book');
+    const context = { correlationId: 'corr-1', causationId: null, userId: 'user-1', tenantId: 'tenant-1' };
+
+    await runWithMessage({ context, messageId: 'command-1' }, () => events.publish([event]));
+
+    expect(seen).toEqual([
+      {
+        context: {
+          correlationId: event.correlationId,
+          causationId: event.causationId,
+          userId: 'user-1',
+          tenantId: 'tenant-1',
+        },
+        messageId: event.eventId,
+      },
+    ]);
+  });
+
   it('stops at the first handler that throws and propagates its error', async () => {
     const bus = new InMemoryEventBus();
     const failure = new Error('mail server down');

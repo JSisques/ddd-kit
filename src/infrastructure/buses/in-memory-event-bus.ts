@@ -1,5 +1,6 @@
 import type { IEventBus } from '../../application/events/event-bus.js';
 import type { IEventHandler } from '../../application/events/event-handler.js';
+import { currentHandledMessage, runWithMessage } from '../../application/execution-context/execution-context-store.js';
 import type { IBusMiddleware } from '../../application/middleware/bus-middleware.js';
 import type { DomainEvent } from '../../domain/events/domain-event.js';
 import type { MessageType } from './message-type.js';
@@ -9,6 +10,10 @@ import { runWithMiddlewares } from './middleware-chain.js';
  * Event bus for one process. Routes by the exact class of the event. Delivers the events in order,
  * and each one to its handlers in subscription order, one at a time. The first handler that throws
  * stops the delivery and its error propagates to the caller.
+ *
+ * Each event is the handled message while its handlers run: the context takes the correlation and
+ * causation of the event, and the user and tenant of the message being handled when it was published.
+ * So the messages a handler dispatches, and the events it saves, are caused by the event.
  */
 export class InMemoryEventBus implements IEventBus {
   private readonly handlers = new Map<MessageType<DomainEvent>, IEventHandler<DomainEvent>[]>();
@@ -26,12 +31,21 @@ export class InMemoryEventBus implements IEventBus {
   }
 
   async publish(events: readonly DomainEvent[]): Promise<void> {
+    const publisher = currentHandledMessage()?.context;
     const invoke = async (): Promise<void> => {
       for (const event of events) {
         const handlers = this.handlers.get(event.constructor as MessageType<DomainEvent>) ?? [];
-        for (const handler of handlers) {
-          await handler.handle(event);
-        }
+        const context = {
+          correlationId: event.correlationId,
+          causationId: event.causationId,
+          userId: publisher?.userId ?? null,
+          tenantId: publisher?.tenantId ?? null,
+        };
+        await runWithMessage({ context, messageId: event.eventId }, async () => {
+          for (const handler of handlers) {
+            await handler.handle(event);
+          }
+        });
       }
     };
     await runWithMiddlewares(this.middlewares, events, invoke);
