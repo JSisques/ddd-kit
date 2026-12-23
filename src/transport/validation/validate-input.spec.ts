@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { InvalidRequestException } from '../errors/invalid-request.exception.js';
-import type { IStandardIssue, IStandardResult, IStandardSchemaV1 } from './standard-schema.js';
+import type { IStandardIssue, IStandardResult, IStandardSchemaV1 } from '../../application/validation/standard-schema.js';
 import { validateInput } from './validate-input.js';
 
 interface IOrderInput {

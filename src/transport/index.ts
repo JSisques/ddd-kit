@@ -13,7 +13,7 @@ export * from './errors/problem-json-media-type.constants.js';
 export * from './health/health-response.js';
 export * from './health/healthy-status.constants.js';
 export * from './health/unhealthy-status.constants.js';
-export * from './validation/standard-schema.js';
+export * from '../application/validation/standard-schema.js';
 export * from './validation/validate-input.js';
 export * from './querying/parse-criteria.js';
 export * from './idempotency/idempotency-key-reused.exception.js';

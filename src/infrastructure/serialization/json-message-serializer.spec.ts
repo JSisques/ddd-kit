@@ -2,12 +2,28 @@ import { describe, expect, it } from 'vitest';
 
 import type { IMessageSerializer } from '../../application/messages/message-serializer.js';
 import { generateIntegrationEvent } from '../../application/events/integration-event.js';
+import type { IStandardSchemaV1 } from '../../application/validation/standard-schema.js';
 import { EventNameRegistry } from '../../application/messages/event-name-registry.js';
 import { JsonMessageSerializer } from './json-message-serializer.js';
 
-class OrderShipped {
-  static readonly EVENT_NAME = 'ORDER_SHIPPED';
+interface IOrderShippedPayload {
+  readonly orderId: string;
+  readonly trackingId: string;
 }
+
+/** Stands in for a schema of Zod, Valibot or ArkType: both ids must be strings, and other keys are dropped. */
+const orderShippedPayload: IStandardSchemaV1<unknown, IOrderShippedPayload> = {
+  '~standard': {
+    version: 1,
+    vendor: 'spec',
+    validate: (value) => {
+      const { orderId, trackingId } = value as Partial<IOrderShippedPayload>;
+      if (typeof orderId !== 'string') return { issues: [{ message: 'orderId must be a string', path: ['orderId'] }] };
+      if (typeof trackingId !== 'string') return { issues: [{ message: 'trackingId must be a string', path: ['trackingId'] }] };
+      return { value: { orderId, trackingId } };
+    },
+  },
+};
 
 const ORDER_SHIPPED = generateIntegrationEvent({
   name: 'ORDER_SHIPPED',
@@ -20,10 +36,10 @@ const ORDER_SHIPPED = generateIntegrationEvent({
   tenantId: 'tenant-1',
 });
 
-function serializerWithRegistry(): { serializer: JsonMessageSerializer; registry: EventNameRegistry } {
+function serializerWithRegistry(): { serializer: JsonMessageSerializer } {
   const registry = new EventNameRegistry();
-  registry.register(OrderShipped);
-  return { serializer: new JsonMessageSerializer(registry), registry };
+  registry.register({ name: 'ORDER_SHIPPED', version: 2, payload: orderShippedPayload });
+  return { serializer: new JsonMessageSerializer(registry) };
 }
 
 describe('JsonMessageSerializer', () => {
@@ -68,15 +84,51 @@ describe('JsonMessageSerializer', () => {
   });
 
   it('throws on deserialize when the name is not registered in the registry', () => {
-    const { serializer, registry } = serializerWithRegistry();
-    const wire = serializer.serialize(ORDER_SHIPPED);
+    const { serializer } = serializerWithRegistry();
+    const wire = serializer.serialize({ ...ORDER_SHIPPED, name: 'UNKNOWN' });
 
-    const empty = new JsonMessageSerializer(new EventNameRegistry());
+    expect(() => serializer.deserialize('UNKNOWN', wire)).toThrow(
+      'JsonMessageSerializer: no contract registered for "UNKNOWN" version 2',
+    );
+  });
 
-    expect(() => serializer.deserialize('UNKNOWN', wire)).toThrow();
-    expect(() => empty.deserialize('ORDER_SHIPPED', wire)).toThrow();
-    // The registry is untouched by a failed deserialize.
-    expect(registry.resolve('ORDER_SHIPPED')).toBe(OrderShipped);
+  it('throws on deserialize when the version of the message is not registered', () => {
+    const { serializer } = serializerWithRegistry();
+    const wire = serializer.serialize({ ...ORDER_SHIPPED, version: 3 });
+
+    expect(() => serializer.deserialize('ORDER_SHIPPED', wire)).toThrow(
+      'JsonMessageSerializer: no contract registered for "ORDER_SHIPPED" version 3',
+    );
+  });
+
+  it('throws on deserialize when the payload does not match the schema of its version', () => {
+    const { serializer } = serializerWithRegistry();
+    const wire = serializer.serialize({ ...ORDER_SHIPPED, payload: { orderId: 7, trackingId: 't-9' } });
+
+    expect(() => serializer.deserialize('ORDER_SHIPPED', wire)).toThrow(
+      'JsonMessageSerializer: the payload of "ORDER_SHIPPED" version 2 is not valid: orderId must be a string',
+    );
+  });
+
+  it('returns the payload as the schema outputs it', () => {
+    const { serializer } = serializerWithRegistry();
+    const wire = serializer.serialize({ ...ORDER_SHIPPED, payload: { orderId: 'order-1', trackingId: 't-9', extra: 1 } });
+
+    expect(serializer.deserialize('ORDER_SHIPPED', wire).payload).toEqual({ orderId: 'order-1', trackingId: 't-9' });
+  });
+
+  it('throws on deserialize when the schema is asynchronous', () => {
+    const registry = new EventNameRegistry();
+    registry.register({
+      name: 'ORDER_SHIPPED',
+      version: 2,
+      payload: { '~standard': { version: 1, vendor: 'spec', validate: async (value) => ({ value }) } },
+    });
+    const serializer = new JsonMessageSerializer(registry);
+
+    expect(() => serializer.deserialize('ORDER_SHIPPED', serializer.serialize(ORDER_SHIPPED))).toThrow(
+      'JsonMessageSerializer: the schema of "ORDER_SHIPPED" version 2 must be synchronous',
+    );
   });
 
   it('throws on deserialize when the wire payload is not valid JSON', () => {

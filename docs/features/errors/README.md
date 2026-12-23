@@ -128,7 +128,7 @@ export class InvalidUuidException extends DomainException<typeof InvalidUuidExce
 
 ## Validation
 
-`validateInput(schema, input)` awaits `schema['~standard'].validate(input)` and returns the typed output (`StandardOutput<TSchema>`), or throws `InvalidRequestException` with one issue per schema issue: `pointer` is `#` when the issue has no path, otherwise `#/` plus each key RFC 6901-escaped (`~0`, `~1`) and percent-encoded, with a lone surrogate replaced by U+FFFD (`src/transport/validation/validate-input.ts:toRequestIssue`). The schema types are a copy of the [Standard Schema](https://standardschema.dev/) v1 spec, so the kit has no runtime dependency on a validator (`src/transport/validation/standard-schema.ts`). Domain rules are still checked later by the value objects ([ADR-0007](../../decisions/0007-input-is-validated-through-standard-schema.md)).
+`validateInput(schema, input)` awaits `schema['~standard'].validate(input)` and returns the typed output (`StandardOutput<TSchema>`), or throws `InvalidRequestException` with one issue per schema issue: `pointer` is `#` when the issue has no path, otherwise `#/` plus each key RFC 6901-escaped (`~0`, `~1`) and percent-encoded, with a lone surrogate replaced by U+FFFD (`src/transport/validation/validate-input.ts:toRequestIssue`). The schema types are a copy of the [Standard Schema](https://standardschema.dev/) v1 spec, so the kit has no runtime dependency on a validator (`src/application/validation/standard-schema.ts`). Domain rules are still checked later by the value objects ([ADR-0007](../../decisions/0007-input-is-validated-through-standard-schema.md)).
 
 ## GraphQL and MCP
 
@@ -158,7 +158,7 @@ The contract test `tests/contracts/problem-details.spec.ts` round-trips a thrown
 
 ## Depends on / used by
 
-- Uses: the Standard Schema types copied in `src/transport/validation/standard-schema.ts`; the optional peers `graphql` and `@modelcontextprotocol/sdk`, only in their subpaths.
+- Uses: the Standard Schema types copied in `src/application/validation/standard-schema.ts`; the optional peers `graphql` and `@modelcontextprotocol/sdk`, only in their subpaths.
 - Used by: query parsing and GraphQL inputs, which raise `InvalidRequestException` ([querying](../querying/README.md)).
 - Used by: every bounded context (value objects, handlers, and the HTTP framework glue of each application, which sends the body).
 
