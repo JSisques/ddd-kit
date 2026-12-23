@@ -79,10 +79,8 @@ Invalid input on this side raises a native `TypeError`, not a kit exception:
 | `operator === 'in'` with an empty list | `Filter on "<field>": an empty list cannot be written in a query string` |
 | a filter other than `in` with an array value | `Filter on "<field>": only in takes a list of values` |
 | two filters with the same field and operator, `in` included | `Filter on "<field>": "<operator>" is used more than once, which a query string cannot express` |
-| a filter field that is empty or has `]` | `Filter on "<field>": this field name cannot be written in a query string` |
 | a `NaN` or infinite number | `Filter on "<field>": <value> cannot be written in a query string` |
 | an invalid `Date` | `Filter on "<field>": an invalid date cannot be written in a query string` |
-| a sort field that is empty, has a comma, or starts with `-` when ascending | `Sort on "<field>": this field name cannot be written in a query string` |
 | `page` or `pageSize` not a positive safe integer | `<name> must be a positive integer to be written in a query string, not <value>` |
 
 > Inferred: these are programming errors in the caller, not user input, so the kit throws instead of defining an
