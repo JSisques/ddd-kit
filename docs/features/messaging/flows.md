@@ -326,7 +326,9 @@ sequenceDiagram
 
 The header name is matched in any casing, and an empty value counts as no key. The result of the first
 request is stored with a SHA-256 of the payload JSON, not the payload, so a repeated request gets it back; it
-must survive the adapter's serialization and is kept as long as the key. Two simultaneous requests with one key and scope run the command once.
+must survive the adapter's serialization and is kept as long as the key. The payload must be JSON data: a `Map`,
+a `Set`, `NaN` or an infinite number in it throws a `TypeError` before the command runs, because JSON writes
+different ones alike. Two simultaneous requests with one key and scope run the command once.
 If `complete` fails, the request rejects although the command ran, and the key stays claimed, so a retry does
 not run it again until the claim expires.
 

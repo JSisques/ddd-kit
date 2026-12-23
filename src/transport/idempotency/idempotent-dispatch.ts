@@ -36,7 +36,11 @@ export interface IIdempotentDispatchOptions<T> {
   readonly headers: RequestHeaders;
   readonly inbox: IInbox;
   readonly scope: IIdempotencyScope;
-  /** What the request asks for, as JSON; the same key with another payload is rejected. */
+  /**
+   * What the request asks for, as JSON data; the same key with another payload is rejected. A `Map`, a
+   * `Set`, `NaN` or an infinite number in it throws a `TypeError` before the command runs, because JSON
+   * would write different ones alike. A property that is `undefined` counts as missing.
+   */
   readonly payload: unknown;
   readonly dispatch: () => Promise<T>;
   /**
@@ -91,11 +95,20 @@ export async function dispatchIdempotently<T>({
   return { dispatched: true, result };
 }
 
-/** SHA-256, in hex, of the JSON of the payload. */
+/** SHA-256, in hex, of the JSON of the payload. Throws a `TypeError` for a value that JSON cannot tell apart. */
 async function fingerprintOf(payload: unknown): Promise<string> {
-  const json = new TextEncoder().encode(JSON.stringify(payload));
+  const json = new TextEncoder().encode(JSON.stringify(payload, assertDistinctInJson));
   const digest = await globalThis.crypto.subtle.digest('SHA-256', json);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** `JSON.stringify` replacer: it writes every `Map` and `Set` as `{}` and every non-finite number as `null`. */
+function assertDistinctInJson(key: string, value: unknown): unknown {
+  if (value instanceof Map || value instanceof Set || (typeof value === 'number' && !Number.isFinite(value))) {
+    const where = key === '' ? 'the payload' : `"${key}" in the payload`;
+    throw new TypeError(`dispatchIdempotently: requires ${where} to be JSON data, not a Map, a Set or a non-finite number`);
+  }
+  return value;
 }
 
 /** A JSON array, so no value of one part can read as another part. */

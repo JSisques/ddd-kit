@@ -265,6 +265,36 @@ describe('dispatchIdempotently', () => {
     expect(new ErrorStatusRegistry().statusOf(IdempotencyKeyReusedException.CODE)).toBe(422);
   });
 
+  it.each([
+    ['a Map', { items: new Map([['a', 1]]) }],
+    ['a Set', { items: new Set(['a']) }],
+    ['NaN', { items: [{ quantity: Number.NaN }] }],
+    ['an infinite number', Number.POSITIVE_INFINITY],
+  ])('rejects a payload with %s, which JSON cannot tell apart, before it claims the key', async (_name, payload) => {
+    const inbox = new FakeInbox();
+    const dispatch = vi.fn(async () => 'order-1');
+
+    await expect(run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch, SCOPE, payload)).rejects.toThrow(TypeError);
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(inbox.claimed.size).toBe(0);
+    expect(inbox.processed.size).toBe(0);
+  });
+
+  it('takes an undefined property for a missing one, and a Date for its ISO string', async () => {
+    const inbox = new FakeInbox();
+    const dispatch = vi.fn(async () => 'order-1');
+    const headers = { 'Idempotency-Key': 'key-1' };
+    const at = '2026-01-01T00:00:00.000Z';
+
+    await run(headers, inbox, dispatch, SCOPE, { at: new Date(at), note: undefined });
+
+    await expect(run(headers, inbox, dispatch, SCOPE, { at })).resolves.toEqual({
+      dispatched: false,
+      result: 'order-1',
+    });
+  });
+
   it('stores the SHA-256 of the payload JSON, not the payload', async () => {
     const inbox = new FakeInbox();
 
