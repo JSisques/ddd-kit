@@ -19,7 +19,14 @@ export interface IHealthReport {
  * goes to the report `errors`, never to the result `details`.
  */
 export class HealthAggregator {
-  constructor(private readonly indicators: readonly IHealthIndicator[]) {}
+  /** Throws when two indicators share a name: the report is keyed by it, so one would hide the other. */
+  constructor(private readonly indicators: readonly IHealthIndicator[]) {
+    const names = new Set<string>();
+    for (const { name } of indicators) {
+      if (names.has(name)) throw new Error(`HealthAggregator: more than one indicator is named "${name}"`);
+      names.add(name);
+    }
+  }
 
   async check(): Promise<IHealthReport> {
     const errors: [string, unknown][] = [];

@@ -15,7 +15,7 @@ export interface IHealthResult {
 }
 
 export interface IHealthIndicator {
-  /** Stable name that identifies the checked component; the aggregator keys results by it. */
+  /** Stable name that identifies the checked component; the aggregator keys results by it and rejects a repeated one. */
   readonly name: string;
 
   /** Checks the component once and returns its result. */

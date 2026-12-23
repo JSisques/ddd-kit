@@ -90,8 +90,7 @@ with that signal's reason; if it was already aborted, the work does not run.
 - The report is `unhealthy` if any indicator is. With no indicators it is `healthy`.
 - An indicator whose `check()` fails is reported `unhealthy` with no `details`. What it threw is in the report
   `errors`, keyed by indicator name, so the server can log it.
-- Results are keyed by `name`. With two indicators of the same name only one result is listed, although both count
-  towards the overall status.
+- Results are keyed by `name`, so the constructor of `HealthAggregator` throws if two indicators share one.
 - The aggregator puts no time limit on a check, so a check that never settles blocks the report. Wrap it in a
   `Timeout` inside the indicator.
 - Both responses answer 200 when healthy and 503 when unhealthy. Liveness sends the status only. Readiness also
