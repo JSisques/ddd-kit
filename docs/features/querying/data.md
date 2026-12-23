@@ -156,14 +156,15 @@ The kit ships **no default page size and no default cap**: both are per context,
 ### Filter value types in the query string
 
 `FilterFieldType = 'string' | 'number' | 'boolean' | 'date'`, given per field through `fieldTypes`
-(`src/transport/querying/parse-criteria.ts`). Fields not listed stay strings.
+(`src/transport/querying/parse-criteria.ts`). Fields not listed stay strings. In a URL, the `+` of an offset
+must be encoded as `%2B`.
 
 | Type | Accepted text | Conversion |
 |---|---|---|
 | `string` | anything | as it is |
-| `number` | `Number(text)` finite and not blank | `Number`; blank or `Infinity` is an issue `"<text>" is not a number` |
+| `number` | a finite decimal number, exponent notation included (`-10.5`, `1e+21`) | `Number`; anything else, such as `0x10`, `+5`, `.5` or `Infinity`, is an issue `"<text>" is not a number` |
 | `boolean` | exactly `true` or `false` | `true`/`false`; anything else is an issue |
-| `date` | anything `new Date(text)` accepts, not blank | `Date`; otherwise an issue `"<text>" is not a date` |
+| `date` | ISO 8601: `YYYY-MM-DD` (UTC), or a date and time with `Z` or `±HH:MM`, seconds and fraction optional; the day must exist. Six-digit signed years, as `toISOString` writes them, are accepted | `Date`; otherwise an issue `"<text>" is not a date` |
 | `in` on a field | only `string` and `number` fields | `boolean` and `date` fields give the issue `in only accepts string or number fields` |
 
 ### GraphQL arguments
@@ -176,12 +177,13 @@ The kit ships **no default page size and no default cap**: both are per context,
 |---|---|
 | list item | must not be `null` |
 | `filters[].operator` | one of `FILTER_OPERATOR` |
-| `filters[].value` | required, and an explicit `null` is a value; `in` needs a list of strings and numbers; other operators take a string, number, boolean, `Date` or `null` |
+| `filters[].value` | required, and an explicit `null` is a value; `in` needs a list of strings and numbers; other operators take a string, number, boolean, `Date` or `null`. A number that is not finite and an invalid `Date` are rejected |
 | `sorts[].direction` | `asc` or `desc` |
 | `field` | not checked: call `FilterFieldRegistry.assertAllowed` on the result |
 | `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize`, `maxPageSize` and "`page` needs a size" work as above |
 
-There is no `fieldTypes` here: a date stays whatever the application's GraphQL scalar produced.
+`fieldTypes` works as in `parseCriteria`, and only on values that arrive as text. A field not listed stays what the
+application's GraphQL scalars produced, so a date sent as text needs either a date scalar or an entry in `fieldTypes`.
 
 ## Money rules
 

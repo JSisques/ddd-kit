@@ -7,6 +7,7 @@ import type { FilterValue } from '../../domain/querying/filter/filter-value.js';
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
+import { convertFilterText } from './convert-filter-text.js';
 
 /** How the text of a filter value is converted. Fields not listed stay strings. */
 export type FilterFieldType = 'string' | 'number' | 'boolean' | 'date';
@@ -29,23 +30,6 @@ interface IFilterGroup {
   readonly operator: FilterOperator;
   readonly values: string[];
 }
-
-type Converted = { value: string | number | boolean | Date } | { issue: string };
-
-const convert = (text: string, type: FilterFieldType): Converted => {
-  if (type === 'number') {
-    const value = Number(text);
-    return text.trim() !== '' && Number.isFinite(value) ? { value } : { issue: `"${text}" is not a number` };
-  }
-  if (type === 'boolean') {
-    return text === 'true' || text === 'false' ? { value: text === 'true' } : { issue: `"${text}" is not true or false` };
-  }
-  if (type === 'date') {
-    const value = new Date(text);
-    return text.trim() !== '' && !Number.isNaN(value.getTime()) ? { value } : { issue: `"${text}" is not a date` };
-  }
-  return { value: text };
-};
 
 /** Runs the registry rule on one filter or sort, and returns its message instead of throwing. */
 const registryIssue = (fields: FilterFieldRegistry, criteria: Criteria): string | undefined => {
@@ -115,7 +99,7 @@ function toFilter(group: IFilterGroup, options: IParseCriteriaOptions): IFilter 
   if (operator === 'in' && type !== 'string' && type !== 'number') {
     return { parameter, detail: 'in only accepts string or number fields' };
   }
-  const converted = values.map((text) => convert(text, type));
+  const converted = values.map((text) => convertFilterText(text, type));
   const failed = converted.find((result) => 'issue' in result);
   if (failed !== undefined && 'issue' in failed) return { parameter, detail: failed.issue };
   const typed = converted.map((result) => ('value' in result ? result.value : ''));

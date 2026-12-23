@@ -25,6 +25,7 @@ import { InvalidTimezoneException } from '../../domain/value-objects/timezone/in
 import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
 import { InvalidVectorException } from '../../domain/value-objects/vector/invalid-vector.exception.js';
+import { ForbiddenException } from '../auth/forbidden.exception.js';
 import { UnauthenticatedException } from '../auth/unauthenticated.exception.js';
 import { IdempotencyKeyReusedException } from '../idempotency/idempotency-key-reused.exception.js';
 import { InvalidRequestException } from './invalid-request.exception.js';
@@ -60,9 +61,14 @@ const KIT_STATUSES: Readonly<Record<string, number>> = {
   [FieldIsRequiredException.CODE]: 400,
   [InvalidRequestException.CODE]: 400,
   [UnauthenticatedException.CODE]: 401,
+  [ForbiddenException.CODE]: 403,
   [VersionConflictException.CODE]: 409,
   [MessageInProgressException.CODE]: 409,
   [IdempotencyKeyReusedException.CODE]: 422,
+  // The codes of CircuitOpenException and TimeoutException, which live in infrastructure: transport cannot
+  // import it, so tests/contracts/resilience-statuses.spec.ts keeps them in step.
+  CIRCUIT_OPEN: 503,
+  TIMEOUT: 504,
 };
 
 /**

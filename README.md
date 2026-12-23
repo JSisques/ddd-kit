@@ -46,6 +46,20 @@ new OrderPlaced(clock.now(), order.id.value, 'Order', order.version + 1);
 
 `aggregateVersion` is the version the aggregate has after the event, so a new event carries `version + 1`.
 
+TypeScript compares types by structure, so two ids that extend `UuidValueObject` are the same type unless each one declares a brand. `declare` leaves nothing in the compiled code:
+
+```ts
+class OrderId extends UuidValueObject {
+  protected declare readonly brand: 'OrderId';
+}
+
+class UserId extends UuidValueObject {
+  protected declare readonly brand: 'UserId';
+}
+
+const id: OrderId = new UserId(value); // does not compile
+```
+
 Composite value-object primitives must be declared with a `type` alias: an `interface` has no index signature and is rejected by `ValueObjectPrimitives`.
 
 ## Application
@@ -124,7 +138,7 @@ The backend side of HTTP, framework-free: it builds bodies and reads input, and 
 | Area | Exports |
 | --- | --- |
 | Errors | `toProblemDetails` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), `PROBLEM_JSON_MEDIA_TYPE`, `ErrorStatusRegistry`, `InvalidRequestException` |
-| Auth | `IAuthenticator`, `IAuthorizer`, `IPrincipal`, `toAuthContext`, `UnauthenticatedException`, which answers 401 |
+| Auth | `IAuthenticator`, `IAuthorizer`, `IPrincipal`, `toAuthContext`, `UnauthenticatedException`, which answers 401, `ForbiddenException`, which answers 403 |
 | Context | `executionContextFromHeaders`, which reads `x-correlation-id` and `traceparent` into the execution context; the user and tenant stay null until the auth ports fill them |
 | Validation | `validateInput`, for any [Standard Schema](https://standardschema.dev/) (Zod, Valibot, ArkType...) |
 | Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` |
@@ -145,11 +159,12 @@ try {
 }
 ```
 
-The pieces fit together like this: build the context from the headers, authenticate the token, and spread the principal over the context passed to the bus.
+The pieces fit together like this: build the context from the headers, authenticate the token, check the permission, and spread the principal over the context passed to the bus.
 
 ```ts
 import {
   executionContextFromHeaders,
+  ForbiddenException,
   toAuthContext,
   UnauthenticatedException,
 } from '@jsisques/ddd-kit/transport';
@@ -159,8 +174,24 @@ const token = readToken(request); // the application reads its own token; the ki
 if (token === undefined) throw new UnauthenticatedException(); // no token: 401, or run as anonymous if the operation allows it
 
 const principal = await authenticator.authenticate(token); // rejects with UnauthenticatedException on an invalid token
+const allowed = await authorizer.can(principal.userId, principal.tenantId, 'orders:place');
+if (!allowed) throw new ForbiddenException(); // 403, without telling which permission is missing
+
 await commandBus.dispatch(new PlaceOrder('book'), { ...context, ...toAuthContext(principal) });
 reply.header('x-correlation-id', context.responseCorrelationId); // the id to echo on the response
+```
+
+Liveness and readiness need an aggregator each. An orchestrator such as Kubernetes restarts what fails its liveness probe, so liveness must only have indicators of the process itself: with the database in it, an outage of the database would restart every instance. An empty aggregator is healthy, which is enough when answering at all proves the process works. External dependencies go in readiness.
+
+```ts
+import { HealthAggregator } from '@jsisques/ddd-kit/application';
+import { toLivenessResponse, toReadinessResponse } from '@jsisques/ddd-kit/transport';
+
+const liveness = new HealthAggregator([]); // or indicators of the process, such as a blocked event loop
+const readiness = new HealthAggregator([databaseIndicator, brokerIndicator]);
+
+const live = toLivenessResponse(await liveness.check()); // { status, body } for GET /health/live
+const ready = toReadinessResponse(await readiness.check()); // { status, body } for GET /health/ready
 ```
 
 ## Presentation
@@ -201,9 +232,9 @@ A tool that fails answers a result with `isError: true` whose text is the JSON o
 
 ## GraphQL
 
-`@jsisques/ddd-kit/graphql` turns the arguments of a GraphQL query into the kit's `Criteria`: filters with the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008, sorts and 1-based pagination. An explicit `null` argument counts as not given: `{ page: null }` is the same as `{}`. It also maps anything thrown to a `GraphQLError` whose `code` and `status` extensions come from the transport status registry, the GraphQL counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. The `issues` of an `InvalidRequestException` travel in the `errors` extension, as `toProblemDetails` sends them, so the client knows which argument is wrong; `toProblemDetailsErrorFromGraphQL` reads them back in the front end. An error graphql-js already wrapped, as a hook such as `formatError` receives it, is mapped by its original error and keeps its path and locations. A `GraphQLError` with no original error is returned as it is: graphql-js raised it, it was already mapped, or a resolver threw it on purpose, and then its message reaches the client. The mapped error keeps what it was mapped from as the standard `cause` property, so the server can log the real cause; it is not serialized to the client, and `originalError` stays `undefined`, because GraphQL Yoga and Envelop would mask the error otherwise.
+`@jsisques/ddd-kit/graphql` turns the arguments of a GraphQL query into the kit's `Criteria`: filters with the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008, sorts and 1-based pagination. An explicit `null` argument counts as not given: `{ page: null }` is the same as `{}`. It also maps anything thrown to a `GraphQLError` whose `code` and `status` extensions come from the transport status registry, the GraphQL counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. The `issues` of an `InvalidRequestException` travel in the `errors` extension, as `toProblemDetails` sends them, so the client knows which argument is wrong; `toProblemDetailsErrorFromGraphQL` reads them back in the front end. An error graphql-js already wrapped, as a hook such as `formatError` receives it, is mapped by its original error and keeps its path and locations. What a custom scalar throws while reading a variable or a literal is an `INVALID_REQUEST` with a generic message, unless it is a kit exception or a `GraphQLError`. A `GraphQLError` with no original error is returned as it is: graphql-js raised it, it was already mapped, or a resolver threw it on purpose, and then its message reaches the client. The mapped error keeps what it was mapped from as the standard `cause` property, so the server can log the real cause; it is not serialized to the client, and `originalError` stays `undefined`, because GraphQL Yoga and Envelop would mask the error otherwise.
 
-`toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`.
+`toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`. A date sent as text matches no `Date`, so without a date scalar list the field in `fieldTypes`, the option of `parseCriteria`: `{ fieldTypes: { createdAt: 'date' } }`.
 
 `toCriteria` and `toPagination` take the page size options of `parseCriteria` as a second argument: `defaultPageSize` paginates every query, and `maxPageSize` rejects a larger `pageSize`. Both are optional, and without `maxPageSize` any page size is accepted.
 
