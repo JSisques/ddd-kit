@@ -27,10 +27,13 @@ sequenceDiagram
         B-->>C: JSON-RPC error -32602 "Unknown tool"
     else registered tool
         R-->>B: true
-        B->>R: dispatch(name, arguments)
+        opt a context factory was given
+            B->>B: createContext(extra), a throw skips the tool
+        end
+        B->>R: dispatch(name, arguments, context)
         R->>T: createMessage(arguments)
         T-->>R: command or query, or a promise of it
-        R->>Bus: dispatch or ask
+        R->>Bus: dispatch or ask (message, context)
         alt success
             Bus-->>R: result
             R->>R: serialize (tool serializer or JSON)
@@ -49,7 +52,7 @@ sequenceDiagram
 - A failing tool is a normal result, so `callTool` resolves and the caller has to check `isError`
   ([ADR-0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md)). What the text
   content carries and hides is in [errors](../errors/README.md).
-- The same path covers an error thrown by `createMessage` or `serializeResult`. When `serializeResult` throws,
+- The same path covers an error thrown by the context factory, `createMessage` or `serializeResult`. When `serializeResult` throws,
   the command has already run, although the client sees a failure.
 - The bridge does not log what it hides. A [bus middleware](../messaging/README.md) sees a handler's error, but
   not one from `createMessage` or `serializeResult`: the tool has to record those itself.

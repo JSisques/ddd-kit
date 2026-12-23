@@ -82,10 +82,21 @@ Invalid input then fails the call with `INVALID_REQUEST`, and nothing is dispatc
 issue in `errors`, so the model can correct its call
 ([ADR-0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md)).
 
+## Identity of the client
+
+`registerMcpTools` takes an optional fourth argument that builds the execution context of a call from the data the
+SDK has about the request (`authInfo`, `sessionId`, `requestInfo`...), and returns it or a promise of it. The
+registry passes it to the command or query bus, so handlers read its `userId` and `tenantId`. Without it the bus
+derives the context, which has neither unless the call arrives while another message is being handled.
+
+The context is built before `createMessage`. When building it throws, the call is answered like a tool failure and
+the tool does not run. The kit verifies no token: the auth layer of the SDK, or the application, has to do it
+before it fills `authInfo`.
+
 ## Depends on / used by
 
-- Uses: the MCP SDK, the [command and query buses](../messaging/README.md), and `ErrorStatusRegistry` from
-  `transport`.
+- Uses: the MCP SDK, the [command and query buses](../messaging/README.md), `IExecutionContext`, and
+  `ErrorStatusRegistry` from `transport`.
 - Used by: applications that serve MCP.
 
 ## See also
@@ -97,5 +108,4 @@ issue in `errors`, so the model can correct its call
 
 ## Open questions
 
-- The registry dispatches without an execution context, and the bridge authenticates nothing. How should a tool
-  call get its user and tenant? `TBD (owner: Javier Plaza Sisqués)`
+None.

@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -11,7 +12,9 @@ import type { QueryResult } from '../../application/queries/query.js';
 import type { Query } from '../../application/queries/query.js';
 import type { IQueryBus } from '../../application/queries/query-bus.js';
 import { ApplicationException } from '../../application/exceptions/application.exception.js';
+import type { IExecutionContext } from '../../application/execution-context/execution-context.js';
 import { InvalidEmailException } from '../../domain/value-objects/email/invalid-email.exception.js';
+import { UnauthenticatedException } from '../auth/unauthenticated.exception.js';
 import { ErrorStatusRegistry } from '../errors/error-status-registry.js';
 import { registerMcpTools } from './server-bridge.js';
 import { McpToolRegistry } from './tool-registry.js';
@@ -25,11 +28,16 @@ class PlaceOrder extends Command<string> {
 /** Command bus stub: records every dispatched command and answers with `result`. */
 class StubCommandBus implements ICommandBus {
   readonly dispatched: Command<unknown>[] = [];
+  readonly contexts: (IExecutionContext | undefined)[] = [];
 
   constructor(private readonly result: unknown = undefined) {}
 
-  dispatch<TCommand extends Command<unknown>>(command: TCommand): Promise<CommandResult<TCommand>> {
+  dispatch<TCommand extends Command<unknown>>(
+    command: TCommand,
+    context?: IExecutionContext,
+  ): Promise<CommandResult<TCommand>> {
     this.dispatched.push(command);
+    this.contexts.push(context);
     return Promise.resolve(this.result as CommandResult<TCommand>);
   }
 }
@@ -68,10 +76,18 @@ afterEach(async () => {
   await Promise.all(openServers.splice(0).map((server) => server.close()));
 });
 
-async function connectPair(registry: McpToolRegistry, statuses?: ErrorStatusRegistry): Promise<Client> {
+async function connectPair(
+  registry: McpToolRegistry,
+  statuses?: ErrorStatusRegistry,
+  createContext?: Parameters<typeof registerMcpTools>[3],
+  authInfo?: AuthInfo,
+): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  // What the SDK's auth layer does on an HTTP transport: hand the verified token along with each message.
+  const send = clientTransport.send.bind(clientTransport);
+  clientTransport.send = (message, options) => send(message, { ...options, ...(authInfo && { authInfo }) });
   const server = new Server({ name: 'kit-test', version: '0.0.0' }, { capabilities: { tools: {} } });
-  registerMcpTools(registry, server, statuses);
+  registerMcpTools(registry, server, statuses, createContext);
   openServers.push(server);
   const client = new Client({ name: 'kit-test-client', version: '0.0.0' });
   await server.connect(serverTransport);
@@ -190,6 +206,67 @@ describe('registerMcpTools', () => {
     expect((error as McpError).message).toContain('Unknown tool: ghost');
     expect(commandBus.dispatched).toEqual([]);
     expect(queryBus.asked).toEqual([]);
+  });
+});
+
+describe('registerMcpTools with a context factory', () => {
+  const authInfo: AuthInfo = { token: 'token', clientId: 'client', scopes: [], extra: { userId: 'u-1' } };
+
+  function setup(): { commandBus: StubCommandBus; registry: McpToolRegistry; built: unknown[] } {
+    const commandBus = new StubCommandBus('order-1');
+    const registry = new McpToolRegistry(commandBus, new StubQueryBus());
+    const built: unknown[] = [];
+    registry.register<string>({
+      name: 'place-order',
+      description: 'Places an order',
+      createMessage: (input) => {
+        built.push(input);
+        return new PlaceOrder('book');
+      },
+    });
+    return { commandBus, registry, built };
+  }
+
+  const contextOf = (userId: unknown): IExecutionContext => ({
+    correlationId: 'c-1',
+    causationId: null,
+    userId: userId as string,
+    tenantId: null,
+  });
+
+  it.each([
+    ['a context', (userId: unknown) => contextOf(userId)],
+    ['a promise of a context', (userId: unknown) => Promise.resolve(contextOf(userId))],
+  ])('gives the bus %s built from the data of the request', async (_case, build) => {
+    const { commandBus, registry } = setup();
+    const client = await connectPair(registry, undefined, (extra) => build(extra.authInfo?.extra?.['userId']), authInfo);
+
+    await client.callTool({ name: 'place-order', arguments: {} });
+
+    expect(commandBus.contexts).toEqual([contextOf('u-1')]);
+  });
+
+  it('gives the bus no context without a factory', async () => {
+    const { commandBus, registry } = setup();
+    const client = await connectPair(registry, undefined, undefined, authInfo);
+
+    await client.callTool({ name: 'place-order', arguments: {} });
+
+    expect(commandBus.contexts).toEqual([undefined]);
+  });
+
+  it.each([
+    ['a kit exception', new UnauthenticatedException(), 'UNAUTHENTICATED', 401, new UnauthenticatedException().message],
+    ['any other error', new Error('secret'), 'INTERNAL_ERROR', 500, 'An unexpected error occurred.'],
+  ])('answers %s thrown by the factory and does not run the tool', async (_case, error, code, status, message) => {
+    const { commandBus, registry, built } = setup();
+    const client = await connectPair(registry, undefined, () => Promise.reject(error));
+
+    const result = await client.callTool({ name: 'place-order', arguments: {} });
+
+    expect(result).toEqual({ isError: true, content: [{ type: 'text', text: JSON.stringify({ code, status, message }) }] });
+    expect(built).toEqual([]);
+    expect(commandBus.dispatched).toEqual([]);
   });
 });
 

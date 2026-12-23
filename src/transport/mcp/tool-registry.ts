@@ -4,6 +4,7 @@ import { Command } from '../../application/commands/command.js';
 import type { ICommandBus } from '../../application/commands/command-bus.js';
 import { Query } from '../../application/queries/query.js';
 import type { IQueryBus } from '../../application/queries/query-bus.js';
+import type { IExecutionContext } from '../../application/execution-context/execution-context.js';
 
 /**
  * A tool the registry exposes over MCP: it builds the command or query from the serialized
@@ -105,17 +106,20 @@ export class McpToolRegistry {
 
   /**
    * Builds the message of the tool named `name` from the serialized MCP tool input and dispatches
-   * it through the command or query bus, returning the result serialized by the tool. Throws when
+   * it through the command or query bus, returning the result serialized by the tool. `context` is the
+   * execution context the bus handles the message with; without it the bus derives one. Throws when
    * no tool is registered under `name`; errors from building the message or from the bus propagate.
    */
-  async dispatch(name: string, input: unknown): Promise<string> {
+  async dispatch(name: string, input: unknown, context?: IExecutionContext): Promise<string> {
     const tool = this.tools.get(name);
     if (tool === undefined) {
       throw new Error(`McpToolRegistry: no tool registered for name "${name}"`);
     }
     const message = await tool.createMessage(input);
     const result =
-      message instanceof Command ? await this.commandBus.dispatch(message) : await this.queryBus.ask(message);
+      message instanceof Command
+        ? await this.commandBus.dispatch(message, context)
+        : await this.queryBus.ask(message, context);
     return tool.serializeResult(result);
   }
 }
