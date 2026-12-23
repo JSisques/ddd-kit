@@ -33,7 +33,8 @@ function isHealthResult(value: unknown): value is IHealthResult {
  * otherwise; an empty set is vacuously healthy. An indicator whose `check()` fails, resolves
  * something that is not an `IHealthResult` or does not settle within `timeoutMs` is reported as
  * `'unhealthy'`, so one broken dependency cannot hide the state of the others, and the error goes to
- * the report `errors`, never to the result `details`.
+ * the report `errors`, never to the result `details`. Each check receives its own `AbortSignal`, which
+ * aborts when `timeoutMs` passes. The kit cannot stop the call itself: the indicator has to honor the signal.
  */
 export class HealthAggregator {
   private readonly timeoutMs: number;
@@ -84,16 +85,20 @@ export class HealthAggregator {
     return { status, indicators, ...(errors.length === 0 ? {} : { errors: Object.fromEntries(errors) }) };
   }
 
-  /** What `indicator.check()` resolves, or a rejection once the time limit passes. The check itself is not cancelled. */
+  /** What `indicator.check()` resolves, or a rejection once the time limit passes, which also aborts the signal of the check. */
   private async answerOf(indicator: IHealthIndicator): Promise<unknown> {
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const limit = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
-        reject(new Error(`HealthAggregator: "${indicator.name}" did not answer within ${this.timeoutMs} ms`));
+        const timeoutError = new Error(`HealthAggregator: "${indicator.name}" did not answer within ${this.timeoutMs} ms`);
+        // Reject before aborting: a check that settles because of the abort must not win the race.
+        reject(timeoutError);
+        controller.abort(timeoutError);
       }, this.timeoutMs);
     });
     try {
-      return await Promise.race([indicator.check(), limit]);
+      return await Promise.race([indicator.check(controller.signal), limit]);
     } finally {
       clearTimeout(timer);
     }

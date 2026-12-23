@@ -126,6 +126,58 @@ describe('HealthAggregator', () => {
     });
   });
 
+  it('aborts the signal of an indicator that exceeds the limit, and not the signal of one that answers in time', async () => {
+    vi.useFakeTimers();
+    const signals: Record<string, AbortSignal> = {};
+    const hanging: IHealthIndicator = {
+      name: 'queue',
+      check: (signal) => {
+        signals['queue'] = signal;
+        return new Promise(() => {});
+      },
+    };
+    const answering: IHealthIndicator = {
+      name: 'database',
+      check: async (signal) => {
+        signals['database'] = signal;
+        return { status: 'healthy' };
+      },
+    };
+
+    const pending = new HealthAggregator([hanging, answering], { timeoutMs: 200 }).check();
+    await vi.advanceTimersByTimeAsync(199);
+    expect(signals['queue']?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const report = await pending;
+
+    expect(signals['queue']?.aborted).toBe(true);
+    expect(signals['queue']?.reason).toBe(report.errors?.['queue']);
+    expect(signals['database']?.aborted).toBe(false);
+  });
+
+  it.each<[string, (resolve: (result: IHealthResult) => void, reject: (error: Error) => void) => void]>([
+    ['rejects', (_resolve, reject) => reject(new Error('aborted by the client'))],
+    ['resolves', (resolve) => resolve({ status: 'healthy' })],
+  ])('reports the timeout error also when the indicator %s because of the abort', async (_case, settle) => {
+    vi.useFakeTimers();
+    const honoring: IHealthIndicator = {
+      name: 'queue',
+      check: (signal) =>
+        new Promise((resolve, reject) => {
+          signal.addEventListener('abort', () => settle(resolve, reject));
+        }),
+    };
+
+    const pending = new HealthAggregator([honoring], { timeoutMs: 200 }).check();
+    await vi.advanceTimersByTimeAsync(200);
+
+    await expect(pending).resolves.toEqual({
+      status: 'unhealthy',
+      indicators: { queue: { status: 'unhealthy' } },
+      errors: { queue: new Error('HealthAggregator: "queue" did not answer within 200 ms') },
+    });
+  });
+
   it('leaves no timer behind once every indicator settles', async () => {
     vi.useFakeTimers();
     const throwing: IHealthIndicator = {

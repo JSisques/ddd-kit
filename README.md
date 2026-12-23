@@ -78,7 +78,7 @@ The primitives of a value object can be scalars, `null`, and arrays and records 
 | Persistence | `IUnitOfWork` (`run(work)`): the transaction a command runs in. The changes registered inside the work commit when it succeeds and are discarded when it throws ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)) |
 | Projections | `IProjection` (`checkpoint`, `project`, `rebuild`): consumes events and updates a read model. Its checkpoint is a position of `readAll`, and rebuilding clears the read model and reads from position 0 ([ADR-0019](docs/decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md)) |
 | Cache | `ICache` (`get`, `set` with a time to live, `delete`) ([ADR-0017](docs/decisions/0017-resilience-retries-circuit-breaker-timeout-cache-and-health.md)) |
-| Health | `IHealthIndicator` (`check`), `HealthAggregator`, which combines the indicators into one report |
+| Health | `IHealthIndicator` (`check`, with an `AbortSignal` to pass to the client), `HealthAggregator`, which combines the indicators into one report and aborts a check that exceeds its time limit |
 | Observability | `ILogger` (`log`), `IMetrics` (`increment`, `observe`) ([ADR-0018](docs/decisions/0018-observability-goes-through-logger-and-metrics-ports.md)) |
 | Validation | `IStandardSchemaV1` and its result types, copied from [Standard Schema](https://standardschema.dev/) so the kit depends on no validator |
 | Exceptions | `ApplicationException`, with the same `static readonly CODE` pattern as `DomainException` |

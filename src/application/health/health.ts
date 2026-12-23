@@ -18,6 +18,9 @@ export interface IHealthIndicator {
   /** Stable name that identifies the checked component; the aggregator keys results by it and rejects a repeated one. */
   readonly name: string;
 
-  /** Checks the component once and returns its result. */
-  check(): Promise<IHealthResult>;
+  /**
+   * Checks the component once and returns its result. `signal` aborts when the caller stops waiting for
+   * the check: pass it to the client, such as `fetch(url, { signal })`, or the call stays open.
+   */
+  check(signal: AbortSignal): Promise<IHealthResult>;
 }
