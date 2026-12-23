@@ -15,6 +15,9 @@ const ORDER_SHIPPED = generateIntegrationEvent({
   payload: { orderId: 'order-1', trackingId: 't-9' },
   eventId: '0194a4c8-6b2f-7c1a-9f3e-2b8d1e0f5a6c',
   version: 2,
+  correlationId: 'corr-1',
+  causationId: 'command-1',
+  tenantId: 'tenant-1',
 });
 
 function serializerWithRegistry(): { serializer: JsonMessageSerializer; registry: EventNameRegistry } {
@@ -43,6 +46,9 @@ describe('JsonMessageSerializer', () => {
       name: 'ORDER_SHIPPED',
       version: 2,
       occurredAt: '2026-01-02T03:04:05.678Z',
+      correlationId: 'corr-1',
+      causationId: 'command-1',
+      tenantId: 'tenant-1',
       payload: { orderId: 'order-1', trackingId: 't-9' },
     });
   });
@@ -58,6 +64,7 @@ describe('JsonMessageSerializer', () => {
     expect(restored.occurredAt).toBeInstanceOf(Date);
     expect(restored.occurredAt.getTime()).toBe(ORDER_SHIPPED.occurredAt.getTime());
     expect(restored.payload).toEqual({ orderId: 'order-1', trackingId: 't-9' });
+    expect(restored).toMatchObject({ correlationId: 'corr-1', causationId: 'command-1', tenantId: 'tenant-1' });
   });
 
   it('throws on deserialize when the name is not registered in the registry', () => {
@@ -98,6 +105,11 @@ describe('JsonMessageSerializer', () => {
     ['occurredAt', null],
     ['occurredAt', 0],
     ['occurredAt', 'not a date'],
+    ['correlationId', undefined],
+    ['correlationId', ' '],
+    ['causationId', undefined],
+    ['tenantId', undefined],
+    ['tenantId', 5],
   ])('throws on deserialize when %s is %j', (field, value) => {
     const { serializer } = serializerWithRegistry();
     const wire = JSON.stringify({ ...ORDER_SHIPPED, [field]: value });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { runWithMessage } from '../execution-context/execution-context-store.js';
 import { DEFAULT_INTEGRATION_EVENT_VERSION } from './default-integration-event-version.constants.js';
 import {
   generateIntegrationEvent,
@@ -42,20 +43,62 @@ describe('generateIntegrationEvent', () => {
         ...INPUT,
         eventId: '0190a1b2-c3d4-7abc-8def-0123456789ab',
         version: 3,
+        correlationId: 'corr-1',
+        causationId: 'cause-1',
+        tenantId: 'tenant-1',
       }),
     ).toEqual({
       eventId: '0190a1b2-c3d4-7abc-8def-0123456789ab',
       name: 'order.submitted',
       version: 3,
+      correlationId: 'corr-1',
+      causationId: 'cause-1',
+      tenantId: 'tenant-1',
       occurredAt: OCCURRED_AT,
       payload: { orderId: 'order-1' },
     });
   });
 
-  it('is an IntegrationEvent with exactly the five envelope fields', () => {
+  it('takes the correlation, the tenant and the cause from the message being handled', () => {
+    const context = { correlationId: 'corr-1', causationId: 'cause-1', userId: 'user-1', tenantId: 'tenant-1' };
+
+    const event = runWithMessage({ context, messageId: 'command-1' }, () => generateIntegrationEvent(INPUT));
+
+    expect(event).toMatchObject({ correlationId: 'corr-1', causationId: 'command-1', tenantId: 'tenant-1' });
+    expect(event).not.toHaveProperty('userId');
+  });
+
+  it('prefers the explicit context fields, null included, to the message being handled', () => {
+    const context = { correlationId: 'corr-1', causationId: null, userId: null, tenantId: 'tenant-1' };
+    const input = { ...INPUT, correlationId: 'corr-2', causationId: null, tenantId: null };
+
+    const event = runWithMessage({ context, messageId: 'command-1' }, () => generateIntegrationEvent(input));
+
+    expect(event).toMatchObject({ correlationId: 'corr-2', causationId: null, tenantId: null });
+  });
+
+  it('starts a new correlation, with no cause and no tenant, when no message is being handled', () => {
+    const first = generateIntegrationEvent(INPUT);
+    const second = generateIntegrationEvent(INPUT);
+
+    expect(first).toMatchObject({ causationId: null, tenantId: null });
+    expect(first.correlationId).toMatch(UUID_V7);
+    expect(first.correlationId).not.toBe(second.correlationId);
+  });
+
+  it('is an IntegrationEvent with exactly the eight envelope fields', () => {
     const event: IntegrationEvent = generateIntegrationEvent(INPUT);
 
-    expect(Object.keys(event).sort()).toEqual(['eventId', 'name', 'occurredAt', 'payload', 'version']);
+    expect(Object.keys(event).sort()).toEqual([
+      'causationId',
+      'correlationId',
+      'eventId',
+      'name',
+      'occurredAt',
+      'payload',
+      'tenantId',
+      'version',
+    ]);
   });
 
   it('keeps the payload by reference: the caller retains ownership', () => {
@@ -88,6 +131,12 @@ describe('generateIntegrationEvent validation', () => {
         'generateIntegrationEvent: version must be a positive integer',
       );
     }
+  });
+
+  it('rejects a blank correlationId', () => {
+    expect(() => generateIntegrationEvent({ ...INPUT, correlationId: ' ' })).toThrow(
+      'generateIntegrationEvent: correlationId must be a non-empty string',
+    );
   });
 
   it('rejects a missing occurredAt', () => {

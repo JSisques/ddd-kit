@@ -27,5 +27,6 @@
 - With one relay, `relay()` publishes in append order and never overtakes a pending entry. A dead-lettered message is the only gap in that order.
 - Several relays share the work: each claims a batch of entries for a lease, so an entry belongs to one relay until its lease ends. The price is the order: there is none between relays, and the entries of a relay that died wait for its lease while later ones go out. An application that needs the order runs one relay and, after a crash, waits for the lease before the new process relays ([#206](https://github.com/JSisques/ddd-kit/issues/206)).
 - `MessageConsumerPipeline` applies the inbox, the retry policy and the dead letter queue, in that order. An event it dead-letters is released in the inbox and not marked as processed, so it can be replayed with the same `eventId` (decided in issue [#196](https://github.com/JSisques/ddd-kit/issues/196)).
+- An integration event carries the correlation, causation and tenant of the operation that produced it, and the consumer restores them around its handler. The user does not cross the boundary (decided in issue [#189](https://github.com/JSisques/ddd-kit/issues/189)).
 - A domain model can change without breaking consumers, as long as the translator keeps the integration contract.
 - Kafka, RabbitMQ, Avro or a schema registry are adapters of the application.
