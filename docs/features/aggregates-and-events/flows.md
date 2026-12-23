@@ -72,7 +72,7 @@ sequenceDiagram
         R->>E: read(stream, version + 1)
         R->>A: rehydrate(later events)
         R-->>H: aggregate
-    else no snapshot
+    else no snapshot, or it cannot be loaded or restored
         R->>E: read(stream, 0)
         alt no events
             R-->>H: null
@@ -83,7 +83,8 @@ sequenceDiagram
     end
 ```
 
-Errors from `load`, `restore` or `read` reach the caller.
+A snapshot is only an optimisation: an error from `load` or `restore` goes to `onSnapshotError` and the whole
+stream is replayed on a new instance. Errors from `read` or `handleChange` reach the caller.
 
 ## Save an event-sourced aggregate
 

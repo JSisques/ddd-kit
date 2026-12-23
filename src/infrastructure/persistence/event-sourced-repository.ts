@@ -32,10 +32,10 @@ export interface ISnapshotOptions<TAggregate> {
    */
   clock?: IClock;
   /**
-   * Optional hook invoked with the caught error whenever the best-effort snapshot step fails, before
-   * the error is swallowed, so failures stay observable. The hook must not affect the save: an error
-   * thrown by the hook — or a rejected promise it returns, for an async hook — is swallowed too and
-   * the committed save still resolves.
+   * Optional hook invoked with the caught error whenever a snapshot cannot be taken by `save` or
+   * loaded and restored by `findById`, before the error is swallowed, so failures stay observable. The
+   * hook must not affect either: an error thrown by the hook — or a rejected promise it returns, for
+   * an async hook — is swallowed too.
    */
   onSnapshotError?: (error: unknown) => void;
 }
@@ -86,7 +86,8 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
  * replays only the events after it (`read` is inclusive, so from `version + 1`), and `save` takes a
  * snapshot per the policy after a successful append. Snapshots only skip replay: the event store
  * stays the source of truth, and the expected version stays correct because the rehydrated
- * aggregate carries the snapshot's version. The snapshot step is best-effort: it runs after the
+ * aggregate carries the snapshot's version. When the snapshot cannot be loaded or restored, `findById`
+ * reports the error to `snapshot.onSnapshotError` and replays the whole stream. On `save`, the snapshot step is best-effort: it runs after the
  * events are durable, so any failure in it (`serialize`, the store's load or save) is swallowed and
  * never turns the committed save into a reported failure — the events stay the source of truth and
  * the next save simply takes no snapshot from a failed one. An aggregate that recorded another event
@@ -113,15 +114,11 @@ export class EventSourcedRepository<
 
   async findById(id: TId): Promise<TAggregate | null> {
     const stream = this.streamOf(id);
-    const snapshots = this.options.snapshot;
-    const snapshot = (await snapshots?.store.load(stream)) ?? null;
-    if (snapshot !== null && snapshots !== undefined) {
-      const aggregate = this.options.create(id);
-      snapshots.restore(aggregate, snapshot.state);
-      EventSourcedAggregateRoot.restoreVersion(aggregate, snapshot.version);
+    const restored = await this.restoreFromSnapshot(id, stream);
+    if (restored !== null) {
       // `read` is inclusive, so replay resumes after the version the snapshot represents.
-      aggregate.rehydrate(await this.options.eventStore.read(stream, snapshot.version + 1));
-      return aggregate;
+      restored.rehydrate(await this.options.eventStore.read(stream, restored.version + 1));
+      return restored;
     }
     const events = await this.options.eventStore.read(stream, 0);
     if (events.length === 0) {
@@ -134,6 +131,31 @@ export class EventSourcedRepository<
 
   private streamOf(id: TId): string {
     return `${this.options.aggregateType}:${storageKey(id)}`;
+  }
+
+  /**
+   * The aggregate as its latest snapshot left it, or null when there is none or it cannot be used.
+   * The events are the source of truth, so a failure is reported and the caller replays the whole
+   * stream on a fresh aggregate: `restore` may have changed this one before it threw.
+   */
+  private async restoreFromSnapshot(id: TId, stream: string): Promise<TAggregate | null> {
+    const snapshots = this.options.snapshot;
+    if (snapshots === undefined) {
+      return null;
+    }
+    try {
+      const snapshot = await snapshots.store.load(stream);
+      if (snapshot === null) {
+        return null;
+      }
+      const aggregate = this.options.create(id);
+      snapshots.restore(aggregate, snapshot.state);
+      EventSourcedAggregateRoot.restoreVersion(aggregate, snapshot.version);
+      return aggregate;
+    } catch (error) {
+      reportSnapshotError(snapshots, error);
+      return null;
+    }
   }
 
   /**
@@ -167,20 +189,24 @@ export class EventSourcedRepository<
       });
     } catch (error) {
       // Snapshots are a pure optimization; the appended events are already durable.
-      try {
-        const reported: unknown = snapshots.onSnapshotError?.(error);
-        if (isThenable(reported)) {
-          // Contain an async hook rejection too, keeping the best-effort guarantee.
-          reported.then(undefined, () => undefined);
-        }
-      } catch {
-        // The hook must never change the save's outcome.
-      }
+      reportSnapshotError(snapshots, error);
     }
   }
 
   async delete(): Promise<void> {
     throw new Error('EventSourcedRepository does not support delete: the event store has no delete operation');
+  }
+}
+
+function reportSnapshotError<TAggregate>(snapshots: ISnapshotOptions<TAggregate>, error: unknown): void {
+  try {
+    const reported: unknown = snapshots.onSnapshotError?.(error);
+    if (isThenable(reported)) {
+      // Contain an async hook rejection too, keeping the best-effort guarantee.
+      reported.then(undefined, () => undefined);
+    }
+  } catch {
+    // The hook must never change the outcome of the save or the load.
   }
 }
 
