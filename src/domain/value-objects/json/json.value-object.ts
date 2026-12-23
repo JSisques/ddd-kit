@@ -10,6 +10,10 @@ export interface IJsonValueObjectOptions {
   schema?: Record<string, unknown>;
 }
 
+/** The own property `key` of `value`. What it inherits is not part of the JSON. */
+const readOwn = (value: unknown, key: string): unknown =>
+  value !== null && value !== undefined && Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined;
+
 /**
  * JSON object: parses strings, validates the shape against options, and exposes manipulation utilities.
  * Empty objects are allowed by default; pass `allowEmpty: false` to reject them. The value is a
@@ -41,15 +45,15 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
   }
 
   hasKey(key: string): boolean {
-    return key in this._value;
+    return Object.hasOwn(this._value, key);
   }
 
   get(key: string): unknown {
-    return this._value[key];
+    return readOwn(this._value, key);
   }
 
   getOrDefault(key: string, defaultValue: unknown): unknown {
-    return this._value[key] ?? defaultValue;
+    return this.get(key) ?? defaultValue;
   }
 
   keys(): string[] {
@@ -72,7 +76,7 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
   pick(keys: string[]): JsonValueObject {
     const picked: Record<string, unknown> = {};
     keys.forEach((key) => {
-      if (key in this._value) picked[key] = this._value[key];
+      if (this.hasKey(key)) picked[key] = this._value[key];
     });
     return new JsonValueObject(picked, this.options);
   }
@@ -107,7 +111,7 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
   }
 
   getNested(path: string): unknown {
-    return path.split('.').reduce<unknown>((obj, key) => (obj as Record<string, unknown> | undefined)?.[key], this._value);
+    return path.split('.').reduce<unknown>(readOwn, this._value);
   }
 
   setNested(path: string, value: unknown): JsonValueObject {
@@ -191,7 +195,7 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
   private checkRequiredKeys(): void {
     const { requiredKeys } = this.options;
     if (requiredKeys) {
-      const missingKeys = requiredKeys.filter((key) => !(key in this._value));
+      const missingKeys = requiredKeys.filter((key) => !this.hasKey(key));
       if (missingKeys.length > 0) {
         throw new InvalidJsonException(`Missing required keys: ${missingKeys.join(', ')}`);
       }
@@ -252,7 +256,7 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
 
     const record = obj as Record<string, unknown>;
     for (const [key, expectedType] of Object.entries(schema)) {
-      if (!(key in record)) return false;
+      if (!Object.hasOwn(record, key)) return false;
       if (expectedType === 'array') {
         if (!Array.isArray(record[key])) return false;
       } else if (typeof record[key] !== expectedType) {
