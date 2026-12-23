@@ -27,13 +27,6 @@ const writeValue = (field: string, value: string | number | boolean | Date): str
   return encode(value instanceof Date ? value.toISOString() : String(value));
 };
 
-const writePositiveInteger = (name: 'page' | 'pageSize', value: number): string => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw new TypeError(`${name} must be a positive integer to be written in a query string, not ${value}`);
-  }
-  return `${name}=${value}`;
-};
-
 /** `]` closes the field in `filter[<field>]`, also when it is percent-encoded. */
 const filterField = ({ field }: IFilter): string => {
   if (field === '' || field.includes(']')) {
@@ -55,8 +48,7 @@ const writeSort = ({ field, direction }: ISort): string => {
  * `filter[<field>][<operator>]=<value>` (repeated for each value of `in`), `sort=-createdAt,name`,
  * `page` and `pageSize`. Dates are written as ISO 8601. Throws `TypeError` for a criteria the format
  * cannot express: a null value, an empty `in` list, a field filtered twice with the same operator, a
- * non-finite number, an invalid date, a field name the server cannot read back, or a page or page size
- * that is not a positive integer.
+ * non-finite number, an invalid date or a field name the server cannot read back.
  */
 export function criteriaToQueryString(criteria: Criteria): string {
   const keys = new Set<string>();
@@ -76,7 +68,7 @@ export function criteriaToQueryString(criteria: Criteria): string {
   }
   if (criteria.pagination !== null) {
     const { page, pageSize } = criteria.pagination;
-    parts.push(writePositiveInteger('page', page), writePositiveInteger('pageSize', pageSize));
+    parts.push(`page=${page}`, `pageSize=${pageSize}`);
   }
   return parts.join('&');
 }

@@ -50,13 +50,19 @@ describe('Criteria query string contract', () => {
     ['Infinity', new Criteria().addFilter({ field: 'n', operator: 'in', value: [1, Infinity] }), 'filter[n][eq]=Infinity'],
     ['an empty sort field', new Criteria().addSort({ field: '', direction: 'asc' }), 'sort='],
     ['an empty descending sort field', new Criteria().addSort({ field: '', direction: 'desc' }), 'sort=-'],
-    ['page 0', new Criteria().paginate({ page: 0, pageSize: 10 }), 'page=0&pageSize=10'],
-    ['a fractional page', new Criteria().paginate({ page: 1.5, pageSize: 10 }), 'page=1.5&pageSize=10'],
-    ['a negative pageSize', new Criteria().paginate({ page: 1, pageSize: -1 }), 'page=1&pageSize=-1'],
-    ['an unsafe pageSize', new Criteria().paginate({ page: 1, pageSize: 2 ** 53 }), `page=1&pageSize=${2 ** 53}`],
   ])('refuses to write %s, which the server always rejects', (_case, criteria, query) => {
     expect(() => criteriaToQueryString(criteria)).toThrow(TypeError);
     expect(() => parse(query)).toThrow(InvalidRequestException);
+  });
+
+  it.each([
+    [0, 10],
+    [1.5, 10],
+    [1, -1],
+    [1, 2 ** 53],
+  ])('has no criteria for page %s with pageSize %s, which the server always rejects', (page, pageSize) => {
+    expect(() => new Criteria().paginate({ page, pageSize })).toThrow(RangeError);
+    expect(() => parse(`page=${page}&pageSize=${pageSize}`)).toThrow(InvalidRequestException);
   });
 
   it('refuses to write an invalid date, which has no text form', () => {

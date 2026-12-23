@@ -102,6 +102,7 @@ step. `tests/architecture/layers.spec.ts` enforces that no adapter imports anoth
 |---|---|---|
 | Unknown field or disallowed operator (filter or sort) | `FilterFieldRegistry.assertAllowed` | `InvalidFilterFieldException` (`INVALID_FILTER_FIELD`) |
 | Bad query string or GraphQL argument | `parseCriteria`, `toCriteria`, `toPagination` | `InvalidRequestException` (`INVALID_REQUEST`), one issue per problem |
+| A page or a page size that is not a positive integer, in a criteria built in code | `new Criteria`, `Criteria.paginate` | native `RangeError` |
 | A value the query string cannot express | `criteriaToQueryString` | native `TypeError` |
 
 [Errors](../errors/README.md) describes how these reach a client.

@@ -27,4 +27,16 @@ describe('Criteria', () => {
     const criteria = new Criteria().addFilter({ field: 'a', operator: 'eq', value: 1 });
     expect(() => (criteria.filters as unknown as unknown[]).push({})).toThrow(TypeError);
   });
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53])(
+    'rejects %s as a page or as a page size',
+    (value) => {
+      expect(() => new Criteria({ pagination: { page: value, pageSize: 2 } })).toThrow(
+        new RangeError(`Criteria: page must be a positive integer, got ${value}`),
+      );
+      expect(() => new Criteria().paginate({ page: 1, pageSize: value })).toThrow(
+        new RangeError(`Criteria: pageSize must be a positive integer, got ${value}`),
+      );
+    },
+  );
 });
