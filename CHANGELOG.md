@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/JSisques/ddd-kit/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **application:** `IHealthIndicator.check` takes an `AbortSignal`. Code that calls `check()` through the port has to pass one. Indicators without parameters do not change.
+
+### Features
+
+* **application:** abort a health check that exceeds its time limit ([#446](https://github.com/JSisques/ddd-kit/issues/446)) ([4122178](https://github.com/JSisques/ddd-kit/commit/4122178b2fd53de36f96cda94f72f7f3009cadb0))
+
 ## [0.3.0](https://github.com/JSisques/ddd-kit/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
