@@ -253,4 +253,47 @@ describe('JsonValueObject', () => {
       },
     );
   });
+
+  describe('values that are not JSON', () => {
+    class Money {
+      amount = 1;
+    }
+
+    it.each([
+      ['a bigint', 1n],
+      ['undefined', undefined],
+      ['NaN', Number.NaN],
+      ['Infinity', Number.POSITIVE_INFINITY],
+      ['a function', () => 1],
+      ['a symbol', Symbol('s')],
+      ['a Date', new Date(0)],
+      ['a Map', new Map()],
+      ['a class instance', new Money()],
+      ['an array with a hole', new Array<unknown>(1)],
+    ])('rejects %s at any level', (_label, value) => {
+      expect(() => new JsonValueObject({ a: value })).toThrow(InvalidJsonException);
+      expect(() => new JsonValueObject({ a: [{ b: value }] })).toThrow(InvalidJsonException);
+      expect(() => new JsonValueObject({}).setNested('a.b', value)).toThrow(InvalidJsonException);
+    });
+
+    it.each([new Date(0), new Map(), new Money()])('rejects %o as the whole value', (value) => {
+      expect(() => new JsonValueObject(value as unknown as Record<string, unknown>)).toThrow(
+        'Invalid JSON: Value must be a plain object',
+      );
+    });
+
+    it('names the key it rejects', () => {
+      expect(() => new JsonValueObject({ a: { total: Number.NaN } })).toThrow(
+        'Invalid JSON: "total" is not a JSON value: it must be a string, finite number, boolean, null, array or plain object',
+      );
+    });
+
+    it('accepts every kind of JSON value, and objects without a prototype', () => {
+      const json = '{"s":"","n":-1.5,"t":true,"z":null,"l":[1,"a",[null]],"o":{}}';
+      const bare = Object.assign(Object.create(null) as Record<string, unknown>, { a: 1 });
+
+      expect(new JsonValueObject(json).toString()).toBe(json);
+      expect(new JsonValueObject(bare).toString()).toBe('{"a":1}');
+    });
+  });
 });

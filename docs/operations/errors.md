@@ -56,7 +56,7 @@ All extend the abstract `DomainException`, which has no code of its own.
 | `InvalidFilenameException` | `INVALID_FILENAME` | empty, more than 255 characters, `.` or `..`, or path separators / control characters | `src/domain/value-objects/filename/filename.value-object.ts` | 400 |
 | `InvalidHexException` | `INVALID_HEX` | empty, or not a hexadecimal string | `src/domain/value-objects/hex/hex.value-object.ts` | 400 |
 | `InvalidIpException` | `INVALID_IP` | empty, or neither IPv4 (octets <= 255, no leading zeros) nor IPv6 | `src/domain/value-objects/ip/ip.value-object.ts` | 400 |
-| `InvalidJsonException` | `INVALID_JSON` | not a JSON object, empty when `allowEmpty: false`, or a depth, required-keys, allowed-keys or schema violation | `src/domain/value-objects/json/json.value-object.ts` | 400 |
+| `InvalidJsonException` | `INVALID_JSON` | not a JSON object, a value in it that JSON cannot carry, a circular reference, empty when `allowEmpty: false`, or a depth, required-keys, allowed-keys or schema violation | `src/domain/value-objects/json/json.value-object.ts` | 400 |
 | `InvalidLengthUnitException` | `INVALID_LENGTH_UNIT` | not one of the five `LENGTH_UNITS` (case-sensitive) | `src/domain/value-objects/length-unit/length-unit.value-object.ts` | 400 |
 | `InvalidLocaleException` | `INVALID_LOCALE` | length outside 2-10, not a two-letter language with an optional region, or unknown to the runtime's `Intl` | `src/domain/value-objects/locale/locale.value-object.ts` | 400 |
 | `InvalidMimeTypeException` | `INVALID_MIME_TYPE` | empty, more than 255 characters, or not of the form `type/subtype` | `src/domain/value-objects/mime-type/mime-type.value-object.ts` | 400 |
