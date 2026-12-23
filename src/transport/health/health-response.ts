@@ -47,10 +47,17 @@ export function toLivenessResponse(report: IHealthReport): ILivenessResponse {
 /**
  * Turns a health report ([ADR-0020](../../../docs/decisions/0020-transport-and-presentation-edges.md))
  * into a readiness response: HTTP 200 when the report is `'healthy'`, 503 when it is `'unhealthy'`.
- * The body carries the overall `status` plus the per-indicator results, so readiness explains what
- * is not ready. The report is read, never mutated. External dependencies belong here: an instance that
- * is not ready stops receiving traffic and is not restarted.
+ * The body carries the overall `status` plus the `status` and `details` of each indicator, so
+ * readiness explains what is not ready. Nothing else of the report is sent, such as its `errors`.
+ * The report is read, never mutated. External dependencies belong here: an instance that is not ready
+ * stops receiving traffic and is not restarted.
  */
 export function toReadinessResponse(report: IHealthReport): IReadinessResponse {
-  return { status: statusOf(report), body: { status: report.status, indicators: report.indicators } };
+  const indicators: Record<string, IHealthResult> = Object.fromEntries(
+    Object.entries(report.indicators).map(([name, { status, details }]) => [
+      name,
+      details === undefined ? { status } : { status, details },
+    ]),
+  );
+  return { status: statusOf(report), body: { status: report.status, indicators } };
 }
