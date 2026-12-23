@@ -68,19 +68,20 @@ sequenceDiagram
 2. One `sort=` parameter joining the sorts with `,`, `-` prefixed for `desc`, field names encoded.
 3. `page=` and `pageSize=` when `criteria.pagination` is not `null`. No leading `?`.
 
-A `Criteria` can be valid and still not survive the round trip:
-
-- Two `in` filters on one field are read back as one, so "both must match" becomes "either matches".
-- `parseCriteria` rejects two filters with the same field and another operator as given more than once.
-
 Invalid input on this side raises a native `TypeError`, not a kit exception:
 
 | Input | Error message |
 |---|---|
+| A filter field that is empty or contains `]` | `Filter on "<field>": the field name cannot be written in a query string` |
+| A sort field that is empty, contains `,`, or starts with `-` and is ascending | `Sort on "<field>": the field name cannot be written in a query string` |
 | `value === null` on any filter | `Filter on "<field>": null cannot be written in a query string` |
 | `operator === 'in'` with a non-array value | `Filter on "<field>": in needs a list of values` |
 | `operator === 'in'` with an empty list | `Filter on "<field>": an empty list cannot be written in a query string` |
 | a filter other than `in` with an array value | `Filter on "<field>": only in takes a list of values` |
+| two filters with the same field and operator, `in` included | `Filter on "<field>": "<operator>" is used more than once, which a query string cannot express` |
+| a `NaN` or infinite number | `Filter on "<field>": <value> cannot be written in a query string` |
+| an invalid `Date` | `Filter on "<field>": an invalid date cannot be written in a query string` |
+| `page` or `pageSize` not a positive safe integer | `<name> must be a positive integer to be written in a query string, not <value>` |
 
 > Inferred: these are programming errors in the caller, not user input, so the kit throws instead of defining an
 > exception code. `transport` has no matching reader for `null` either, which is why ADR-0008 says `null`

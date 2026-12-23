@@ -41,6 +41,27 @@ describe('criteriaToQueryString', () => {
     expect(criteriaToQueryString(criteria)).toBe('filter[note][eq]=a%26b%20%3D%20c%2Cd');
   });
 
+  it.each(['a]b', ''])('refuses a filter on the field "%s", which the parser would reject', (field) => {
+    const criteria = new Criteria().addFilter({ field, operator: 'eq', value: 'x' });
+
+    expect(() => criteriaToQueryString(criteria)).toThrow(
+      new TypeError(`Filter on "${field}": the field name cannot be written in a query string`),
+    );
+  });
+
+  it.each([
+    ['-x', 'asc'],
+    ['a,b', 'asc'],
+    ['a,b', 'desc'],
+    ['', 'asc'],
+  ] as const)('refuses a sort on the field "%s" %s, which would read back as another one', (field, direction) => {
+    const criteria = new Criteria().addSort({ field, direction });
+
+    expect(() => criteriaToQueryString(criteria)).toThrow(
+      new TypeError(`Sort on "${field}": the field name cannot be written in a query string`),
+    );
+  });
+
   it('refuses a null value, which the query string cannot express', () => {
     const criteria = new Criteria().addFilter({ field: 'deletedAt', operator: 'eq', value: null });
 
@@ -53,5 +74,27 @@ describe('criteriaToQueryString', () => {
     expect(() => criteriaToQueryString(criteria)).toThrow(
       new TypeError('Filter on "status": an empty list cannot be written in a query string'),
     );
+  });
+
+  it.each([
+    ['in', ['a', 'b'], ['b', 'c']],
+    ['neq', 'a', 'b'],
+    ['eq', 'a', 'a'],
+  ] as const)('refuses two %s filters on one field, which would not be read back as two', (operator, first, second) => {
+    const criteria = new Criteria()
+      .addFilter({ field: 'status', operator, value: first })
+      .addFilter({ field: 'status', operator, value: second });
+
+    expect(() => criteriaToQueryString(criteria)).toThrow(
+      new TypeError(`Filter on "status": "${operator}" is used more than once, which a query string cannot express`),
+    );
+  });
+
+  it('writes one field with different operators', () => {
+    const criteria = new Criteria()
+      .addFilter({ field: 'total', operator: 'gte', value: 1 })
+      .addFilter({ field: 'total', operator: 'lte', value: 2 });
+
+    expect(criteriaToQueryString(criteria)).toBe('filter[total][gte]=1&filter[total][lte]=2');
   });
 });

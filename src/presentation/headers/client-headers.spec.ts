@@ -35,4 +35,14 @@ describe('withClientHeaders', () => {
     });
     expect(headers).toEqual({ 'X-Correlation-Id': 'old', 'Idempotency-Key': 'old-key', 'content-type': 'application/json' });
   });
+
+  it('replaces the idempotency key in any casing', () => {
+    const headers = { 'idempotency-key': 'old', 'IDEMPOTENCY-KEY': 'older', accept: 'json' };
+
+    const result = withClientHeaders(headers, { correlationId: 'c', idempotencyKey: 'new' });
+
+    expect(result).toEqual({ accept: 'json', 'x-correlation-id': 'c', 'Idempotency-Key': 'new' });
+    expect(new Headers(result).get('idempotency-key')).toBe('new');
+    expect(headers['idempotency-key']).toBe('old');
+  });
 });

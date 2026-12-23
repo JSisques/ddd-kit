@@ -16,6 +16,10 @@ describe('FixedClock', () => {
     expect(second.getTime()).toBe(instant.getTime());
   });
 
+  it('refuses an invalid date', () => {
+    expect(() => new FixedClock(new Date('x'))).toThrow('FixedClock requires a valid date');
+  });
+
   it('is not changed when a caller mutates a value it got from now()', () => {
     const clock = new FixedClock(new Date('2026-01-01T00:00:00Z'));
 

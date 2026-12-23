@@ -94,4 +94,38 @@ describe('toProblemDetailsError', () => {
     expect(error.fieldErrors).toEqual({});
     expect(error.formErrors).toEqual(['no target']);
   });
+
+  it('groups fields named like members of an object', () => {
+    const error = toProblemDetailsError(
+      {
+        status: 400,
+        code: 'INVALID_REQUEST',
+        errors: ['constructor', 'toString', '__proto__'].map((name) => ({ detail: 'bad', pointer: `#/${name}` })),
+      },
+      400,
+    );
+
+    expect(Object.entries(error.fieldErrors)).toEqual([
+      ['constructor', ['bad']],
+      ['toString', ['bad']],
+      ['__proto__', ['bad']],
+    ]);
+  });
+
+  it('has no errors for a field nobody reported, whatever its name', () => {
+    const error = toProblemDetailsError({ status: 400, code: 'INVALID_REQUEST' }, 400);
+
+    expect(error.fieldErrors['constructor']).toBeUndefined();
+    expect(error.fieldErrors['__proto__']).toBeUndefined();
+  });
+
+  it.each([
+    ['#/100%', '100%'],
+    ['#/order/%E0%A4%A/sku', 'order.%E0%A4%A.sku'],
+  ])('keeps the raw text of a pointer that cannot be decoded: %s', (pointer, field) => {
+    const error = toProblemDetailsError({ status: 400, code: 'INVALID_REQUEST', errors: [{ detail: 'bad', pointer }] }, 400);
+
+    expect(error).toBeInstanceOf(ProblemDetailsError);
+    expect(Object.entries(error.fieldErrors)).toEqual([[field, ['bad']]]);
+  });
 });

@@ -124,16 +124,17 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 |---|---|---|
 | `IntegrationEvent`, `generateIntegrationEvent` | Versioned public contract, apart from `DomainEvent`; the factory validates name, version, date and id | `src/application/events/integration-event.ts` |
 | `IDomainEventTranslator` | Port: one domain event to zero or more integration events; the application implements it | `src/application/events/domain-event-translator.ts` |
-| `IMessageSerializer`, `JsonMessageSerializer` | Wire format; the JSON adapter rejects an unregistered name and unparseable JSON, does not check the other fields, and returns a plain object | `src/application/messages/message-serializer.ts`, `src/infrastructure/serialization/` |
+| `IMessageSerializer`, `JsonMessageSerializer` | Wire format; the JSON adapter rejects an unregistered name, unparseable JSON, an event with another name and an envelope that breaks the rules of `generateIntegrationEvent`. It does not check the payload, and returns a plain object | `src/application/messages/message-serializer.ts`, `src/infrastructure/serialization/` |
 | `EventNameRegistry` | Maps `EVENT_NAME` to a class and rejects a name reused by another class | `src/application/messages/event-name-registry.ts` |
 | `IMessagePublisher`, `InMemoryMessagePublisher` | Sends an event out; the in-memory one only records it | `src/application/messages/message-publisher.ts`, `src/infrastructure/messaging/in-memory-message-publisher.ts` |
 | `MessageRejectedException` | `MESSAGE_REJECTED`: the publisher throws it when the message itself can never be published, never for an outage | `src/application/messages/message-rejected.exception.ts` |
 | `IMessageConsumer`, `InMemoryMessageConsumer` | One handler per event name; an unknown name is ignored, a handler error propagates, with no retry or dead letter | `src/application/messages/message-consumer.ts`, `src/infrastructure/messaging/in-memory-message-consumer.ts` |
-| `RetryPolicy` | Exponential backoff with jitter and a maximum of attempts; an optional `shouldRetry(error)` stops at an error not worth retrying | `src/infrastructure/messaging/retry-policy.ts` |
+| `RetryPolicy` | Exponential backoff with jitter and a maximum of attempts; an optional `shouldRetry(error)` stops at an error not worth retrying. `maxDelayMs` cannot exceed 2147483647, the longest delay a Node.js timer can hold | `src/infrastructure/messaging/retry-policy.ts` |
 | `IDeadLetterQueue`, `InMemoryDeadLetterQueue` | Keeps the event, last error and attempt count of a message that was given up, with an id and the time it was recorded; `remove` takes an entry out | `src/application/messages/dead-letter-queue.ts`, `src/infrastructure/messaging/in-memory-dead-letter-queue.ts` |
 | `IOutbox`, `InMemoryOutbox` | Pending integration events, appended inside a unit of work and visible only after it commits | `src/application/messages/outbox.ts`, `src/infrastructure/messaging/in-memory-outbox.ts` |
 | `OutboxRelay` | Publishes pending entries in order, at least once; an outage stops it and keeps them pending | `src/infrastructure/messaging/outbox-relay.ts` |
-| `IInbox`, `InMemoryInbox` | Remembers processed ids; the in-memory set never prunes | `src/application/messages/inbox.ts`, `src/infrastructure/messaging/in-memory-inbox.ts` |
+| `IInbox`, `InMemoryInbox` | Claims an id before the work and remembers the processed ones with their values; the in-memory adapter never prunes | `src/application/messages/inbox.ts`, `src/infrastructure/messaging/in-memory-inbox.ts` |
+| `MessageInProgressException` | `MESSAGE_IN_PROGRESS`: a duplicate arrived while the first run is still going | `src/application/messages/message-in-progress.exception.ts` |
 | `DuplicateDropEventBusMiddleware` | Skips an already processed integration event; it takes one `IntegrationEvent`, so `InMemoryEventBus.use` does not accept it despite its name | `src/infrastructure/messaging/duplicate-drop-middleware.ts` |
 
 ## Edges: auth, headers and idempotency
@@ -143,8 +144,8 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 | `executionContextFromHeaders` | Takes the correlation id from a valid `x-correlation-id`, else the `traceparent` trace id, else a new one; returns it also as `responseCorrelationId`; user, tenant and causation are null | `src/transport/context/execution-context-headers.ts` |
 | `IAuthenticator`, `IPrincipal` | Port that turns a token into a user and tenant; a rejected token is `UnauthenticatedException` | `src/transport/auth/authenticator.ts`, `src/transport/auth/principal.ts`, `src/transport/auth/unauthenticated.exception.ts` |
 | `toAuthContext` | Takes `userId` and `tenantId` from a principal; the application merges them into the context | `src/transport/auth/principal.ts` |
-| `IAuthorizer` | Port that checks a permission per tenant; a null tenant never means any tenant | `src/transport/auth/authorizer.ts` |
-| `dispatchIdempotently` | Skips a request whose `Idempotency-Key` the inbox already holds | `src/transport/idempotency/idempotent-dispatch.ts` |
+| `IAuthorizer` | Port that checks a permission per tenant; a null tenant never means any tenant. A denied permission is `ForbiddenException` | `src/transport/auth/authorizer.ts` |
+| `dispatchIdempotently` | Returns the stored result for an `Idempotency-Key` the same operation, user and tenant already used, and rejects another payload | `src/transport/idempotency/idempotent-dispatch.ts` |
 | `withClientHeaders` | Front end helper that sets `x-correlation-id` and, when given, `Idempotency-Key` | `src/presentation/headers/client-headers.ts` |
 
 The token format, the permission model and the reading of the token from the request belong to the
@@ -173,7 +174,8 @@ application.
 [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md),
 [0014](../../decisions/0014-buses-take-middleware-and-carry-an-execution-context.md),
 [0016](../../decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md),
-[0020](../../decisions/0020-transport-and-presentation-edges.md)
+[0020](../../decisions/0020-transport-and-presentation-edges.md),
+[0024](../../decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)
 
 No `data.md`: the kit defines no persistent schema for these messages. No `states.md`: an outbox entry only
 goes from pending to sent or discarded, which the relay flow covers.
@@ -184,5 +186,3 @@ goes from pending to sent or discarded, which the relay flow covers.
   [errors](../errors/README.md))? `TBD (owner: Javier Plaza Sisqués)`
 - Should an event handler that throws stop the delivery, as `InMemoryEventBus` does today? A middleware wraps
   the whole batch, so it cannot isolate one handler. `TBD (owner: Javier Plaza Sisqués)`
-- Should idempotency keys be scoped by tenant, user or operation? Today the bare header value goes into the
-  inbox. `TBD (owner: Javier Plaza Sisqués)`

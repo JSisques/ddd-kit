@@ -108,6 +108,22 @@ describe('InMemoryCache', () => {
     });
   });
 
+  describe('set with a time to live that is not finite', () => {
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'rejects %s and keeps the value already stored',
+      async (ttlMilliseconds) => {
+        const cache = new InMemoryCache(new AdvanceableClock(START));
+        await cache.set('order:1', 'first', 1000);
+
+        await expect(cache.set('order:1', 'second', ttlMilliseconds)).rejects.toThrow(
+          'InMemoryCache requires ttlMilliseconds to be a finite number',
+        );
+
+        expect(await cache.get('order:1')).toBe('first');
+      },
+    );
+  });
+
   describe('delete', () => {
     it('removes the stored value so subsequent gets miss', async () => {
       const clock = new AdvanceableClock(START);

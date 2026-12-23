@@ -2,6 +2,7 @@
 // Depends on domain and application; never on infrastructure or presentation.
 export * from './auth/authenticator.js';
 export * from './auth/authorizer.js';
+export * from './auth/forbidden.exception.js';
 export * from './auth/principal.js';
 export * from './auth/unauthenticated.exception.js';
 export * from './errors/error-status-registry.js';
@@ -15,5 +16,6 @@ export * from './health/unhealthy-status.constants.js';
 export * from './validation/standard-schema.js';
 export * from './validation/validate-input.js';
 export * from './querying/parse-criteria.js';
+export * from './idempotency/idempotency-key-reused.exception.js';
 export * from './idempotency/idempotent-dispatch.js';
 export * from './context/execution-context-headers.js';

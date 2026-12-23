@@ -1,35 +1,36 @@
 import type { HealthStatus, IHealthIndicator, IHealthResult } from './health.js';
 
-/** The combined outcome: the overall `status` plus every indicator result, keyed by its name. */
+/**
+ * The combined outcome: the overall `status` plus every indicator result, keyed by its name.
+ * `errors` holds what the failed checks threw, keyed the same way. It is for server logs only, since
+ * an error message may carry hosts or credentials.
+ */
 export interface IHealthReport {
   readonly status: HealthStatus;
   readonly indicators: Readonly<Record<string, IHealthResult>>;
+  readonly errors?: Readonly<Record<string, unknown>>;
 }
 
 /**
  * Runs a set of `IHealthIndicator`s and combines their results into one report ([ADR-0017](../../../docs/decisions/0017-resilience-retries-circuit-breaker-timeout-cache-and-health.md)).
  * The overall status is `'unhealthy'` when any indicator reports `'unhealthy'`, and `'healthy'`
  * otherwise; an empty set is vacuously healthy. An indicator whose `check()` fails is reported as
- * `'unhealthy'` with the error message in its `details`, so one broken dependency cannot hide the
- * state of the others.
+ * `'unhealthy'`, so one broken dependency cannot hide the state of the others, and what it threw
+ * goes to the report `errors`, never to the result `details`.
  */
 export class HealthAggregator {
   constructor(private readonly indicators: readonly IHealthIndicator[]) {}
 
   async check(): Promise<IHealthReport> {
+    const errors: [string, unknown][] = [];
     const entries = await Promise.all(
       this.indicators.map(
         async (indicator): Promise<readonly [string, IHealthResult]> => {
           try {
             return [indicator.name, await indicator.check()];
           } catch (error) {
-            return [
-              indicator.name,
-              {
-                status: 'unhealthy' as const,
-                details: { error: error instanceof Error ? error.message : String(error) },
-              },
-            ];
+            errors.push([indicator.name, error]);
+            return [indicator.name, { status: 'unhealthy' as const }];
           }
         },
       ),
@@ -39,6 +40,6 @@ export class HealthAggregator {
     const status: HealthStatus = entries.some(([, result]) => result.status === 'unhealthy')
       ? 'unhealthy'
       : 'healthy';
-    return { status, indicators };
+    return { status, indicators, ...(errors.length === 0 ? {} : { errors: Object.fromEntries(errors) }) };
   }
 }

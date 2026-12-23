@@ -128,9 +128,9 @@ describe('InMemoryDeadLetterQueue', () => {
     expect(await inMemory.readAll()).toHaveLength(0);
   });
 
-  it('rejects a message without an integration event and records nothing', async () => {
+  it.each([undefined, null])('rejects a message whose event is %s and records nothing', async (event) => {
     const inMemory = new InMemoryDeadLetterQueue();
-    const message = { ...deadLetter(), event: undefined } as unknown as IDeadLetterMessage;
+    const message = { ...deadLetter(), event } as unknown as IDeadLetterMessage;
 
     await expect(inMemory.record(message)).rejects.toThrow('a message with an integration event');
 

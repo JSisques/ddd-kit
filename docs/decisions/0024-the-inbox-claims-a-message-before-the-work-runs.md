@@ -1,0 +1,38 @@
+# ADR-0024: The inbox claims a message before the work runs
+
+- **Status:** Accepted
+- **Date:** 2026-12-22
+
+## Decision
+
+| What | Decision |
+|------|----------|
+| Port | `IInbox` has `claim(id)`, `complete(id)` and `release(id)`, instead of `isProcessed` and `markProcessed` |
+| Claim | Atomic. It answers `claimed`, `in-progress` or `processed` |
+| Success | The claim is completed. If `complete` fails, its error propagates and the claim is not released |
+| Failure | The claim is released and the original error is thrown, also when `release` fails |
+| Duplicate in progress | `MessageInProgressException` (`MESSAGE_IN_PROGRESS`, 409), from the event middleware and from `dispatchIdempotently` |
+| Stored value | `complete(id, value?)` stores a value with the id and `processed` returns it |
+| Replay | `dispatchIdempotently` stores the result and a SHA-256 of the payload JSON. The same key, scope and payload get the original result with `dispatched: false` |
+| Another payload | `IdempotencyKeyReusedException` (`IDEMPOTENCY_KEY_REUSED`, 422) |
+| Crash | An adapter must let the claim of a crashed process expire. `InMemoryInbox` does not: its claims die with the process |
+
+This amends the inbox of [ADR-0016](0016-integration-events-travel-through-an-outbox-and-an-inbox.md) and the idempotency key of [ADR-0020](0020-transport-and-presentation-edges.md).
+
+## Context
+
+The old port asked adapters for atomic claims but had no method to do one, so two simultaneous deliveries or requests both ran the work, and a retry after a failed `markProcessed` ran it again ([#241](https://github.com/JSisques/ddd-kit/issues/241)). Dropping the second delivery silently would let the consumer acknowledge a message that is lost if the first run fails.
+
+A duplicate request only learned that it was dropped: a client that lost the first response could not recover it, and a different payload sent with the same key went unnoticed ([#242](https://github.com/JSisques/ddd-kit/issues/242)). Only a hash of the payload is stored, because the payload can hold personal data.
+
+## Consequences
+
+- Every inbox adapter has to persist the value too, and keeps results, which may hold personal data, as long as it keeps the ids.
+- A result must survive the adapter's serialization: with JSON, a `Date` comes back as a string.
+- The payload is compared as JSON as written, so the same properties in another order are another payload.
+- While the first request runs, a second one gets `MESSAGE_IN_PROGRESS` even with another payload.
+- Every inbox adapter has to be rewritten; 0.2.0 is not released yet.
+- A consumer must treat `MessageInProgressException` like any other failure and let the broker deliver the message again. A retry with backoff may succeed once the first run ends.
+- A handler that delivers its own event again gets the exception instead of running inside itself.
+- The expiry has to be longer than the work takes, or a duplicate runs while the first run is still going.
+- After a failed `complete` the id stays claimed: duplicates are rejected until the claim expires, and the work runs again after that. Handlers that must not repeat still have to be idempotent.

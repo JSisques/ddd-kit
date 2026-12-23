@@ -49,9 +49,10 @@ describe('HealthAggregator', () => {
     });
   });
 
-  it('runs every indicator even when one fails, and reports the failing one as unhealthy with its error in the details', async () => {
+  it('runs every indicator even when one fails, and reports the failing one as unhealthy keeping its error outside the results', async () => {
     const healthy = new FixedIndicator('database', { status: 'healthy' });
-    const failing = new FixedIndicator('queue', new Error('connection refused'));
+    const thrown = new Error('connection refused');
+    const failing = new FixedIndicator('queue', thrown);
     const aggregator = new HealthAggregator([failing, healthy]);
 
     const report = await aggregator.check();
@@ -60,9 +61,11 @@ describe('HealthAggregator', () => {
     expect(healthy.checkCount).toBe(1);
     expect(report.status).toBe('unhealthy');
     expect(report.indicators).toEqual({
-      queue: { status: 'unhealthy', details: { error: 'connection refused' } },
+      queue: { status: 'unhealthy' },
       database: { status: 'healthy' },
     });
+    expect(report.errors).toEqual({ queue: thrown });
+    expect(report.errors?.['queue']).toBe(thrown);
   });
 
   it('reports an empty set of indicators as healthy', async () => {

@@ -19,6 +19,7 @@ export * from './messages/dead-letter-queue.js';
 export * from './messages/event-name-registry.js';
 export * from './messages/inbox.js';
 export * from './messages/message-consumer.js';
+export * from './messages/message-in-progress.exception.js';
 export * from './messages/message-publisher.js';
 export * from './messages/message-rejected.exception.js';
 export * from './messages/message-serializer.js';

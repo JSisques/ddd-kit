@@ -30,6 +30,10 @@ class CountedEvent extends DomainEvent {
 class CounterAggregate extends EventSourcedAggregateRoot<UuidValueObject> {
   count = 0;
 
+  change(event: DomainEvent): void {
+    this.apply(event);
+  }
+
   protected handleChange(event: DomainEvent): void {
     if (!(event instanceof CountedEvent)) {
       throw new Error(`Unexpected event ${event.eventId}`);
@@ -60,8 +64,8 @@ describe('EventSourcedAggregateRoot', () => {
     const first = new CountedEvent(3, 1);
     const second = new CountedEvent(4, 2);
 
-    aggregate.apply(first);
-    aggregate.apply(second);
+    aggregate.change(first);
+    aggregate.change(second);
 
     expect(aggregate.count).toBe(7);
     expect(aggregate.version).toBe(2);
@@ -72,7 +76,7 @@ describe('EventSourcedAggregateRoot', () => {
     const aggregate = newCounter();
     const rejected = new CountedEvent(-1, 1);
 
-    expect(() => aggregate.apply(rejected)).toThrow('Negative step -1');
+    expect(() => aggregate.change(rejected)).toThrow('Negative step -1');
 
     expect(aggregate.count).toBe(0);
     expect(aggregate.version).toBe(0);
@@ -84,8 +88,8 @@ describe('EventSourcedAggregateRoot', () => {
     const accepted = new CountedEvent(2, 1);
     const rejected = new CountedEvent(-5, 2);
 
-    aggregate.apply(accepted);
-    expect(() => aggregate.apply(rejected)).toThrow('Negative step -5');
+    aggregate.change(accepted);
+    expect(() => aggregate.change(rejected)).toThrow('Negative step -5');
 
     expect(aggregate.count).toBe(2);
     expect(aggregate.version).toBe(1);
@@ -97,9 +101,9 @@ describe('EventSourcedAggregateRoot', () => {
     (aggregateVersion) => {
       const aggregate = newCounter();
       const accepted = new CountedEvent(2, 1);
-      aggregate.apply(accepted);
+      aggregate.change(accepted);
 
-      expect(() => aggregate.apply(new CountedEvent(5, aggregateVersion))).toThrow(
+      expect(() => aggregate.change(new CountedEvent(5, aggregateVersion))).toThrow(
         new RangeError(`Event aggregateVersion must be 2, got ${aggregateVersion}`),
       );
 
@@ -108,6 +112,15 @@ describe('EventSourcedAggregateRoot', () => {
       expect(aggregate.peekDomainEvents()).toEqual([accepted]);
     },
   );
+
+  it('hides apply from application code', () => {
+    const aggregate = newCounter();
+
+    // @ts-expect-error apply is protected: application code goes through the business methods
+    aggregate.apply(new CountedEvent(1, 1));
+
+    expect(aggregate.count).toBe(1);
+  });
 
   it('rehydrate replays the history to rebuild the state and the version, recording nothing (S3)', () => {
     const aggregate = newCounter();
