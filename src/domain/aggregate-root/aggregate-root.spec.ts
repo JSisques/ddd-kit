@@ -42,6 +42,15 @@ describe('AggregateRoot', () => {
     expect(aggregate.version).toBe(3);
   });
 
+  it('takes a stored version only through the static restoreVersion', () => {
+    const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
+
+    AggregateRoot.restoreVersion(aggregate, 3);
+
+    expect(aggregate.version).toBe(3);
+    expect('restoreVersion' in aggregate).toBe(false);
+  });
+
   it('exposes no persistence state', () => {
     const aggregate = new SampleAggregate(new UuidValueObject(ID_A), 3);
 

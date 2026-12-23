@@ -6,6 +6,8 @@ import type { IPagination } from '../../domain/querying/pagination/pagination.js
 import { SORT_DIRECTION, type SortDirection } from '../../domain/querying/sort/sort-direction.constants.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
+import { convertFilterText } from '../querying/convert-filter-text.js';
+import type { FilterFieldType, IParseCriteriaOptions } from '../querying/parse-criteria.js';
 import { toPagination, type GraphQLPaginationOptions, type IGraphQLPaginationInput } from './pagination-input.js';
 
 /** A filter argument of a GraphQL query: the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008. */
@@ -31,6 +33,9 @@ export interface IGraphQLCriteriaInput {
   readonly pagination?: IGraphQLPaginationInput | null | undefined;
 }
 
+/** The options of `parseCriteria` that apply to typed arguments. */
+export type GraphQLCriteriaOptions = GraphQLPaginationOptions & Pick<IParseCriteriaOptions, 'fieldTypes'>;
+
 const isListItem = (value: unknown): boolean => typeof value === 'string' || typeof value === 'number';
 
 const isSingleValue = (value: unknown): boolean =>
@@ -47,16 +52,34 @@ const valueIssue = (operator: string, value: unknown): string | undefined => {
   return isSingleValue(value) ? undefined : 'must be a string, number, boolean, date or null';
 };
 
+/** Converts one value that arrived as text, as `parseCriteria` does. Other values are only checked. */
+const convertItem = (value: unknown, type: FilterFieldType): { value: unknown } | { issue: string } => {
+  if (typeof value === 'string') return convertFilterText(value, type);
+  if (typeof value === 'number' && !Number.isFinite(value)) return { issue: 'not a finite number' };
+  if (value instanceof Date && Number.isNaN(value.getTime())) return { issue: 'not a valid date' };
+  return { value };
+};
+
+const convertValue = (value: FilterValue, type: FilterFieldType): { value: FilterValue } | { issue: string } => {
+  if (!Array.isArray(value)) return convertItem(value, type) as { value: FilterValue } | { issue: string };
+  if (type === 'date' || type === 'boolean') return { issue: 'in only accepts string or number fields' };
+  const items = value.map((item) => convertItem(item, type));
+  const failed = items.find((item) => 'issue' in item);
+  if (failed !== undefined) return failed as { issue: string };
+  return { value: items.map((item) => (item as { value: string | number }).value) };
+};
+
 /**
  * Builds a `Criteria` from the arguments of a GraphQL query. Filters carry the typed shape of the
  * `filter[<field>][<operator>]=<value>` parameters `parseCriteria` reads; operators and directions are
  * checked against the kit's closed sets, values against `FilterValue`, and pagination follows the
  * `parseCriteria` rules for `page` and `pageSize`, with its optional `defaultPageSize` and
- * `maxPageSize`. Throws `InvalidRequestException` with one issue per wrong argument. Which fields a
+ * `maxPageSize`. A schema without a date scalar sends dates as text, which match no `Date`: list those
+ * fields in `fieldTypes` and their text is converted as `parseCriteria` does. Throws `InvalidRequestException` with one issue per wrong argument. Which fields a
  * context allows stays the `FilterFieldRegistry` rule, but unlike `parseCriteria` this function does
  * not check fields: the caller must run the result through `FilterFieldRegistry.assertAllowed`.
  */
-export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLPaginationOptions = {}): Criteria {
+export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLCriteriaOptions = {}): Criteria {
   const issues: IRequestIssue[] = [];
   // The wire can carry null items where the schema makes them nullable.
   const filterItems: readonly (IGraphQLFilterInput | null)[] = input.filters ?? [];
@@ -76,7 +99,12 @@ export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLPaginat
       issues.push({ parameter: `${parameter}.value`, detail });
       return [];
     }
-    const typed: IFilter = { field: filter.field, operator: filter.operator as FilterOperator, value: filter.value };
+    const converted = convertValue(filter.value, options.fieldTypes?.[filter.field] ?? 'string');
+    if ('issue' in converted) {
+      issues.push({ parameter: `${parameter}.value`, detail: converted.issue });
+      return [];
+    }
+    const typed: IFilter = { field: filter.field, operator: filter.operator as FilterOperator, value: converted.value };
     return [typed];
   });
   const sorts = sortItems.flatMap((sort, index) => {

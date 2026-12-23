@@ -1,4 +1,5 @@
 import { ValueObject } from '../value-object.js';
+import { copyJson } from './copy-json.js';
 import { InvalidJsonException } from './invalid-json.exception.js';
 
 export interface IJsonValueObjectOptions {
@@ -11,14 +12,15 @@ export interface IJsonValueObjectOptions {
 
 /**
  * JSON object: parses strings, validates the shape against options, and exposes manipulation utilities.
- * Empty objects are allowed by default; pass `allowEmpty: false` to reject them. Ported from nestjs-kit.
+ * Empty objects are allowed by default; pass `allowEmpty: false` to reject them. The value is a
+ * deep copy of the input, frozen at every level. Ported from nestjs-kit.
  */
-export class JsonValueObject extends ValueObject<Record<string, unknown>, IJsonValueObjectOptions> {
+export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown>>, IJsonValueObjectOptions> {
   constructor(value?: Record<string, unknown> | string, options: IJsonValueObjectOptions = {}) {
-    super(JsonValueObject.processValue(value), options);
+    super(copyJson(JsonValueObject.processValue(value)), options);
   }
 
-  get value(): Record<string, unknown> {
+  get value(): Readonly<Record<string, unknown>> {
     return this._value;
   }
 

@@ -14,6 +14,12 @@ export interface ICircuitBreakerOptions {
   readonly cooldownMs: number;
   /** Clock that supplies the present; never read from the system clock directly, so time-dependent behavior stays deterministic in tests. */
   readonly clock: IClock;
+  /**
+   * Says whether an error means that the dependency failed. When it returns false, such as for a
+   * business error, the caller still gets the error but the breaker treats the call as answered: it
+   * counts nothing, and a probe closes the breaker. Defaults to counting every error.
+   */
+  readonly isFailure?: (error: unknown) => boolean;
 }
 
 /**
@@ -44,7 +50,8 @@ export class CircuitOpenException extends ApplicationException<typeof CircuitOpe
  * Semantics:
  * - `execute(work)` runs the call; a rejection counts as a failure stamped with the settlement
  *   time — the {@link IClock}'s present re-read when the call rejects. Failures older than
- *   `windowMs` stop counting, and a success does not clear the log.
+ *   `windowMs` stop counting, and a success does not clear the log. An error that the optional
+ *   `isFailure` refuses is treated as a success, and still reaches the caller.
  * - Closed turns open when the failures inside the window reach `failureThreshold`.
  * - Open rejects calls with {@link CircuitOpenException} without running work. After `cooldownMs`
  *   elapse, checked lazily on call (no timers), the breaker turns half-open and allows one probe.
@@ -68,6 +75,7 @@ export class CircuitBreaker {
   private readonly windowMs: number;
   private readonly cooldownMs: number;
   private readonly clock: IClock;
+  private readonly isFailure: (error: unknown) => boolean;
   private readonly failureTimestamps: number[] = [];
   private currentState: CircuitBreakerState = 'closed';
   private openedAtMs: number | undefined;
@@ -81,6 +89,7 @@ export class CircuitBreaker {
     this.windowMs = options.windowMs;
     this.cooldownMs = options.cooldownMs;
     this.clock = options.clock;
+    this.isFailure = options.isFailure ?? (() => true);
   }
 
   /** Current state of the state machine: `closed`, `open` or `half-open`. */
@@ -91,7 +100,7 @@ export class CircuitBreaker {
   /**
    * Runs `work` behind the breaker. While open, or while a half-open probe is in flight, rejects
    * with {@link CircuitOpenException} without running work; otherwise resolves with the call's
-   * result, counting a rejection as a failure.
+   * result, counting a rejection as a failure unless `isFailure` refuses it.
    */
   async execute<T>(work: () => Promise<T>): Promise<T> {
     const now = this.clock.now().getTime();
@@ -115,17 +124,17 @@ export class CircuitBreaker {
 
     try {
       const result = await work();
-      if (isProbe) {
-        this.probeInFlight = false;
-        this.currentState = 'closed';
-        this.openedAtMs = undefined;
-        this.failureTimestamps.length = 0;
-      }
+      if (isProbe) this.closeAfterProbe();
       return result;
     } catch (error) {
+      // Released before `isFailure` runs: if it throws, the next call can probe again.
+      if (isProbe) this.probeInFlight = false;
+      if (!this.isFailure(error)) {
+        if (isProbe) this.closeAfterProbe();
+        throw error;
+      }
       const settledAtMs = this.clock.now().getTime();
       if (isProbe) {
-        this.probeInFlight = false;
         this.failureTimestamps.push(settledAtMs);
         this.open(settledAtMs);
       } else if (this.openings === openingsAtAdmission) {
@@ -138,6 +147,13 @@ export class CircuitBreaker {
       }
       throw error;
     }
+  }
+
+  private closeAfterProbe(): void {
+    this.probeInFlight = false;
+    this.currentState = 'closed';
+    this.openedAtMs = undefined;
+    this.failureTimestamps.length = 0;
   }
 
   private open(atMs: number): void {
@@ -155,7 +171,7 @@ export class CircuitBreaker {
 }
 
 function validateCircuitBreakerOptions(options: ICircuitBreakerOptions): void {
-  const { failureThreshold, windowMs, cooldownMs, clock } = options;
+  const { failureThreshold, windowMs, cooldownMs, clock, isFailure } = options;
   if (!Number.isInteger(failureThreshold) || failureThreshold < 1) {
     throw new Error('CircuitBreaker requires failureThreshold to be an integer >= 1');
   }
@@ -167,5 +183,8 @@ function validateCircuitBreakerOptions(options: ICircuitBreakerOptions): void {
   }
   if (clock === null || typeof clock !== 'object' || typeof clock.now !== 'function') {
     throw new Error('CircuitBreaker requires clock to provide now()');
+  }
+  if (isFailure !== undefined && typeof isFailure !== 'function') {
+    throw new Error('CircuitBreaker requires isFailure to be a function when provided');
   }
 }

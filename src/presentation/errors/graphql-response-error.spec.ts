@@ -164,4 +164,18 @@ describe('toProblemDetailsErrorFromGraphQL', () => {
       ).status,
     ).toBe(599);
   });
+
+  it('groups fields named like members of an object', () => {
+    const extensions = {
+      code: 'INVALID_REQUEST',
+      errors: ['constructor', 'toString', '__proto__'].map((name) => ({ detail: 'bad', parameter: name })),
+    };
+    const error = toProblemDetailsErrorFromGraphQL({ errors: [{ message: 'boom', extensions }] }, 200);
+
+    expect(Object.entries(error.fieldErrors)).toEqual([
+      ['constructor', ['bad']],
+      ['toString', ['bad']],
+      ['__proto__', ['bad']],
+    ]);
+  });
 });

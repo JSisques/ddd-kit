@@ -327,7 +327,7 @@ describe('InMemoryWriteRepository', () => {
 
     expect(published).toHaveLength(1);
     expect(published[0]?.correlationId).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
     expect(published[0]?.causationId).toBeNull();
   });
@@ -355,6 +355,25 @@ describe('InMemoryWriteRepository', () => {
     expect(published).toHaveLength(1);
     expect(published[0]?.correlationId).toBe('corr-handled');
     expect(published[0]?.causationId).toBe('cause-recorded');
+  });
+
+  it('stores nothing when a recorded event is frozen and cannot be stamped', async () => {
+    const { repository, published } = setupEventsCapture();
+    const counter = new Counter(new UuidValueObject(ID_A), 0);
+    counter.increment();
+    counter.peekDomainEvents().forEach((event) => Object.freeze(event));
+
+    await expect(
+      runWithMessage(
+        { context: { correlationId: 'corr-handled', causationId: null, userId: null, tenantId: null }, messageId: null },
+        () => repository.save(counter),
+      ),
+    ).rejects.toThrow(TypeError);
+
+    await expect(repository.findById(new UuidValueObject(ID_A))).resolves.toBeNull();
+    expect(published).toEqual([]);
+    expect(counter.version).toBe(0);
+    expect(counter.peekDomainEvents()).toHaveLength(1);
   });
 });
 
