@@ -321,4 +321,18 @@ describe('JsonValueObject', () => {
       );
     });
   });
+
+  it('rejects an undefined value even when its key is required', () => {
+    expect(() => new JsonValueObject({ a: undefined }, { requiredKeys: ['a'] })).toThrow(InvalidJsonException);
+  });
+
+  it('sets an item of an array inside an array', () => {
+    expect(new JsonValueObject({ g: [[1, 2], [3]] }).setNested('g.0.1', 9).toString()).toBe('{"g":[[1,9],[3]]}');
+  });
+
+  it('rejects arrays deeper than maxDepth with the typed exception', () => {
+    const json = `{"a":${'['.repeat(3_000)}1${']'.repeat(3_000)}}`;
+
+    expect(() => new JsonValueObject(json, { maxDepth: 5 })).toThrow(InvalidJsonException);
+  });
 });

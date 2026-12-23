@@ -3,7 +3,8 @@ import { InvalidPhoneException } from './invalid-phone.exception.js';
 
 /**
  * Phone number with its country code, stored as E.164: a mandatory `+` and 7 to 15 digits. Spaces, `.`,
- * `-` and parentheses are removed. Anything else is rejected, so it never stores a different number
+ * `-` and parentheses are removed. Anything else is rejected, and so is the trunk prefix written as `(0)`. A
+ * trunk `0` written in another way, such as `+44 020`, is kept: in some countries it is part of the number
  * ([ADR-0026](../../../../docs/decisions/0026-a-phone-number-needs-its-country-code.md)).
  */
 export class PhoneValueObject extends ValueObject<string> {

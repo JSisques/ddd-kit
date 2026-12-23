@@ -62,4 +62,15 @@ describe('PhoneValueObject', () => {
     expect(a.equals(new PhoneValueObject('+1 234 567 890'))).toBe(true);
     expect(a.equals(new PhoneValueObject('+1987654321'))).toBe(false);
   });
+
+  it.each([
+    '+44( 0 )20 7946 0958',
+    '+44 ((0))20 7946 0958',
+    '+34600123456#12',
+    '+34600123456;ext=1',
+    'tel:+34600123456',
+    '+34600\uff1123456',
+  ])('rejects %s instead of storing another number', (value) => {
+    expect(() => new PhoneValueObject(value)).toThrow(InvalidPhoneException);
+  });
 });
