@@ -133,7 +133,8 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 | `IDeadLetterQueue`, `InMemoryDeadLetterQueue` | Keeps the event, last error and attempt count of a message that was given up, with an id and the time it was recorded; `remove` takes an entry out | `src/application/messages/dead-letter-queue.ts`, `src/infrastructure/messaging/in-memory-dead-letter-queue.ts` |
 | `IOutbox`, `InMemoryOutbox` | Pending integration events, appended inside a unit of work and visible only after it commits | `src/application/messages/outbox.ts`, `src/infrastructure/messaging/in-memory-outbox.ts` |
 | `OutboxRelay` | Publishes pending entries in order, at least once; an outage stops it and keeps them pending | `src/infrastructure/messaging/outbox-relay.ts` |
-| `IInbox`, `InMemoryInbox` | Remembers processed ids; the in-memory set never prunes | `src/application/messages/inbox.ts`, `src/infrastructure/messaging/in-memory-inbox.ts` |
+| `IInbox`, `InMemoryInbox` | Claims an id before the work and remembers the processed ones; the in-memory adapter never prunes | `src/application/messages/inbox.ts`, `src/infrastructure/messaging/in-memory-inbox.ts` |
+| `MessageInProgressException` | `MESSAGE_IN_PROGRESS`: a duplicate arrived while the first run is still going | `src/application/messages/message-in-progress.exception.ts` |
 | `DuplicateDropEventBusMiddleware` | Skips an already processed integration event; it takes one `IntegrationEvent`, so `InMemoryEventBus.use` does not accept it despite its name | `src/infrastructure/messaging/duplicate-drop-middleware.ts` |
 
 ## Edges: auth, headers and idempotency
@@ -144,7 +145,7 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 | `IAuthenticator`, `IPrincipal` | Port that turns a token into a user and tenant; a rejected token is `UnauthenticatedException` | `src/transport/auth/authenticator.ts`, `src/transport/auth/principal.ts`, `src/transport/auth/unauthenticated.exception.ts` |
 | `toAuthContext` | Takes `userId` and `tenantId` from a principal; the application merges them into the context | `src/transport/auth/principal.ts` |
 | `IAuthorizer` | Port that checks a permission per tenant; a null tenant never means any tenant. A denied permission is `ForbiddenException` | `src/transport/auth/authorizer.ts` |
-| `dispatchIdempotently` | Skips a request whose `Idempotency-Key` the inbox already holds | `src/transport/idempotency/idempotent-dispatch.ts` |
+| `dispatchIdempotently` | Skips a request whose `Idempotency-Key` the inbox already holds for the same operation, user and tenant | `src/transport/idempotency/idempotent-dispatch.ts` |
 | `withClientHeaders` | Front end helper that sets `x-correlation-id` and, when given, `Idempotency-Key` | `src/presentation/headers/client-headers.ts` |
 
 The token format, the permission model and the reading of the token from the request belong to the
@@ -173,7 +174,8 @@ application.
 [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md),
 [0014](../../decisions/0014-buses-take-middleware-and-carry-an-execution-context.md),
 [0016](../../decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md),
-[0020](../../decisions/0020-transport-and-presentation-edges.md)
+[0020](../../decisions/0020-transport-and-presentation-edges.md),
+[0024](../../decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)
 
 No `data.md`: the kit defines no persistent schema for these messages. No `states.md`: an outbox entry only
 goes from pending to sent or discarded, which the relay flow covers.
@@ -184,5 +186,3 @@ goes from pending to sent or discarded, which the relay flow covers.
   [errors](../errors/README.md))? `TBD (owner: Javier Plaza Sisqués)`
 - Should an event handler that throws stop the delivery, as `InMemoryEventBus` does today? A middleware wraps
   the whole batch, so it cannot isolate one handler. `TBD (owner: Javier Plaza Sisqués)`
-- Should idempotency keys be scoped by tenant, user or operation? Today the bare header value goes into the
-  inbox. `TBD (owner: Javier Plaza Sisqués)`

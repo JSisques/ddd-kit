@@ -1,6 +1,6 @@
 # ADR-0020: Transport and presentation carry auth, correlation, idempotency and health
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [ADR-0024](0024-the-inbox-claims-a-message-before-the-work-runs.md)
 - **Date:** 2026-12-14
 
 ## Decision
