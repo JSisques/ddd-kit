@@ -55,4 +55,20 @@ describe('NumericRangeValueObject', () => {
     expect(range.equals(new NumericRangeValueObject({ min: 2, max: 5 }))).toBe(false);
     expect(range.equals(new NumericRangeValueObject({ min: 1, max: 6 }))).toBe(false);
   });
+
+  it('does not change with the bounds it was built from', () => {
+    const bounds = { min: 1, max: 2 };
+    const range = new NumericRangeValueObject(bounds);
+
+    bounds.min = 99;
+
+    expect(range.toPrimitives()).toEqual({ min: 1, max: 2 });
+  });
+
+  it('exposes frozen bounds', () => {
+    const range = new NumericRangeValueObject({ min: 1, max: 2 });
+
+    expect(() => Object.assign(range.value, { min: 99 })).toThrow(TypeError);
+    expect(range.toPrimitives()).toEqual({ min: 1, max: 2 });
+  });
 });

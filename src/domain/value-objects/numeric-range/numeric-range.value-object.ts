@@ -5,10 +5,10 @@ import { InvalidNumericRangeException } from './invalid-numeric-range.exception.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 type NumericRangeBounds = { readonly min: number; readonly max: number };
 
-/** A numeric range with inclusive bounds: both must be finite, `min === max` is allowed. */
+/** A numeric range with inclusive bounds: both must be finite, `min === max` is allowed. Keeps a frozen copy. */
 export class NumericRangeValueObject extends ValueObject<NumericRangeBounds> {
-  constructor(bounds: NumericRangeBounds) {
-    super(bounds);
+  constructor({ min, max }: NumericRangeBounds) {
+    super(Object.freeze({ min, max }));
   }
 
   get min(): number {
