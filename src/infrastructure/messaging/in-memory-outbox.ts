@@ -11,10 +11,9 @@ import { generateUuidV7 } from '../../domain/value-objects/uuid/generate-uuid-v7
 import { SystemClock } from '../clock/system-clock.js';
 import type { InMemoryUnitOfWork } from '../persistence/in-memory-unit-of-work.js';
 
-/** An entry as the adapter stores it: the public entry plus the pending/sent state and its lease. */
+/** A pending entry as the adapter stores it: the public entry plus its lease. */
 interface IOutboxRecord {
   readonly entry: OutboxEntry;
-  sent: boolean;
   lease?: { readonly claimant: string; readonly endsAt: number } | undefined;
 }
 
@@ -28,6 +27,7 @@ interface IOutboxRecord {
  * The real outbox adapter ships with the event store.
  */
 export class InMemoryOutbox implements IOutbox {
+  /** Pending entries only: nothing reads a sent or discarded one, so neither is kept. */
   private readonly records: IOutboxRecord[] = [];
 
   constructor(
@@ -40,10 +40,7 @@ export class InMemoryOutbox implements IOutbox {
    * the work commits. Throws `UnitOfWorkNotActiveException` outside an active unit of work.
    */
   async append(event: IntegrationEvent): Promise<void> {
-    const record: IOutboxRecord = {
-      entry: { id: generateUuidV7(), event, appendedAt: this.clock.now() },
-      sent: false,
-    };
+    const record: IOutboxRecord = { entry: { id: generateUuidV7(), event, appendedAt: this.clock.now() } };
     this.unitOfWork.registerChange(() => {
       this.records.push(record);
     });
@@ -52,10 +49,7 @@ export class InMemoryOutbox implements IOutbox {
   /** Pending entries in append order, up to `limit`; later appends, marks and discards do not change the result. */
   async readPending(limit?: number): Promise<readonly OutboxEntry[]> {
     if (limit !== undefined) assertValidOutboxLimit(limit);
-    return this.records
-      .filter((record) => !record.sent)
-      .slice(0, limit)
-      .map((record) => record.entry);
+    return this.records.slice(0, limit).map((record) => record.entry);
   }
 
   /** Claims the oldest free entries. Atomic because nothing is awaited between selecting and leasing. */
@@ -64,7 +58,7 @@ export class InMemoryOutbox implements IOutbox {
     assertValidOutboxLease(leaseMs);
     const now = this.clock.now().getTime();
     const claimed = this.records
-      .filter((record) => !record.sent && (record.lease === undefined || record.lease.endsAt <= now))
+      .filter((record) => record.lease === undefined || record.lease.endsAt <= now)
       .slice(0, limit);
     for (const record of claimed) record.lease = { claimant, endsAt: now + leaseMs };
     return claimed.map((record) => record.entry);
@@ -77,15 +71,18 @@ export class InMemoryOutbox implements IOutbox {
     }
   }
 
-  /** Marks the entry sent, so it leaves the pending list. No-op for an unknown id. */
+  /** Removes the sent entry, so it does not take memory for the life of the process. No-op for an unknown id. */
   async markSent(id: string): Promise<void> {
-    const record = this.records.find((candidate) => candidate.entry.id === id);
-    if (record !== undefined) record.sent = true;
+    this.remove(id);
   }
 
   /** Removes the entry entirely, so the relay does not reprocess it. No-op for an unknown id. */
   async discard(id: string): Promise<void> {
-    const index = this.records.findIndex((candidate) => candidate.entry.id === id);
+    this.remove(id);
+  }
+
+  private remove(id: string): void {
+    const index = this.records.findIndex((record) => record.entry.id === id);
     if (index !== -1) this.records.splice(index, 1);
   }
 }
