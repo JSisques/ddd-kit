@@ -38,4 +38,17 @@ describe('StringValueObject', () => {
     expect(new StringValueObject('a').equals(new StringValueObject('a'))).toBe(true);
     expect(new StringValueObject('a').equals(new StringValueObject('b'))).toBe(false);
   });
+
+  it('does not change the pattern of the caller', () => {
+    const pattern = /a/g;
+    pattern.lastIndex = 2;
+
+    expect(new StringValueObject('xxa', { pattern }).value).toBe('xxa');
+    expect(new StringValueObject('axx', { pattern }).value).toBe('axx');
+    expect(pattern.lastIndex).toBe(2);
+  });
+
+  it('accepts a frozen pattern', () => {
+    expect(new StringValueObject('xxa', { pattern: Object.freeze(/a/g) }).value).toBe('xxa');
+  });
 });
