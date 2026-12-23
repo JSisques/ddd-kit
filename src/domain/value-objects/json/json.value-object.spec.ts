@@ -196,4 +196,44 @@ describe('JsonValueObject', () => {
     expect(vo.getNested('none.n')).toBeUndefined();
     expect(vo.getNested('missing.n')).toBeUndefined();
   });
+
+  describe('an own __proto__ key, as JSON.parse creates', () => {
+    const json = '{"__proto__":{"admin":true}}';
+    const hostile = new JsonValueObject(json);
+    const expectHarmless = (vo: JsonValueObject): void => {
+      expect(Object.getPrototypeOf(vo.value)).toBe(Object.prototype);
+      expect((vo.value as { admin?: unknown }).admin).toBeUndefined();
+    };
+
+    it.each([
+      ['merge', () => new JsonValueObject({ a: 1 }).merge(hostile), '{"a":1,"__proto__":{"admin":true}}'],
+      ['a deep merge', () => new JsonValueObject({ a: 1 }).merge(hostile, true), '{"a":1,"__proto__":{"admin":true}}'],
+      ['pick', () => hostile.pick(['__proto__']), json],
+      ['omit', () => hostile.omit(['a']), json],
+      ['filter', () => hostile.filter(() => true), json],
+      ['transform', () => hostile.transform((key, value) => [key, value]), json],
+      ['setNested', () => new JsonValueObject({}).setNested('__proto__', { admin: true }), json],
+      ['setNested below it', () => new JsonValueObject({}).setNested('__proto__.admin', true), json],
+      ['clone', () => hostile.clone(true), json],
+    ])('stays a normal key after %s', (_label, build, expected) => {
+      const vo = build();
+
+      expectHarmless(vo);
+      expect(vo.toString()).toBe(expected);
+    });
+
+    it('stays a normal key at a nested level of a deep merge', () => {
+      const merged = new JsonValueObject({ user: { name: 'ana' } }).merge(new JsonValueObject(`{"user":${json}}`), true);
+
+      expect(merged.getNested('user.admin')).toBeUndefined();
+      expect((merged.get('user') as { admin?: unknown }).admin).toBeUndefined();
+      expect(merged.toString()).toBe('{"user":{"name":"ana","__proto__":{"admin":true}}}');
+    });
+
+    it('is checked against the allowed keys', () => {
+      expect(() => new JsonValueObject({ a: 1 }, { allowedKeys: ['a'] }).merge(hostile, true)).toThrow(
+        InvalidJsonException,
+      );
+    });
+  });
 });
