@@ -7,6 +7,7 @@
 /** Labels that further qualify a measurement; values are strings, the shape every metrics backend accepts. */
 export type MetricTags = Readonly<Record<string, string>>;
 
+/** Implementations never throw: losing a measurement must not fail the operation being measured. */
 export interface IMetrics {
   /** Adds one to the counter `name` for `tags`. No-op semantics belong to the adapter; the port only names the record. */
   increment(name: string, tags?: MetricTags): void;

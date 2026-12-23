@@ -248,4 +248,32 @@ describe('ObservabilityBusMiddleware', () => {
 
     expect(logger.entries[0]?.fields).toMatchObject({ correlationId: null, outcome: 'success' });
   });
+
+  it.each(['increment', 'observe', 'log'] as const)(
+    'keeps the result and the error of the handler, and the other records, when %s throws',
+    async (failing) => {
+      const logger = new RecordingLogger();
+      const metrics = new RecordingMetrics();
+      const target: Record<typeof failing, () => void> = failing === 'log' ? (logger as never) : (metrics as never);
+      target[failing] = () => {
+        throw new Error('backend down');
+      };
+      const bus = new InMemoryCommandBus();
+      bus.use(new ObservabilityBusMiddleware(logger, metrics, new AdvanceableClock(START)));
+      const failure = new Error('domain failure');
+      bus.register(PlaceOrder, {
+        execute: async ({ sku }) => {
+          if (sku === 'missing') throw failure;
+          return 'order-1';
+        },
+      });
+
+      await expect(bus.dispatch(new PlaceOrder('book'))).resolves.toBe('order-1');
+      await expect(bus.dispatch(new PlaceOrder('missing'))).rejects.toBe(failure);
+
+      expect(metrics.increments).toHaveLength(failing === 'increment' ? 0 : 2);
+      expect(metrics.observations).toHaveLength(failing === 'observe' ? 0 : 2);
+      expect(logger.entries).toHaveLength(failing === 'log' ? 0 : 2);
+    },
+  );
 });

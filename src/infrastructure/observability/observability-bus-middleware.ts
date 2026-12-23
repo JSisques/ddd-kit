@@ -21,6 +21,15 @@ function messageName(message: unknown): string {
   return Array.isArray(message) ? message.map(nameOf).join(',') : nameOf(message);
 }
 
+/** Runs one recording call and drops its failure: losing a record must not change the operation. */
+function record(write: () => void): void {
+  try {
+    write();
+  } catch {
+    // Both ports forbid throwing, and there is nowhere left to report an adapter that breaks the rule.
+  }
+}
+
 /**
  * Records every bus operation through the observability ports
  * ([ADR-0018](../../../docs/decisions/0018-observability-goes-through-logger-and-metrics-ports.md)):
@@ -30,7 +39,8 @@ function messageName(message: unknown): string {
  * read through `currentHandledMessage()`, null when no message is being handled), the outcome and
  * the duration in milliseconds from the injected {@link IClock}, so time-dependent behavior stays
  * deterministic in tests. A failing handler propagates its error unchanged after being recorded,
- * so no failure is swallowed. Register it like any bus middleware, on the command, query and event
+ * so no failure of the operation is swallowed. A logger or metrics adapter that throws loses its own
+ * record and nothing else: the caller still gets the handler's result or error. Register it like any bus middleware, on the command, query and event
  * buses alike: `bus.use(new ObservabilityBusMiddleware(logger, metrics, clock))`.
  */
 export class ObservabilityBusMiddleware implements IBusMiddleware {
@@ -53,14 +63,16 @@ export class ObservabilityBusMiddleware implements IBusMiddleware {
     } finally {
       const durationMilliseconds = this.clock.now().getTime() - startedAt;
       const tags = { message: name, outcome };
-      this.metrics.increment('bus.message', tags);
-      this.metrics.observe('bus.message.duration', durationMilliseconds, tags);
-      this.logger.log(outcome === 'error' ? 'error' : 'info', `${name} ${outcome}`, {
-        message: name,
-        correlationId,
-        outcome,
-        durationMilliseconds,
-      });
+      record(() => this.metrics.increment('bus.message', tags));
+      record(() => this.metrics.observe('bus.message.duration', durationMilliseconds, tags));
+      record(() =>
+        this.logger.log(outcome === 'error' ? 'error' : 'info', `${name} ${outcome}`, {
+          message: name,
+          correlationId,
+          outcome,
+          durationMilliseconds,
+        }),
+      );
     }
   }
 }
