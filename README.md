@@ -214,7 +214,7 @@ The frontend side, with no UI framework.
 | --- | --- |
 | Errors | `toProblemDetailsError`, `ProblemDetailsError` (`code`, `fieldErrors`, `formErrors`), `toProblemDetailsErrorFromGraphQL`, `UNKNOWN_ERROR_CODE` |
 | Headers | `withClientHeaders`, which adds `x-correlation-id` and, when given, `Idempotency-Key` to the headers of a request ([ADR-0020](docs/decisions/0020-transport-and-presentation-edges.md)) |
-| Querying | `criteriaToQueryString`, `toPageViewModel` (`totalPages`, `hasPrevious`, `hasNext`) |
+| Querying | `criteriaToQueryString` and its inverse `queryStringToCriteria`, which returns the valid `Criteria` and the issues of the wrong parameters; `toPageViewModel` (`totalPages`, `hasPrevious`, `hasNext`) |
 | State | `RequestState` (`idle`, `loading`, `success`, `error`), `REQUEST_STATE`, which builds each one |
 
 ## MCP

@@ -3,7 +3,7 @@ title: Querying — flows
 owner: Javier Plaza Sisqués
 sources:
   - src/transport/querying/parse-criteria.ts
-  - src/transport/querying/convert-filter-text.ts
+  - src/application/querying/**
   - src/transport/graphql/criteria-input.ts
   - src/transport/graphql/pagination-input.ts
   - src/infrastructure/querying/apply-criteria.ts
@@ -88,6 +88,22 @@ Invalid input on this side raises a native `TypeError`, not a kit exception:
 > exception code. `transport` has no matching reader for `null` either, which is why ADR-0008 says `null`
 > cannot be written in `0.2.0`.
 
+## Reading the frontend's own URL
+
+`queryStringToCriteria(query, { fields, fieldTypes })`, from `@jsisques/ddd-kit/presentation`, is the inverse of
+`criteriaToQueryString`. It takes the options of `parseCriteria` and returns `{ criteria, issues }`. It does not throw
+for a wrong parameter, because an old or hand-edited link should still open the screen:
+
+```ts
+const { criteria, issues } = queryStringToCriteria(location.search, { fields, fieldTypes, defaultPageSize: 20 });
+```
+
+- A wrong filter is left out whole, also when only one value of an `in` list is wrong.
+- A wrong `sort` is left out whole, also when only one of its fields is wrong.
+- A wrong `page` or `pageSize` falls back as the [data model](data.md#pagination-defaults-and-limits) describes.
+- Each problem is in `issues`, as `{ parameter, detail }`. A dropped filter shows more rows than the link asked for,
+  so the application decides whether to tell the user or rewrite the URL.
+
 ## Applying the criteria
 
 `applyCriteria(items, criteria, readField?)` (`src/infrastructure/querying/apply-criteria.ts`) runs three steps
@@ -115,6 +131,8 @@ flowchart LR
 
 `parseCriteria` collects **every** problem and throws once, as `InvalidRequestException`
 (`INVALID_REQUEST`, see [errors](../errors/README.md)), so the client sees all of them at once.
+The parsing and the checks are those of `queryStringToCriteria`, shared with the frontend; only the last step, which
+throws, belongs to `parseCriteria`.
 
 ```mermaid
 flowchart TB
@@ -147,8 +165,8 @@ Issues come in this order: malformed keys and unknown operators, then the other 
 `sort`, then `page` and `pageSize`. `sort` given twice, or with an empty field, is one issue. A repeated
 `page` or `pageSize` is not detected: the first value is used.
 
-Grounded in `src/transport/querying/parse-criteria.ts` and its spec
-`src/transport/querying/parse-criteria.spec.ts`. `transport` must receive the raw query string or
+Grounded in `src/application/querying/query-string-to-criteria.ts`, `src/transport/querying/parse-criteria.ts` and
+their specs. `transport` must receive the raw query string or
 `URLSearchParams`, never an object a framework already parsed with its own bracket rules (ADR-0008).
 
 ## Criteria from GraphQL arguments
@@ -189,6 +207,7 @@ sequenceDiagram
     T->>R: parseCriteria(queryString, { fields, fieldTypes })
     R-->>T: Criteria
     T->>T: expect(parsed).toEqual(criteria)
+    Note over T,R: the same check runs with queryStringToCriteria (presentation)
 ```
 
 The same spec also checks some of the refusals listed under

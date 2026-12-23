@@ -4,6 +4,7 @@ owner: Javier Plaza Sisqués
 sources:
   - src/domain/querying/**
   - src/domain/repositories/read.repository.ts
+  - src/application/querying/**
   - src/infrastructure/querying/**
   - src/infrastructure/repositories/in-memory-read-repository.ts
   - src/transport/querying/**
@@ -31,6 +32,7 @@ Main use cases:
 - An HTTP list endpoint: `parseCriteria(queryString, { fields })` turns `?filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` into a `Criteria`.
 - A GraphQL resolver: `toCriteria(args, options)` builds the same `Criteria` from typed arguments ([GraphQL subpath](../graphql/README.md)).
 - A frontend list: `criteriaToQueryString(criteria)` builds that URL, `toPageViewModel(page)` adds the fields the pagination controls need.
+- A list that keeps its state in its own URL: `queryStringToCriteria(location.search, { fields })` reads the `Criteria` back after a reload, a shared link or a step back in the history.
 
 ## Components (C4 level 3)
 
@@ -38,6 +40,7 @@ Main use cases:
 flowchart TB
     subgraph pres["presentation"]
         c2qs["criteriaToQueryString"]
+        qs2c["queryStringToCriteria (shared, from application)"]
         pwm["toPageViewModel"]
     end
     subgraph trans["transport"]
@@ -60,8 +63,10 @@ flowchart TB
     http["Framework route"]
 
     ui -->|"Criteria"| c2qs -->|query string| http
+    ui -->|"its own URL"| qs2c -->|"Criteria and issues"| ui
+    pc -->|"parses with"| qs2c
     http --> pc
-    pc -->|"check fields"| ffr
+    qs2c -->|"check fields"| ffr
     ffr -.->|throws| iffe
     pc -->|Criteria| rd
     rd -.-> imrr
@@ -86,15 +91,16 @@ flowchart TB
 | `IReadRepository` | Read port: `findById`, `findByCriteria`; returns read models, never aggregates | `src/domain/repositories/read.repository.ts:IReadRepository` |
 | `applyCriteria` | Filters (AND), sorts in order, then paginates an array, as a database would | `src/infrastructure/querying/apply-criteria.ts:applyCriteria` |
 | `InMemoryReadRepository` | `put`, `remove`, `findById`, `findByCriteria`; delegates to `applyCriteria`, with a configurable `readField` | `src/infrastructure/repositories/in-memory-read-repository.ts:InMemoryReadRepository` |
-| `parseCriteria` | Reads a `Criteria` from a raw query string or `URLSearchParams`, converts values by `fieldTypes`, checks the registry | `src/transport/querying/parse-criteria.ts:parseCriteria` |
+| `queryStringToCriteria` | The one parser of the format: reads a `Criteria` from a raw query string or `URLSearchParams`, converts values by `fieldTypes`, checks the registry. Returns `{ criteria, issues }` and leaves out wrong parameters. Exported from `presentation`, not from `application` | `src/application/querying/query-string-to-criteria.ts:queryStringToCriteria` |
+| `parseCriteria` | `queryStringToCriteria` for a server: throws when there is any issue | `src/transport/querying/parse-criteria.ts:parseCriteria` |
 | `toCriteria` | Builds a `Criteria` from GraphQL arguments (`IGraphQLCriteriaInput`, `IGraphQLFilterInput`, `IGraphQLSortInput`); does **not** check fields against a registry | `src/transport/graphql/criteria-input.ts:toCriteria` |
 | `toPagination` | Turns `IGraphQLPaginationInput` into `IPagination` or `null`; used by `toCriteria` | `src/transport/graphql/pagination-input.ts:toPagination` |
 | `criteriaToQueryString` | Writes a `Criteria` as a query string without the leading `?` | `src/presentation/querying/criteria-to-query-string.ts:criteriaToQueryString` |
 | `toPageViewModel` | Adds `totalPages`, `hasPrevious`, `hasNext` to a page that arrived as JSON | `src/presentation/querying/page-view-model.ts:toPageViewModel` |
 
 Layer rule: `presentation` and `transport` never import each other; the contract test
-`tests/contracts/criteria-query-string.spec.ts` writes with `criteriaToQueryString` and reads back with
-`parseCriteria`, and expects an exact `toEqual` with the original `Criteria`, to keep both sides of ADR-0008 in
+`tests/contracts/criteria-query-string.spec.ts` writes with `criteriaToQueryString`, reads back with
+`parseCriteria` and `queryStringToCriteria`, and expects an exact `toEqual` with the original `Criteria`, to keep both sides of ADR-0008 in
 step. `tests/architecture/layers.spec.ts` enforces that no adapter imports another.
 
 ## Failures
@@ -103,6 +109,7 @@ step. `tests/architecture/layers.spec.ts` enforces that no adapter imports anoth
 |---|---|---|
 | Unknown field or disallowed operator (filter or sort) | `FilterFieldRegistry.assertAllowed` | `InvalidFilterFieldException` (`INVALID_FILTER_FIELD`) |
 | Bad query string or GraphQL argument | `parseCriteria`, `toCriteria`, `toPagination` | `InvalidRequestException` (`INVALID_REQUEST`), one issue per problem |
+| Bad query string in the browser | nothing is thrown | `queryStringToCriteria` returns one issue per problem next to the valid part |
 | A page or a page size that is not a positive integer, in a criteria built in code | `new Criteria`, `Criteria.paginate` | native `RangeError` |
 | A value the query string cannot express | `criteriaToQueryString` | native `TypeError` |
 

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { Criteria, FilterFieldRegistry } from '../../src/domain/index.js';
-import { criteriaToQueryString } from '../../src/presentation/index.js';
-import { InvalidRequestException, parseCriteria } from '../../src/transport/index.js';
+import { criteriaToQueryString, queryStringToCriteria } from '../../src/presentation/index.js';
+import { InvalidRequestException, parseCriteria, type IParseCriteriaOptions } from '../../src/transport/index.js';
 
-// presentation writes the query string and transport reads it; they cannot import each other,
-// so this contract test keeps both sides of ADR-0008 in step.
+// presentation writes the query string, and both presentation and transport read it; they cannot import
+// each other, so this contract test keeps both sides of ADR-0008 in step.
 describe('Criteria query string contract', () => {
-  it('reads back exactly what presentation writes', () => {
+  it('reads back exactly what presentation writes, on the server and on the frontend', () => {
     const criteria = new Criteria()
       .addFilter({ field: 'name', operator: 'contains', value: 'a&b = c,d' })
       .addFilter({ field: 'status', operator: 'in', value: ['open', 'paid'] })
@@ -19,7 +19,8 @@ describe('Criteria query string contract', () => {
       .addSort({ field: 'name', direction: 'asc' })
       .paginate({ page: 3, pageSize: 50 });
 
-    const parsed = parseCriteria(criteriaToQueryString(criteria), {
+    const query = criteriaToQueryString(criteria);
+    const options: IParseCriteriaOptions = {
       fields: new FilterFieldRegistry({
         name: ['contains'],
         status: ['in'],
@@ -28,9 +29,10 @@ describe('Criteria query string contract', () => {
         createdAt: ['lt'],
       }),
       fieldTypes: { total: 'number', paid: 'boolean', createdAt: 'date' },
-    });
+    };
 
-    expect(parsed).toEqual(criteria);
+    expect(parseCriteria(query, options)).toEqual(criteria);
+    expect(queryStringToCriteria(query, options)).toEqual({ criteria, issues: [] });
   });
 
   const fields = new FilterFieldRegistry({ '': ['eq'], 'a]': ['eq'], 'a,b': ['eq'], '-a': ['eq'], status: ['neq'], n: ['eq'] });
