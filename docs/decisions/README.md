@@ -29,3 +29,4 @@ Each file records one decision: what was decided, why, and what it costs.
 | [0023](0023-locale-timezone-and-ip-follow-their-standards.md) | Locale, timezone and IP follow their standards, not nestjs-kit's rules | Accepted |
 | [0024](0024-the-inbox-claims-a-message-before-the-work-runs.md) | The inbox claims a message before the work runs | Accepted |
 | [0025](0025-mcp-tool-failures-carry-the-invalid-fields.md) | An invalid MCP tool call says which fields are wrong | Accepted |
+| [0026](0026-a-phone-number-needs-its-country-code.md) | A phone number needs its country code, and only separators are removed | Accepted |

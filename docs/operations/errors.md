@@ -62,7 +62,7 @@ All extend the abstract `DomainException`, which has no code of its own.
 | `InvalidMimeTypeException` | `INVALID_MIME_TYPE` | empty, more than 255 characters, or not of the form `type/subtype` | `src/domain/value-objects/mime-type/mime-type.value-object.ts` | 400 |
 | `InvalidNumberException` | `INVALID_NUMBER` | not finite, not an integer when required, out of `[min, max]`; bad bounds | `src/domain/value-objects/number/number.value-object.ts` | 400 |
 | `InvalidNumericRangeException` | `INVALID_NUMERIC_RANGE` | a bound that is not finite, or `min` greater than `max` | `src/domain/value-objects/numeric-range/numeric-range.value-object.ts` | 400 |
-| `InvalidPhoneException` | `INVALID_PHONE` | after normalization, not E.164-style (`^\+[1-9]\d{1,14}$`) or fewer than 7 digits | `src/domain/value-objects/phone/phone.value-object.ts` | 400 |
+| `InvalidPhoneException` | `INVALID_PHONE` | without `+`, with a trunk `(0)`, letters or other characters that are not separators, or not 7 to 15 digits | `src/domain/value-objects/phone/phone.value-object.ts` | 400 |
 | `InvalidPhoneCodeException` | `INVALID_PHONE_CODE` | after normalization, length outside 2-5, not `^\+[1-9]\d{0,3}$`, or not in the fixed allowlist | `src/domain/value-objects/phone-code/phone-code.value-object.ts` | 400 |
 | `InvalidSlugException` | `INVALID_SLUG` | empty or only hyphens, more than 100 characters, invalid characters, or a leading/trailing hyphen | `src/domain/value-objects/slug/slug.value-object.ts` | 400 |
 | `InvalidStringException` | `INVALID_STRING` | not a string, wrong length, pattern mismatch; bad length bounds | `src/domain/value-objects/string/string.value-object.ts` | 400 |
