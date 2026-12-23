@@ -89,7 +89,8 @@ with that signal's reason; if it was already aborted, the work does not run.
 
 - The report is `unhealthy` if any indicator is. With no indicators it is `healthy`.
 - An indicator whose `check()` fails is reported `unhealthy` with no `details`. What it threw is in the report
-  `errors`, keyed by indicator name, so the server can log it.
+  `errors`, keyed by indicator name, so the server can log it. The same goes for a check that resolves something
+  other than a health result, such as `undefined`; its error is a `TypeError`.
 - Results are keyed by `name`, so the constructor of `HealthAggregator` throws if two indicators share one.
 - The aggregator puts no time limit on a check, so a check that never settles blocks the report. Wrap it in a
   `Timeout` inside the indicator.
