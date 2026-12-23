@@ -48,7 +48,7 @@ flowchart TB
 | Component | Responsibility | Code |
 |---|---|---|
 | `ILogger` | Port: `log(level, message, fields?)` with levels `info`, `warn` and `error`. The contract says it never throws | `src/application/observability/logger.ts:ILogger` |
-| `IMetrics` | Port: `increment` a counter, `observe` a value, both with string tags | `src/application/observability/metrics.ts:IMetrics` |
+| `IMetrics` | Port: `increment` a counter, `observe` a value, both with string tags. The contract says it never throws | `src/application/observability/metrics.ts:IMetrics` |
 | `ObservabilityBusMiddleware` | Records one log entry, one count and one duration per bus operation | `src/infrastructure/observability/observability-bus-middleware.ts:ObservabilityBusMiddleware` |
 | `ConsoleLogger` | Writes `level message {fields as JSON}` to `console.log`, `console.warn` or `console.error` | `src/infrastructure/observability/console-logger.ts:ConsoleLogger` |
 | `InMemoryMetrics` | Keeps counters and observations in memory, read back with `counters()` and `observations()` | `src/infrastructure/observability/in-memory-metrics.ts:InMemoryMetrics` |
@@ -69,8 +69,8 @@ Register it on each bus with `bus.use(...)`. It takes an `ILogger`, an `IMetrics
 - `correlationId` comes from the [execution context](../messaging/README.md). It is `null` when an event is
   published outside any handled message. It is not a metric tag.
 
-The middleware does not catch failures of the logger or the metrics adapter. One that throws replaces the
-handler's result or error.
+The caller always gets the handler's result or error. If a call to the logger or the metrics adapter throws, only
+that record is lost, without notice, and the others are still made.
 
 ## Depends on / used by
 
