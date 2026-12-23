@@ -13,7 +13,7 @@ describe('PhoneCodeValueObject', () => {
 
   it.each([
     ['a national code, normalized with a leading +', '34', '+34'],
-    ['a formatted code, reduced to digits', ' +3-4 (x) ', '+34'],
+    ['a code between separators', ' (+34) ', '+34'],
     ['the shortest valid code, +1', '+1', '+1'],
     ['a code with no +, normalized', '1', '+1'],
     ['the longest code in the allowlist', '+998', '+998'],
@@ -24,6 +24,9 @@ describe('PhoneCodeValueObject', () => {
   it.each([
     ['an empty string', ''],
     ['a value with no digits', 'invalid'],
+    ['a letter inside the code', '3a4'],
+    ['a letter after the code', '+34 x'],
+    ['another character inside the code', '+3/4'],
     ['a code whose first digit is 0, outside the reference pattern', '+0123'],
     ['a code longer than 5 characters', '+12345'],
     ['a code not in the common list', '+999'],
