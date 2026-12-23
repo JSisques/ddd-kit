@@ -2,11 +2,20 @@ import { describe, expect, it } from 'vitest';
 
 import { DateValueObject } from '../../domain/value-objects/date/date.value-object.js';
 import { UuidValueObject } from '../../domain/value-objects/uuid/uuid.value-object.js';
+import { ValueObject, type ValueObjectPrimitives } from '../../domain/value-objects/value-object.js';
 import { InMemoryReadRepository } from './in-memory-read-repository.js';
 import { storageKey } from './storage-key.js';
 
 const FIRST = new Date('2026-01-01T00:00:00Z');
 const SECOND = new Date('2026-01-02T00:00:00Z');
+
+class Id extends ValueObject<ValueObjectPrimitives> {
+  protected validate(): void {}
+
+  toPrimitives(): ValueObjectPrimitives {
+    return this._value;
+  }
+}
 
 describe('storageKey', () => {
   it('keeps the views of two Date ids apart', async () => {
@@ -42,5 +51,25 @@ describe('storageKey', () => {
     expect(storageKey(new UuidValueObject(uuid))).toBe(`string:${uuid}`);
     expect(storageKey({ b: 2, a: ['x'] })).toBe('object:[["a",["x"]],["b",2]]');
     expect(storageKey({ b: 2, a: ['x'] })).toBe(storageKey({ a: ['x'], b: 2 }));
+    expect(storageKey([2, 1])).toBe('object:[["0",2],["1",1]]');
+  });
+
+  it.each<[string, ValueObjectPrimitives, ValueObjectPrimitives]>([
+    ['nested keys in another order', { a: { b: 1, c: [{ d: 1, e: null }] } }, { a: { c: [{ e: null, d: 1 }], b: 1 } }],
+    ['0 and -0', { a: 0 }, { a: -0 }],
+  ])('gives one key to equal ids: %s', (_label, a, b) => {
+    expect(new Id(a).equals(new Id(b))).toBe(true);
+    expect(storageKey(new Id(a))).toBe(storageKey(new Id(b)));
+  });
+
+  it.each<[string, ValueObjectPrimitives, ValueObjectPrimitives]>([
+    ['a number and a text', { a: 1 }, { a: '1' }],
+    ['null and a text', { a: null }, { a: 'null' }],
+    ['nested lists in another order', { a: [1, 2] }, { a: [2, 1] }],
+    ['a list and a record', { a: [1] }, { a: { 0: 1 } }],
+    ['null and the text null, as scalars', null, 'null'],
+  ])('gives different keys to different ids: %s', (_label, a, b) => {
+    expect(new Id(a).equals(new Id(b))).toBe(false);
+    expect(storageKey(new Id(a))).not.toBe(storageKey(new Id(b)));
   });
 });

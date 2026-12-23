@@ -72,8 +72,9 @@ class ShortName extends ValueObject<string> {
 ## Equality
 
 `ValueObject.equals` is false for `null`, `undefined` or another class. Otherwise it compares `toPrimitives()`:
-directly for a scalar, element by element for an array and key by key for a flat record. `0` equals `-0`, which
-becomes `0` in JSON, and `NaN` equals `NaN`. `toPrimitives()` can't return nested structures, which is why `JsonValueObject` returns a string.
+directly for a scalar or `null`, element by element for an array and key by key for a record, at any depth. `0` equals
+`-0`, which becomes `0` in JSON, and `NaN` equals `NaN`. So a composite can have an optional field (`string | null`) and
+contain other composites or lists of them. `JsonValueObject` returns a string.
 
 `equals` tells classes apart at runtime, but the compiler does not: two subclasses with the same members are the same
 type. Give each id class a brand, `protected declare readonly brand: 'OrderId';`, so that passing a `UserId` where

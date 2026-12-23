@@ -1,28 +1,36 @@
 type Scalar = string | number | boolean;
 
 /**
- * What `toPrimitives()` may return: a scalar, a readonly array of scalars, or a flat record of scalars for
- * composite value objects. Declare composite primitives with a `type` alias; an `interface` has no index
- * signature and is rejected.
+ * What `toPrimitives()` may return: a scalar, `null`, or an array or record of any of these, at any depth.
+ * Declare composite primitives with a `type` alias; an `interface` has no index signature and is rejected.
  */
-export type ValueObjectPrimitives = Scalar | readonly Scalar[] | { readonly [key: string]: Scalar };
+export type ValueObjectPrimitives =
+  | Scalar
+  | null
+  | readonly ValueObjectPrimitives[]
+  | { readonly [key: string]: ValueObjectPrimitives };
 
-const isScalarArray = (primitives: ValueObjectPrimitives): primitives is readonly Scalar[] =>
+const isArray = (primitives: ValueObjectPrimitives): primitives is readonly ValueObjectPrimitives[] =>
   Array.isArray(primitives);
 
-const isRecord = (primitives: ValueObjectPrimitives): primitives is { readonly [key: string]: Scalar } =>
-  typeof primitives === 'object' && !Array.isArray(primitives);
-
-/** `0` equals `-0`, which JSON writes as `0`, and `NaN` equals `NaN`. */
-const scalarsEqual = (a: unknown, b: unknown): boolean => a === b || Object.is(a, b);
+const isRecord = (
+  primitives: ValueObjectPrimitives,
+): primitives is { readonly [key: string]: ValueObjectPrimitives } =>
+  typeof primitives === 'object' && primitives !== null && !Array.isArray(primitives);
 
 const primitivesEqual = (a: ValueObjectPrimitives, b: ValueObjectPrimitives): boolean => {
-  if (isScalarArray(a) && isScalarArray(b)) {
-    return a.length === b.length && a.every((value, index) => scalarsEqual(value, b[index]));
+  if (isArray(a) && isArray(b)) {
+    return a.length === b.length && a.every((value, index) => primitivesEqual(value, b[index]!));
   }
-  if (!isRecord(a) || !isRecord(b)) return scalarsEqual(a, b);
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => key in b && scalarsEqual(a[key], b[key]));
+  if (isRecord(a) && isRecord(b)) {
+    const keys = Object.keys(a);
+    return (
+      keys.length === Object.keys(b).length &&
+      keys.every((key) => Object.hasOwn(b, key) && primitivesEqual(a[key]!, b[key]!))
+    );
+  }
+  // `0` equals `-0`, which JSON writes as `0`, and `NaN` equals `NaN`.
+  return a === b || Object.is(a, b);
 };
 
 /** Copies dates, arrays and plain objects at any depth. Anything else, such as a `RegExp` or a function, is kept. */
@@ -68,7 +76,7 @@ export abstract class ValueObject<TValue, TOptions = undefined> {
 
   abstract toPrimitives(): ValueObjectPrimitives;
 
-  /** Same class and equal primitives (field by field for composite ones). Null-safe. */
+  /** Same class and equal primitives (field by field for composite ones, at any depth). Null-safe. */
   equals(other: ValueObject<unknown, unknown> | null | undefined): boolean {
     if (other === null || other === undefined) return false;
     if (other.constructor !== this.constructor) return false;
