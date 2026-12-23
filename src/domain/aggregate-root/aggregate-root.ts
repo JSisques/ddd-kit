@@ -19,7 +19,7 @@ export abstract class AggregateRoot<TId extends ValueObject<unknown, unknown>> e
   /**
    * Sets the version. Additive surface for the event-sourced hierarchy, which advances the version
    * when it records an event and rebuilds it when it rehydrates a history. Repositories go through
-   * `restoreVersion`.
+   * `AggregateRoot.restoreVersion`.
    */
   protected setVersion(version: number): void {
     // `version` is a readonly constructor property; this protected member is the one sanctioned
@@ -28,12 +28,13 @@ export abstract class AggregateRoot<TId extends ValueObject<unknown, unknown>> e
   }
 
   /**
-   * Tells the aggregate the version the store has for it. Only repositories call it: after storing a
+   * Tells an aggregate the version the store has for it. Only repositories call it: after storing a
    * state-stored aggregate, so the same instance can be saved again, and after restoring a snapshot,
-   * before the later events are replayed.
+   * before the later events are replayed. It is static so that an aggregate offers its application
+   * code no way to change the version.
    */
-  restoreVersion(version: number): void {
-    this.setVersion(version);
+  static restoreVersion(aggregate: AggregateRoot<ValueObject<unknown, unknown>>, version: number): void {
+    aggregate.setVersion(version);
   }
 
   protected record(event: DomainEvent): void {
