@@ -24,7 +24,8 @@ interface IOutboxRecord {
  * {@link InMemoryUnitOfWork.registerChange}, so the entry commits atomically with the unit of work
  * and is discarded when the work throws — an entry from a rolled-back unit is never published.
  * Appending outside an active unit of work throws `UnitOfWorkNotActiveException`, exactly like the
- * unit of work's own change registration. The real outbox adapter ships with the event store.
+ * unit of work's own change registration. `appendedAt` comes from the clock, the system one by default.
+ * The real outbox adapter ships with the event store.
  */
 export class InMemoryOutbox implements IOutbox {
   private readonly records: IOutboxRecord[] = [];
