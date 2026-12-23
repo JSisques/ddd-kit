@@ -30,6 +30,24 @@ describe('VectorValueObject', () => {
     expect(new VectorValueObject([...components]).magnitude()).toBe(expected);
   });
 
+  it.each([
+    [[2, 10, 11], [0, 0, 0], 15],
+    [[1e200, 0], [0, 0], 1e200],
+    [[1e-200, 0], [0, 0], 1e-200],
+    [[1e200, 1], [1e200, 1], 0],
+    [[1e308, 0], [-1e308, 0], Infinity],
+  ] as const)('computes the distance between %j and %j', (a, b, expected) => {
+    const distance = new VectorValueObject([...a]).euclideanDistance(new VectorValueObject([...b]));
+
+    expect(distance).toBe(expected);
+  });
+
+  it('adds up large differences in several components', () => {
+    const distance = new VectorValueObject([3e200, 0]).euclideanDistance(new VectorValueObject([0, 4e200]));
+
+    expect(distance / 5e200).toBeCloseTo(1, 14);
+  });
+
   it('preserves exact normalization of an ordinary vector', () => {
     expect(new VectorValueObject([7, 24]).normalize().value).toEqual([0.28, 0.96]);
   });
