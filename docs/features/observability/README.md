@@ -47,10 +47,10 @@ flowchart TB
 
 | Component | Responsibility | Code |
 |---|---|---|
-| `ILogger` | Port: `log(level, message, fields?)` with levels `info`, `warn` and `error`. The contract says it never throws | `src/application/observability/logger.ts:ILogger` |
+| `ILogger` | Port: `log(level, message, fields?)` with levels `debug`, `info`, `warn` and `error`. The contract says it never throws | `src/application/observability/logger.ts:ILogger` |
 | `IMetrics` | Port: `increment` a counter, `observe` a value, both with string tags. The contract says it never throws | `src/application/observability/metrics.ts:IMetrics` |
 | `ObservabilityBusMiddleware` | Records one log entry, one count and one duration per bus operation | `src/infrastructure/observability/observability-bus-middleware.ts:ObservabilityBusMiddleware` |
-| `ConsoleLogger` | Writes `level message {fields as JSON}` to `console.log`, `console.warn` or `console.error`. It never throws: an `Error` is written with its name, message, stack and own fields, a bigint as text and a circular reference as `[Circular]`. Fields that still cannot be read become `[unserializable fields]` | `src/infrastructure/observability/console-logger.ts:ConsoleLogger` |
+| `ConsoleLogger` | Writes `level message {fields as JSON}` to the `console` method of its level (`console.log` for `info`). It never throws: an `Error` is written with its name, message, stack and own fields, a bigint as text and a circular reference as `[Circular]`. Fields that still cannot be read become `[unserializable fields]` | `src/infrastructure/observability/console-logger.ts:ConsoleLogger` |
 | `InMemoryMetrics` | Keeps counters and observations in memory, read back with `counters()` and `observations()` | `src/infrastructure/observability/in-memory-metrics.ts:InMemoryMetrics` |
 
 ## What the middleware records

@@ -26,6 +26,17 @@ describe('ConsoleLogger', () => {
     expect(spy.mock.calls[0]).toEqual(['info PlaceOrder success {"correlationId":"corr-1","outcome":"success"}']);
   });
 
+  it('writes a debug entry to console.debug only', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+    new ConsoleLogger().log('debug', 'cache miss', { key: 'plant-1' });
+
+    expect(log).not.toHaveBeenCalled();
+    expect(debug).toHaveBeenCalledTimes(1);
+    expect(debug.mock.calls[0]).toEqual(['debug cache miss {"key":"plant-1"}']);
+  });
+
   it('writes a warn entry to console.warn only', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

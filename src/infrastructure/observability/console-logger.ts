@@ -39,6 +39,7 @@ export class ConsoleLogger implements ILogger {
     const line = `${level} ${message}${suffix}`;
     if (level === 'error') console.error(line);
     else if (level === 'warn') console.warn(line);
+    else if (level === 'debug') console.debug(line);
     else console.log(line);
   }
 }

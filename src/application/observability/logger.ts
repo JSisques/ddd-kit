@@ -4,7 +4,7 @@
  * winston, pino or any other logger without the kit depending on it: the console logger ships with
  * the kit, and a real logger is another adapter of the application.
  */
-export type LogLevel = 'info' | 'warn' | 'error';
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export interface ILogger {
   /**
