@@ -6,8 +6,9 @@ import type { IExecutionContextStore } from '../../application/execution-context
 /**
  * Store that carries the handled message with `AsyncLocalStorage`: every run, including
  * interleaved concurrent ones, keeps its own message, so a dispatch never misattributes another
- * one. Node-only (`node:async_hooks`); runtimes without it keep the portable default store.
- * Enable it once at the composition root:
+ * one. The default store already works this way where `process.getBuiltinModule` exists, as in the
+ * supported Node versions. Configure this one on a runtime that has `node:async_hooks` but not that
+ * function, once, at the composition root:
  * `configureExecutionContextStore(new AsyncLocalStorageExecutionContextStore())`.
  */
 export class AsyncLocalStorageExecutionContextStore implements IExecutionContextStore {

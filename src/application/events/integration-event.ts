@@ -1,6 +1,6 @@
 import { generateUuidV7 } from '../../domain/value-objects/uuid/generate-uuid-v7.js';
 import type { IHandledMessage } from '../execution-context/execution-context.js';
-import { currentHandledMessage } from '../execution-context/execution-context-store.js';
+import { inheritedExecutionContext } from '../execution-context/execution-context-store.js';
 import { DEFAULT_INTEGRATION_EVENT_VERSION } from './default-integration-event-version.constants.js';
 
 /**
@@ -76,8 +76,8 @@ export function generateIntegrationEvent<TPayload>(input: IIntegrationEventInput
   if (typeof eventId !== 'string' || !UUID_PATTERN.test(eventId)) {
     throw new TypeError('generateIntegrationEvent: eventId must be a well-formed UUID');
   }
-  const handled = currentHandledMessage();
-  const correlationId = input.correlationId ?? handled?.context.correlationId ?? generateUuidV7();
+  const inherited = inheritedExecutionContext();
+  const correlationId = input.correlationId ?? inherited?.correlationId ?? generateUuidV7();
   if (typeof correlationId !== 'string' || correlationId.trim() === '') {
     throw new TypeError('generateIntegrationEvent: correlationId must be a non-empty string');
   }
@@ -87,8 +87,8 @@ export function generateIntegrationEvent<TPayload>(input: IIntegrationEventInput
     version: input.version ?? DEFAULT_INTEGRATION_EVENT_VERSION,
     occurredAt: new Date(input.occurredAt.getTime()),
     correlationId,
-    causationId: input.causationId === undefined ? (handled?.messageId ?? null) : input.causationId,
-    tenantId: input.tenantId === undefined ? (handled?.context.tenantId ?? null) : input.tenantId,
+    causationId: input.causationId === undefined ? (inherited?.causationId ?? null) : input.causationId,
+    tenantId: input.tenantId === undefined ? (inherited?.tenantId ?? null) : input.tenantId,
     payload: input.payload,
   };
 }
