@@ -1,5 +1,5 @@
 import { ApplicationException } from '../../application/exceptions/application.exception.js';
-import { assertTimerDelay } from './assert-timer-delay.js';
+import { assertTimerDelay } from '../../application/clock/assert-timer-delay.js';
 
 /** Options that configure a {@link Timeout}. */
 export interface ITimeoutOptions {

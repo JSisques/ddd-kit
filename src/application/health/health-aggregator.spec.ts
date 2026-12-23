@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { IHealthIndicator, IHealthResult } from './health.js';
 import { HealthAggregator } from './health-aggregator.js';
@@ -19,6 +19,10 @@ class FixedIndicator implements IHealthIndicator {
 }
 
 describe('HealthAggregator', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('combines all-healthy indicators into an overall healthy report, keeping every result and its details', async () => {
     const aggregator = new HealthAggregator([
       new FixedIndicator('database', { status: 'healthy', details: { latencyMs: 3 } }),
@@ -100,4 +104,43 @@ describe('HealthAggregator', () => {
       expect(report.errors).toEqual({ queue: new TypeError('HealthAggregator: "queue" did not return a health result') });
     },
   );
+
+  it.each([
+    [undefined, 5_000],
+    [{ timeoutMs: 200 }, 200],
+  ])('with options %j reports as unhealthy an indicator that has not settled after %i ms, and keeps the others', async (options, limit) => {
+    vi.useFakeTimers();
+    const hanging: IHealthIndicator = { name: 'queue', check: () => new Promise(() => {}) };
+    const aggregator = new HealthAggregator([hanging, new FixedIndicator('database', { status: 'healthy' })], options);
+    const settled = vi.fn();
+
+    const pending = aggregator.check().finally(settled);
+    await vi.advanceTimersByTimeAsync(limit - 1);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(pending).resolves.toEqual({
+      status: 'unhealthy',
+      indicators: { queue: { status: 'unhealthy' }, database: { status: 'healthy' } },
+      errors: { queue: new Error(`HealthAggregator: "queue" did not answer within ${limit} ms`) },
+    });
+  });
+
+  it('leaves no timer behind once every indicator settles', async () => {
+    vi.useFakeTimers();
+    const throwing: IHealthIndicator = {
+      name: 'broken',
+      check: () => {
+        throw new Error('synchronous failure');
+      },
+    };
+
+    await new HealthAggregator([throwing, new FixedIndicator('database', { status: 'healthy' })]).check();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([0, -1, Number.NaN, 2 ** 31])('rejects a timeoutMs of %d when it is built', (timeoutMs) => {
+    expect(() => new HealthAggregator([], { timeoutMs })).toThrow('HealthAggregator requires timeoutMs to be');
+  });
 });

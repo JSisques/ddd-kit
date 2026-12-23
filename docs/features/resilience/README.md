@@ -92,8 +92,10 @@ with that signal's reason; if it was already aborted, the work does not run.
   `errors`, keyed by indicator name, so the server can log it. The same goes for a check that resolves something
   other than a health result, such as `undefined`; its error is a `TypeError`.
 - Results are keyed by `name`, so the constructor of `HealthAggregator` throws if two indicators share one.
-- The aggregator puts no time limit on a check, so a check that never settles blocks the report. Wrap it in a
-  `Timeout` inside the indicator.
+- Each check has 5 seconds to answer, or the `timeoutMs` given to `new HealthAggregator(indicators, { timeoutMs })`.
+  After that the indicator is `unhealthy`, with an error in `errors`, and the report does not wait for it. The check
+  is not cancelled: to release its resources, use a `Timeout` inside the indicator. Set a limit below the timeout of
+  the probe (1 second by default in Kubernetes), or the probe gives up before the report is ready.
 - Both responses answer 200 when healthy and 503 when unhealthy. Liveness sends the status only. Readiness also
   sends the `status` and `details` of every indicator, and nothing else of the report: a thrown error never
   reaches the body. The `details` an indicator returns on purpose are sent as they are.
