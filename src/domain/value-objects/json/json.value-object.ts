@@ -141,10 +141,15 @@ export class JsonValueObject extends ValueObject<Readonly<Record<string, unknown
   }
 
   /**
-   * Compact JSON string, so the inherited `equals()` reproduces nestjs-kit's JSON.stringify-based equality.
+   * Compact JSON string with the keys sorted at every depth, so the inherited `equals()` ignores their order,
+   * as JSON does. nestjs-kit compared them in order. `toString()` keeps the order of the value.
    */
   toPrimitives(): string {
-    return JSON.stringify(this._value);
+    return JSON.stringify(this._value, (_key, value: unknown) =>
+      typeof value === 'object' && value !== null && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+        : value,
+    );
   }
 
   private static processValue(value: Record<string, unknown> | string | undefined): Record<string, unknown> {

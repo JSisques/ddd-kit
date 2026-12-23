@@ -76,7 +76,7 @@ without options.
 |---|---|---|---|---|
 | `ColorValueObject` | trim, lowercase | `#rgb`, `#rrggbb`, `rgb(r,g,b)` with integers from 0 to 255, `hsl(h,s%,l%)` with integers up to 360 and 100, or one of 14 named colors | the string | `INVALID_COLOR` |
 | `HexValueObject` | lowercase (no trim) | One or more hex digits, without `#` or `0x` | the string | `INVALID_HEX` |
-| `JsonValueObject` | parses a string; `undefined` or `null` becomes `{}` | A JSON object, not an array or primitive, that passes the options below. Every value in it must be a string, finite number, boolean, `null`, array or plain object: `undefined`, `NaN`, a `Date`, a class instance or a circular reference is rejected. Copied on the way in and frozen at every level | compact JSON string | `INVALID_JSON` |
+| `JsonValueObject` | parses a string; `undefined` or `null` becomes `{}` | A JSON object, not an array or primitive, that passes the options below. Every value in it must be a string, finite number, boolean, `null`, array or plain object: `undefined`, `NaN`, a `Date`, a class instance or a circular reference is rejected. Copied on the way in and frozen at every level | compact JSON string, keys sorted | `INVALID_JSON` |
 
 `ColorValueObject.toHex()`, `toRgb()` and `toHsl()` return named colors unchanged.
 `HexValueObject.toNumber()` parses base 16 and throws `INVALID_HEX` above `Number.MAX_SAFE_INTEGER`;
@@ -96,7 +96,8 @@ without options.
 An own `__proto__` key, as `JSON.parse` creates, stays a normal key and never changes a prototype.
 
 Its methods that derive a new object (`merge`, `pick`, `omit`, `transform`, `filter`, `setNested`, `clone`) keep
-the options and validate again, so they can throw. Equality compares the JSON string, so key order matters.
+the options and validate again, so they can throw. Equality ignores the order of the keys, but not the order
+of the items of an array. `toString()` keeps the order of the keys.
 
 ## Open questions
 

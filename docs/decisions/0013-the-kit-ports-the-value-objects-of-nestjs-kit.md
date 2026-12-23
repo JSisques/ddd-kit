@@ -21,5 +21,6 @@ The kit had six base value objects; `sisques-labs/nestjs-kit` has these besides.
 
 ## Consequences
 
+- One rule departs from nestjs-kit after the port: `JsonValueObject` compares without regard to the order of the keys, and `toPrimitives()` returns them sorted. nestjs-kit compared the text, so a value reloaded from a store that reorders keys, such as Postgres `jsonb`, was different from the original ([#288](https://github.com/JSisques/ddd-kit/issues/288)).
 - Each value object comes from nestjs-kit's rules, with no NestJS or class-validator dependency.
 - The kit registers the HTTP status of each new exception code, as it does for the existing ones ([ADR-0006](0006-http-status-comes-from-a-per-context-registry.md)).
