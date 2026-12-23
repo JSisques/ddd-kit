@@ -33,7 +33,7 @@ type DimensionsValue = {
 export class DimensionsValueObject extends ValueObject<DimensionsValue, IDimensionsValueObjectOptions> {
   constructor(dimensions: IDimensionsInput, options: IDimensionsValueObjectOptions = {}) {
     // The cast never escapes: validate() runs inside super() and rejects units outside LENGTH_UNITS.
-    super({ ...dimensions, unit: dimensions.unit as LengthUnit }, options);
+    super(Object.freeze({ ...dimensions, unit: dimensions.unit as LengthUnit }), options);
   }
 
   get length(): number {

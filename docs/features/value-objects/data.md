@@ -58,7 +58,7 @@ Length units are `MILLIMETER`, `CENTIMETER`, `METER`, `INCH` and `FOOT`, case-se
 | Value object | Input and options | Accepts | `toPrimitives()` | Code |
 |---|---|---|---|---|
 | `NumericRangeValueObject` | `{ min, max }` | Finite numbers, `min <= max`. Copied on the way in and frozen | `{ min, max }` | `INVALID_NUMERIC_RANGE` |
-| `DimensionsValueObject` | `{ length, width, height, unit }`; `min?`, `max?`, `allowDecimals?`, `precision?` | A length unit and three finite numbers above 0, within `min`/`max`; integers if `allowDecimals` is `false`; at most `precision` decimals. The options themselves are not validated | `{ length, width, height, unit }` | `INVALID_DIMENSIONS` |
+| `DimensionsValueObject` | `{ length, width, height, unit }`; `min?`, `max?`, `allowDecimals?`, `precision?` | A length unit and three finite numbers above 0, within `min`/`max`; integers if `allowDecimals` is `false`; at most `precision` decimals. Copied on the way in and frozen. The options themselves are not validated | `{ length, width, height, unit }` | `INVALID_DIMENSIONS` |
 | `LengthUnitValueObject` | a string | A length unit | the unit | `INVALID_LENGTH_UNIT` |
 | `VectorValueObject` | `number[]`; `dimensions?` | A non-empty array of finite numbers, of length `dimensions` if set. Copied on the way in and out | array of numbers | `INVALID_VECTOR` |
 
