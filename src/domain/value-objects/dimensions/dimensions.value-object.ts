@@ -36,6 +36,7 @@ const decimalPlaces = (value: number): number => {
  * 3D dimensions with a length unit, ported from nestjs-kit: every dimension must be present, finite and
  * greater than 0, within `min`/`max`, integer when `allowDecimals` is false and limited to `precision`
  * decimal places. An unknown unit fails as `InvalidDimensionsException`, never as `InvalidLengthUnitException`.
+ * Bad options throw it too: `min` and `max` must be finite and in order, and `precision` a non-negative integer.
  */
 export class DimensionsValueObject extends ValueObject<DimensionsValue, IDimensionsValueObjectOptions> {
   constructor(dimensions: IDimensionsInput, options: IDimensionsValueObjectOptions = {}) {
@@ -95,6 +96,7 @@ export class DimensionsValueObject extends ValueObject<DimensionsValue, IDimensi
   }
 
   protected validate(): void {
+    this.validateOptions();
     const { length, width, height, unit } = this._value;
     if (length === null || length === undefined) throw new InvalidDimensionsException('Length is required');
     if (width === null || width === undefined) throw new InvalidDimensionsException('Width is required');
@@ -106,6 +108,19 @@ export class DimensionsValueObject extends ValueObject<DimensionsValue, IDimensi
     this.validateDimension(length, 'length');
     this.validateDimension(width, 'width');
     this.validateDimension(height, 'height');
+  }
+
+  private validateOptions(): void {
+    const { min, max, precision } = this.options;
+    if ((min !== undefined && !Number.isFinite(min)) || (max !== undefined && !Number.isFinite(max))) {
+      throw new InvalidDimensionsException('min and max must be finite numbers');
+    }
+    if (min !== undefined && max !== undefined && min > max) {
+      throw new InvalidDimensionsException('min cannot be greater than max');
+    }
+    if (precision !== undefined && (!Number.isInteger(precision) || precision < 0)) {
+      throw new InvalidDimensionsException('precision must be a non-negative integer');
+    }
   }
 
   private validateDimension(value: number, dimensionName: string): void {
