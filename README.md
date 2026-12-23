@@ -6,7 +6,7 @@ Framework-free DDD building blocks for TypeScript: aggregate root with domain ev
 
 The kit defines how to work: the contracts, base classes and conventions of every layer, with the framework-free logic of patterns such as event sourcing and the outbox, and in-memory adapters for tests and prototypes. Real adapters (databases, brokers, frameworks) belong to each application ([ADR-0010](docs/decisions/0010-the-kit-defines-how-to-work.md)).
 
-> Work in progress. This page describes `main`, where every layer is built. npm still has `0.1.0`, with an early version of the `domain` layer only; the rest ships in `0.2.0`, with breaking changes. What is pending is in the [roadmap](ROADMAP.md), the decisions are in the [ADRs](docs/decisions/README.md), and each feature is explained in the [documentation](docs/README.md).
+What is pending is in the [roadmap](ROADMAP.md), the decisions are in the [ADRs](docs/decisions/README.md), and each feature is explained in the [documentation](docs/README.md). To upgrade from `0.1.0`, read the breaking changes in the [release notes of `0.2.0`](https://github.com/JSisques/ddd-kit/releases/tag/v0.2.0).
 
 ## Domain
 
