@@ -16,7 +16,10 @@ describe('PhoneCodeValueObject', () => {
     ['a code between separators', ' (+34) ', '+34'],
     ['the shortest valid code, +1', '+1', '+1'],
     ['a code with no +, normalized', '1', '+1'],
-    ['the longest code in the allowlist', '+998', '+998'],
+    ['a three-digit code', '+998', '+998'],
+    ['the code of South Sudan', '+211', '+211'],
+    ['the code of American Samoa', '+1684', '+1684'],
+    ['a formatted code of a +1 territory', '+1 (242)', '+1242'],
   ])('accepts %s', (_label, value, expected) => {
     expect(new PhoneCodeValueObject(value).value).toBe(expected);
   });
@@ -31,6 +34,7 @@ describe('PhoneCodeValueObject', () => {
     ['a code longer than 5 characters', '+12345'],
     ['a code not in the common list', '+999'],
     ['a four-digit code, which no country uses', '+1234'],
+    ['the old code of American Samoa', '+684'],
   ])('rejects %s', (_label, value) => {
     expect(() => new PhoneCodeValueObject(value)).toThrow(InvalidPhoneCodeException);
   });

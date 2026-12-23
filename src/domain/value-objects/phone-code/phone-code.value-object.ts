@@ -8,11 +8,39 @@ import { InvalidPhoneCodeException } from './invalid-phone-code.exception.js';
 export class PhoneCodeValueObject extends ValueObject<string> {
   private static readonly PHONE_CODE_PATTERN = /^\+[1-9]\d{0,3}$/;
   private static readonly MIN_LENGTH = 2; // Minimum: +1
-  private static readonly MAX_LENGTH = 5; // Maximum: +1234
+  private static readonly MAX_LENGTH = 5; // Maximum: +1242
 
-  // Common phone codes for validation, verbatim from the reference.
+  // The country codes of ITU-T E.164. '+1' covers the United States and Canada; every other country and
+  // territory of the North American Numbering Plan has its own '+1XXX' codes, one per area code.
   private static readonly COMMON_PHONE_CODES = new Set([
     '+1',
+    '+1242',
+    '+1246',
+    '+1264',
+    '+1268',
+    '+1284',
+    '+1340',
+    '+1345',
+    '+1441',
+    '+1473',
+    '+1649',
+    '+1658',
+    '+1664',
+    '+1670',
+    '+1671',
+    '+1684',
+    '+1721',
+    '+1758',
+    '+1767',
+    '+1784',
+    '+1787',
+    '+1809',
+    '+1829',
+    '+1849',
+    '+1868',
+    '+1869',
+    '+1876',
+    '+1939',
     '+7',
     '+20',
     '+27',
@@ -58,6 +86,7 @@ export class PhoneCodeValueObject extends ValueObject<string> {
     '+94',
     '+95',
     '+98',
+    '+211',
     '+212',
     '+213',
     '+216',
@@ -179,7 +208,6 @@ export class PhoneCodeValueObject extends ValueObject<string> {
     '+681',
     '+682',
     '+683',
-    '+684',
     '+685',
     '+686',
     '+687',
