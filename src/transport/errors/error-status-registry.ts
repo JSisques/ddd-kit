@@ -1,3 +1,4 @@
+import { MessageInProgressException } from '../../application/messages/message-in-progress.exception.js';
 import { InvalidFilterFieldException } from '../../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { InvalidBooleanException } from '../../domain/value-objects/boolean/invalid-boolean.exception.js';
@@ -61,6 +62,7 @@ const KIT_STATUSES: Readonly<Record<string, number>> = {
   [UnauthenticatedException.CODE]: 401,
   [ForbiddenException.CODE]: 403,
   [VersionConflictException.CODE]: 409,
+  [MessageInProgressException.CODE]: 409,
   // The codes of CircuitOpenException and TimeoutException, which live in infrastructure: transport cannot
   // import it, so tests/contracts/resilience-statuses.spec.ts keeps them in step.
   CIRCUIT_OPEN: 503,
