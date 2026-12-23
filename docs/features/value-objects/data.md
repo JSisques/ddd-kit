@@ -33,7 +33,7 @@ Each takes one string and returns the normalized string. Input of any other type
 
 | Value object | Normalization | Accepts | Code |
 |---|---|---|---|
-| `EmailValueObject` | lowercase, trim | A practical RFC 5322 pattern; at most 254 characters, local part at most 64 | `INVALID_EMAIL` |
+| `EmailValueObject` | lowercase, trim | A practical RFC 5322 pattern; at most 254 characters, local part at most 64. No dot at the start or the end of the local part, nor two in a row. The domain needs no dot (`root@localhost`) | `INVALID_EMAIL` |
 | `UrlValueObject` | trim | An absolute `http://` or `https://` URL that `new URL()` accepts, without whitespace. Stored as written ([ADR-0027](../../decisions/0027-a-url-value-object-holds-a-valid-http-url.md)) | `INVALID_URL` |
 | `SlugValueObject` | trim | Lowercase letters and digits joined by single hyphens; at most 100 characters | `INVALID_SLUG` |
 | `LocaleValueObject` | trim, language lowercase, region uppercase | Two-letter language with an optional two-letter or three-digit region (`en`, `en-US`, `es-419`), both named by the runtime's `Intl`. This includes `ZZ` ("Unknown Region") | `INVALID_LOCALE` |
