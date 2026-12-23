@@ -68,4 +68,52 @@ describe('ConsoleLogger', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy.mock.calls[0]).toEqual(['info plain message']);
   });
+
+  /** The fields of the single entry written to `console.log`, as text. */
+  function loggedFields(fields: Readonly<Record<string, unknown>>): string {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    new ConsoleLogger().log('info', 'entry', fields);
+    expect(spy).toHaveBeenCalledTimes(1);
+    return String(spy.mock.calls[0]?.[0]).slice('info entry '.length);
+  }
+
+  it('writes an error with its name, message, stack and own fields, at any depth', () => {
+    const error = Object.assign(new TypeError('boom'), { code: 'E_BOOM' });
+
+    expect(JSON.parse(loggedFields({ error, nested: [{ error }] }))).toEqual({
+      error: { name: 'TypeError', message: 'boom', stack: error.stack, code: 'E_BOOM' },
+      nested: [{ error: { name: 'TypeError', message: 'boom', stack: error.stack, code: 'E_BOOM' } }],
+    });
+  });
+
+  it('writes a bigint as its decimal text', () => {
+    expect(loggedFields({ total: 12345678901234567890n })).toBe('{"total":"12345678901234567890"}');
+  });
+
+  it('writes [Circular] for a reference to an object that contains it, and repeated siblings in full', () => {
+    const sibling = { id: 1 };
+    const parent: Record<string, unknown> = { first: sibling, second: sibling };
+    parent['self'] = parent;
+    const error = Object.assign(new Error('boom'), { parent });
+    parent['error'] = error;
+
+    expect(JSON.parse(loggedFields({ parent }))).toEqual({
+      parent: {
+        first: { id: 1 },
+        second: { id: 1 },
+        self: '[Circular]',
+        error: { name: 'Error', message: 'boom', stack: error.stack, parent: '[Circular]' },
+      },
+    });
+  });
+
+  it('writes the message when the fields cannot be read', () => {
+    const fields = {
+      get broken(): string {
+        throw new Error('getter failed');
+      },
+    };
+
+    expect(loggedFields(fields)).toBe('[unserializable fields]');
+  });
 });
