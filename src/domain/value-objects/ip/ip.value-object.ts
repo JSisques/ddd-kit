@@ -1,3 +1,4 @@
+import { textOrEmpty } from '../text-or-empty.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidIpException } from './invalid-ip.exception.js';
 
@@ -12,8 +13,8 @@ export class IpValueObject extends ValueObject<string> {
   private static readonly IPV6_GROUPS = 8;
 
   constructor(value: string) {
-    // Nullish input coerces to '' so validation fails with the empty error instead of a TypeError.
-    super(IpValueObject.normalize((value ?? '').trim()));
+    // Input that is not a string becomes '' so validation fails with the empty error instead of a TypeError.
+    super(IpValueObject.normalize(textOrEmpty(value).trim()));
   }
 
   get value(): string {

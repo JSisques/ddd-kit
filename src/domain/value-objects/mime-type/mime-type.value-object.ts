@@ -1,3 +1,4 @@
+import { textOrEmpty } from '../text-or-empty.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidMimeTypeException } from './invalid-mime-type.exception.js';
 
@@ -7,8 +8,8 @@ export class MimeTypeValueObject extends ValueObject<string> {
   private static readonly MIME_TYPE_PATTERN = /^[a-zA-Z0-9][\w!#$&\-^.+]*\/[a-zA-Z0-9][\w!#$&\-^.+]*$/;
 
   constructor(value: string) {
-    // Nullish input coerces to '' so validation fails with the empty-mime-type error instead of a TypeError.
-    super((value ?? '').trim().toLowerCase());
+    // Input that is not a string becomes '' so validation fails with the empty-mime-type error instead of a TypeError.
+    super(textOrEmpty(value).trim().toLowerCase());
   }
 
   get value(): string {

@@ -1,3 +1,4 @@
+import { textOrEmpty } from '../text-or-empty.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidHexException } from './invalid-hex.exception.js';
 
@@ -6,8 +7,8 @@ export class HexValueObject extends ValueObject<string> {
   private static readonly HEX_PATTERN = /^[0-9a-fA-F]+$/;
 
   constructor(value: string) {
-    // Nullish input coerces to '' so validation fails with the empty-hex error instead of a TypeError.
-    super((value ?? '').toLowerCase());
+    // Input that is not a string becomes '' so validation fails with the empty-hex error instead of a TypeError.
+    super(textOrEmpty(value).toLowerCase());
   }
 
   get value(): string {

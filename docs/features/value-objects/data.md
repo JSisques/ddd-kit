@@ -28,7 +28,8 @@ Input is stored as given.
 
 ## Web and file value objects
 
-Each takes one string and returns the normalized string. `null` and `undefined` fail with the typed exception.
+Each takes one string and returns the normalized string. Input of any other type, `null` and
+`undefined` included, fails with the typed exception.
 
 | Value object | Normalization | Accepts | Code |
 |---|---|---|---|

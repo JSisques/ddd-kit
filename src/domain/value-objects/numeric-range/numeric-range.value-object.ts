@@ -7,7 +7,9 @@ type NumericRangeBounds = { readonly min: number; readonly max: number };
 
 /** A numeric range with inclusive bounds: both must be finite, `min === max` is allowed. Keeps a frozen copy. */
 export class NumericRangeValueObject extends ValueObject<NumericRangeBounds> {
-  constructor({ min, max }: NumericRangeBounds) {
+  constructor(bounds: NumericRangeBounds) {
+    // Input from a boundary without types can be null or undefined; without bounds, validation fails.
+    const { min, max } = (bounds as NumericRangeBounds | null | undefined) ?? { min: NaN, max: NaN };
     super(Object.freeze({ min, max }));
   }
 

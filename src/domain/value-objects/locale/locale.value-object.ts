@@ -1,3 +1,4 @@
+import { textOrEmpty } from '../text-or-empty.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidLocaleException } from './invalid-locale.exception.js';
 
@@ -12,8 +13,8 @@ export class LocaleValueObject extends ValueObject<string> {
   private static readonly MAX_LENGTH = 10;
 
   constructor(value: string) {
-    // Nullish input coerces to '' so validation fails with the length error instead of a TypeError.
-    super(LocaleValueObject.normalize(value ?? ''));
+    // Input that is not a string becomes '' so validation fails with the length error instead of a TypeError.
+    super(LocaleValueObject.normalize(textOrEmpty(value)));
   }
 
   get value(): string {

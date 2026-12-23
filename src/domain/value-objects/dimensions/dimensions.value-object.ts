@@ -41,7 +41,9 @@ const decimalPlaces = (value: number): number => {
 export class DimensionsValueObject extends ValueObject<DimensionsValue, IDimensionsValueObjectOptions> {
   constructor(dimensions: IDimensionsInput, options: IDimensionsValueObjectOptions = {}) {
     // The cast never escapes: validate() runs inside super() and rejects units outside LENGTH_UNITS.
-    super(Object.freeze({ ...dimensions, unit: dimensions.unit as LengthUnit }), options);
+    // Spreading null or undefined gives {}, which fails with the length error instead of a TypeError.
+    const unit = (dimensions as IDimensionsInput | null | undefined)?.unit as LengthUnit;
+    super(Object.freeze({ ...dimensions, unit }), options);
   }
 
   get length(): number {

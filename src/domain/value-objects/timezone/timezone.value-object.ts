@@ -1,3 +1,4 @@
+import { textOrEmpty } from '../text-or-empty.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidTimezoneException } from './invalid-timezone.exception.js';
 
@@ -16,8 +17,8 @@ export class TimezoneValueObject extends ValueObject<string> {
   private static readonly MAX_LENGTH = 50;
 
   constructor(value: string) {
-    // Nullish input coerces to '' so validation fails with the length error instead of a TypeError.
-    super((value ?? '').trim());
+    // Input that is not a string becomes '' so validation fails with the length error instead of a TypeError.
+    super(textOrEmpty(value).trim());
   }
 
   get value(): string {
