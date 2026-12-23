@@ -16,6 +16,7 @@ export * from './messaging/in-memory-inbox.js';
 export * from './messaging/in-memory-message-consumer.js';
 export * from './messaging/in-memory-message-publisher.js';
 export * from './messaging/in-memory-outbox.js';
+export * from './messaging/message-consumer-pipeline.js';
 export * from './messaging/outbox-relay.js';
 export * from './messaging/retry-policy.js';
 export * from './observability/console-logger.js';

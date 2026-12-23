@@ -11,7 +11,7 @@
 | Serializer | An `IMessageSerializer` port with a JSON default, and a registry from `EVENT_NAME` to class to deserialize |
 | Broker | `IMessagePublisher` and `IMessageConsumer` ports with in-memory implementations |
 | Retry | A `RetryPolicy`: exponential backoff with jitter and a maximum of attempts, used by the relay, the consumer and any external call |
-| Dead letter | An `IDeadLetterQueue` port receives the messages that can never be published |
+| Dead letter | An `IDeadLetterQueue` port receives the messages that can never be published, and the events whose handler keeps failing |
 | Outbox | An `IOutbox` port written inside the unit of work, and an `OutboxRelay` that reads pending entries, publishes them and marks them sent. Delivery is at least once |
 | Inbox | An `IInbox` port remembers processed `eventId`s, and an event-bus middleware drops duplicates |
 
@@ -25,5 +25,6 @@
 - The publisher says which failures belong to the message, with `MessageRejectedException`; only those go to the dead letter queue. The relay takes any other failure for an outage: it stops, rejects and leaves the entries pending. A publisher that never uses the exception loses nothing, but a message it cannot publish blocks the ones behind it (decided in issue [#173](https://github.com/JSisques/ddd-kit/issues/173)).
 - `OutboxRelay` requires an `IDeadLetterQueue`: without one, a rejected message would block every entry behind it, or be swallowed (decided in issue [#213](https://github.com/JSisques/ddd-kit/issues/213)).
 - One `relay()` publishes in append order and never overtakes a pending entry. A dead-lettered message is the only gap in that order.
+- `MessageConsumerPipeline` applies the inbox, the retry policy and the dead letter queue, in that order. An event it dead-letters is released in the inbox and not marked as processed, so it can be replayed with the same `eventId` (decided in issue [#196](https://github.com/JSisques/ddd-kit/issues/196)).
 - A domain model can change without breaking consumers, as long as the translator keeps the integration contract.
 - Kafka, RabbitMQ, Avro or a schema registry are adapters of the application.
