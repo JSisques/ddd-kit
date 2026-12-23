@@ -112,13 +112,14 @@ flowchart LR
     relay --> pub["IMessagePublisher"]
     relay -->|rejected message| dlq["IDeadLetterQueue"]
     cons["IMessageConsumer"] --> handler["MessageHandler"]
-    dedupe["DuplicateDropEventBusMiddleware"] --> inbox["IInbox"]
+    cons -->|use| dedupe["DuplicateDropEventBusMiddleware"]
+    dedupe --> inbox["IInbox"]
     ser["IMessageSerializer"] --> reg["EventNameRegistry"]
 ```
 
-The diagram has gaps on purpose: the kit does not connect the translator to the outbox, the publisher to the
-consumer, or the consumer to the duplicate-drop middleware. The application does that wiring, and calls
-`relay()` itself. [Flows](flows.md) shows the behaviour and the failure paths.
+The diagram has gaps on purpose: the kit does not connect the translator to the outbox or the publisher to the
+consumer. The application does that wiring, adds the duplicate-drop middleware with
+`InMemoryMessageConsumer.use`, and calls `relay()` itself. [Flows](flows.md) shows the behaviour and the failure paths.
 
 | Component | Responsibility | Code |
 |---|---|---|
@@ -128,14 +129,14 @@ consumer, or the consumer to the duplicate-drop middleware. The application does
 | `EventNameRegistry` | Maps `EVENT_NAME` to a class and rejects a name reused by another class | `src/application/messages/event-name-registry.ts` |
 | `IMessagePublisher`, `InMemoryMessagePublisher` | Sends an event out; the in-memory one only records it | `src/application/messages/message-publisher.ts`, `src/infrastructure/messaging/in-memory-message-publisher.ts` |
 | `MessageRejectedException` | `MESSAGE_REJECTED`: the publisher throws it when the message itself can never be published, never for an outage | `src/application/messages/message-rejected.exception.ts` |
-| `IMessageConsumer`, `InMemoryMessageConsumer` | One handler per event name; an unknown name is ignored, a handler error propagates, with no retry or dead letter | `src/application/messages/message-consumer.ts`, `src/infrastructure/messaging/in-memory-message-consumer.ts` |
+| `IMessageConsumer`, `InMemoryMessageConsumer` | One handler per event name; an unknown name is ignored, a handler error propagates, with no retry or dead letter. The in-memory one takes middleware with `use`, first added outermost, and runs it only for events that have a handler | `src/application/messages/message-consumer.ts`, `src/infrastructure/messaging/in-memory-message-consumer.ts` |
 | `RetryPolicy` | Exponential backoff with jitter and a maximum of attempts; an optional `shouldRetry(error)` stops at an error not worth retrying. `maxDelayMs` cannot exceed 2147483647, the longest delay a Node.js timer can hold | `src/infrastructure/messaging/retry-policy.ts` |
 | `IDeadLetterQueue`, `InMemoryDeadLetterQueue` | Keeps the event, last error and attempt count of a message that was given up, with an id and the time it was recorded; `remove` takes an entry out | `src/application/messages/dead-letter-queue.ts`, `src/infrastructure/messaging/in-memory-dead-letter-queue.ts` |
 | `IOutbox`, `InMemoryOutbox` | Pending integration events, appended inside a unit of work and visible only after it commits | `src/application/messages/outbox.ts`, `src/infrastructure/messaging/in-memory-outbox.ts` |
 | `OutboxRelay` | Publishes pending entries in order, at least once; an outage stops it and keeps them pending | `src/infrastructure/messaging/outbox-relay.ts` |
 | `IInbox`, `InMemoryInbox` | Claims an id before the work and remembers the processed ones with their values; the in-memory adapter never prunes | `src/application/messages/inbox.ts`, `src/infrastructure/messaging/in-memory-inbox.ts` |
 | `MessageInProgressException` | `MESSAGE_IN_PROGRESS`: a duplicate arrived while the first run is still going | `src/application/messages/message-in-progress.exception.ts` |
-| `DuplicateDropEventBusMiddleware` | Skips an already processed integration event; it takes one `IntegrationEvent`, so `InMemoryEventBus.use` does not accept it despite its name | `src/infrastructure/messaging/duplicate-drop-middleware.ts` |
+| `DuplicateDropEventBusMiddleware` | Skips an already processed integration event; it takes one `IntegrationEvent`, so it goes on `InMemoryMessageConsumer.use`, not on `InMemoryEventBus.use` despite its name | `src/infrastructure/messaging/duplicate-drop-middleware.ts` |
 
 ## Edges: auth, headers and idempotency
 

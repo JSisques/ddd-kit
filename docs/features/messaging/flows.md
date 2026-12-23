@@ -186,13 +186,13 @@ sequenceDiagram
 
 ## Inbox: dropping duplicate events
 
-`DuplicateDropEventBusMiddleware` wraps the handling of one integration event. The application calls its
-`handle(event, next)`; no kit bus or consumer runs it.
+`DuplicateDropEventBusMiddleware` wraps the handling of one integration event. Add it to the consumer with
+`consumer.use(new DuplicateDropEventBusMiddleware(inbox))`; another consumer calls its `handle(event, next)`.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as Application consumer
+    participant C as Consumer
     participant M as DuplicateDropEventBusMiddleware
     participant I as IInbox
     participant H as Handler

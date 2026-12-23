@@ -158,18 +158,15 @@ describe('DuplicateDropEventBusMiddleware', () => {
   it('drops the duplicate on a real consumer delivery path: the registered handler runs once across two deliveries', async () => {
     const inbox = new InMemoryInbox();
     const consumer = new InMemoryMessageConsumer();
-    const middleware = new DuplicateDropEventBusMiddleware(inbox);
+    consumer.use(new DuplicateDropEventBusMiddleware(inbox));
     const event = integrationEvent('ORDER_PLACED');
     const log: string[] = [];
     consumer.register(event.name, async () => {
       log.push('handler');
     });
 
-    const deliver = (): Promise<unknown> =>
-      runWithMiddlewares([middleware], event, () => consumer.deliver(event));
-
-    await deliver();
-    await deliver();
+    await consumer.deliver(event);
+    await consumer.deliver(event);
 
     expect(log).toEqual(['handler']);
     await expect(inbox.claim(event.eventId)).resolves.toEqual({ status: 'processed' });

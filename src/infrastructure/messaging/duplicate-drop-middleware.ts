@@ -21,8 +21,8 @@ import type { IBusMiddleware } from '../../application/middleware/bus-middleware
  * The middleware carries one `IntegrationEvent` per invocation, not the batch the event bus hands
  * to `publish` middleware: the chain's `next` takes no arguments and closes over the original
  * message, so a batch-carrying middleware could not drop individual events from what the handler
- * sees. Register it on the pipeline that delivers one integration event at a time: the claim is per
- * event delivery, so it covers everything that delivery runs.
+ * sees. Register it with `InMemoryMessageConsumer.use`, or on any pipeline that delivers one integration
+ * event at a time: the claim is per event delivery, so it covers everything that delivery runs.
  */
 export class DuplicateDropEventBusMiddleware implements IBusMiddleware<IntegrationEvent, unknown> {
   constructor(private readonly inbox: IInbox) {}
