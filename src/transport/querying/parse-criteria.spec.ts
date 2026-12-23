@@ -154,4 +154,68 @@ describe('parseCriteria', () => {
       pageSize: 10,
     });
   });
+
+  describe('date filters', () => {
+    const options = { fields: new FilterFieldRegistry({ at: ['eq'] }), fieldTypes: { at: 'date' as const } };
+    const parse = (text: string) => parseCriteria(`filter[at][eq]=${encodeURIComponent(text)}`, options);
+
+    it.each([
+      ['2026-02-28', '2026-02-28T00:00:00.000Z'],
+      ['2024-02-29', '2024-02-29T00:00:00.000Z'],
+      ['2000-02-29T12:30Z', '2000-02-29T12:30:00.000Z'],
+      ['2026-01-02T03:04:05Z', '2026-01-02T03:04:05.000Z'],
+      ['2026-01-02T03:04:05.123456Z', '2026-01-02T03:04:05.123Z'],
+      ['2026-01-02T00:30:00+02:00', '2026-01-01T22:30:00.000Z'],
+      ['2026-01-02T23:00-05:30', '2026-01-03T04:30:00.000Z'],
+      ['+010000-01-01T00:00:00.000Z', '+010000-01-01T00:00:00.000Z'],
+      ['-000001-12-31T23:59:59.999Z', '-000001-12-31T23:59:59.999Z'],
+    ])('reads %s', (text, iso) => {
+      expect(parse(text).filters[0]?.value).toEqual(new Date(iso));
+    });
+
+    it.each([
+      '1',
+      'foo 1',
+      '01/02/2026',
+      '2026',
+      '2026-1-2',
+      '2026-02-31',
+      '2026-02-29',
+      '1900-02-29',
+      '2026-04-31',
+      '2026-13-01',
+      '2026-01-00',
+      '2026-01-02T03:04:05',
+      '2026-01-02 03:04:05Z',
+      '2026-01-02T24:00:00Z',
+      '2026-01-02T03:60:00Z',
+      '2026-01-02T03:04:05+0200',
+      '2026-01-02T03:04:05+24:00',
+      '2026-01-02Z',
+      ' 2026-01-02',
+      '+999999-01-01T00:00:00Z',
+      '',
+    ])('rejects "%s"', (text) => {
+      expect(() => parse(text)).toThrow(InvalidRequestException);
+    });
+  });
+
+  describe('number filters', () => {
+    const options = { fields: new FilterFieldRegistry({ n: ['eq'] }), fieldTypes: { n: 'number' as const } };
+    const parse = (text: string) => parseCriteria(`filter[n][eq]=${encodeURIComponent(text)}`, options);
+
+    it.each([0, 12, -3, 10.5, -0.25, 1e21, -1e-7, 1.5e300, Number.MAX_VALUE, Number.MIN_VALUE])(
+      'reads back String(%s)',
+      (value) => {
+        expect(parse(String(value)).filters[0]?.value).toBe(value);
+      },
+    );
+
+    it.each(['0x10', '0o7', '0b1', ' 5', '5 ', '+5', 'Infinity', '-Infinity', 'NaN', '.5', '5.', '1e', '1e999', '-', ''])(
+      'rejects "%s"',
+      (text) => {
+        expect(() => parse(text)).toThrow(InvalidRequestException);
+      },
+    );
+  });
 });

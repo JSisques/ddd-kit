@@ -156,14 +156,15 @@ The kit ships **no default page size and no default cap**: both are per context,
 ### Filter value types in the query string
 
 `FilterFieldType = 'string' | 'number' | 'boolean' | 'date'`, given per field through `fieldTypes`
-(`src/transport/querying/parse-criteria.ts`). Fields not listed stay strings.
+(`src/transport/querying/parse-criteria.ts`). Fields not listed stay strings. In a URL, the `+` of an offset
+must be encoded as `%2B`.
 
 | Type | Accepted text | Conversion |
 |---|---|---|
 | `string` | anything | as it is |
-| `number` | `Number(text)` finite and not blank | `Number`; blank or `Infinity` is an issue `"<text>" is not a number` |
+| `number` | a finite decimal number, exponent notation included (`-10.5`, `1e+21`) | `Number`; anything else, such as `0x10`, `+5`, `.5` or `Infinity`, is an issue `"<text>" is not a number` |
 | `boolean` | exactly `true` or `false` | `true`/`false`; anything else is an issue |
-| `date` | anything `new Date(text)` accepts, not blank | `Date`; otherwise an issue `"<text>" is not a date` |
+| `date` | ISO 8601: `YYYY-MM-DD` (UTC), or a date and time with `Z` or `±HH:MM`, seconds and fraction optional; the day must exist. Six-digit signed years, as `toISOString` writes them, are accepted | `Date`; otherwise an issue `"<text>" is not a date` |
 | `in` on a field | only `string` and `number` fields | `boolean` and `date` fields give the issue `in only accepts string or number fields` |
 
 ### GraphQL arguments
