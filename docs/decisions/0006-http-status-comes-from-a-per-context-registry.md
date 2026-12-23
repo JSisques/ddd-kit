@@ -9,7 +9,7 @@
 |------|----------|
 | Where the status lives | In a registry in `transport` that maps an exception `code` to an HTTP status. Exceptions never know about HTTP |
 | Who registers | Each bounded context registers the codes of its own exceptions |
-| The kit's own codes | Registered by the kit: every `Invalid*Exception`, `FieldIsRequiredException` and `InvalidRequestException` map to 400; `UnauthenticatedException` to 401; `VersionConflictException` maps to 409. A context can override them |
+| The kit's own codes | Registered by the kit: every `Invalid*Exception`, `FieldIsRequiredException` and `InvalidRequestException` map to 400; `UnauthenticatedException` to 401; `ForbiddenException` to 403; `VersionConflictException` maps to 409; `CircuitOpenException` to 503 and `TimeoutException` to 504, by their literal codes ([#257](https://github.com/JSisques/ddd-kit/issues/257)). A context can override them |
 | Unregistered codes | 500 |
 | Detail from 500 on | Generic, so the message of an unexpected failure does not leak; the `code` stays |
 | Anything else thrown | 500 with code `INTERNAL_ERROR` |

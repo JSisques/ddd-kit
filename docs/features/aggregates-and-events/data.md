@@ -65,7 +65,7 @@ classDiagram
 |---|---|---|
 | `eventId` | Identifies the event | A new UUID v7 |
 | `schemaVersion` | Version of the envelope schema | `DEFAULT_EVENT_SCHEMA_VERSION` (1) |
-| `correlationId` | Groups the events of one business operation | A random UUID |
+| `correlationId` | Groups the events of one business operation | A new UUID v7 |
 | `causationId` | Message that caused the event | `null` |
 | `aggregateId`, `aggregateType` | Producer | Required from the caller |
 | `aggregateVersion` | Version of the aggregate after the event | Required from the caller |
@@ -73,7 +73,8 @@ classDiagram
 
 Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization.
 Both write repositories overwrite `correlationId` and `causationId` on `save` while a message is being handled
-([messaging](../messaging/README.md)).
+([messaging](../messaging/README.md)), so a save rejects with `TypeError`, storing nothing, when a recorded event
+is frozen.
 
 In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. `apply`
 throws `RangeError` for any other version, before changing anything. The event store takes a stream's version
@@ -88,7 +89,7 @@ each save stores `version + 1` once, so every event recorded before one save car
 | State-stored aggregate | `snapshot`, `version` | `snapshot` is whatever `toSnapshot` returns, kept as is. Each save stores `version + 1` |
 | Stream | Events in append order | Stream version is the last event's `aggregateVersion`, or 0 |
 | `IStoredEvent` | `event`, `position` | `position` is monotonic across streams and greater than 0, starting at 1 in `InMemoryEventStore` |
-| `ISnapshot` | `stream`, `version`, `state`, `takenAt` | One per stream. `state` comes from the repository's `serialize`. Replay resumes at `version + 1` |
+| `ISnapshot` | `stream`, `version`, `state`, `takenAt` | One per stream. `state` comes from the repository's `serialize` and must be plain data: `InMemorySnapshotStore` copies it with `structuredClone` on save and on load. Replay resumes at `version + 1` |
 
 Keys come from `storageKey(id)` (`src/infrastructure/repositories/storage-key.ts`): the type and value of a
 primitive, or the sorted entries of an object. `EventSourcedRepository` names streams and snapshots
@@ -102,7 +103,7 @@ and a store. Changing the `aggregateType` option leaves the stored streams behin
 | Member | Meaning |
 |---|---|
 | `check(earlier)` | Optional. Runs before any commit, with the changes that commit before this one. A throw discards the unit |
-| `commit()` | Applies the change, synchronously, in registration order |
+| `commit()` | Applies the change, in registration order. It may return a promise, which is awaited before the next change; meanwhile other code sees the unit half committed. The changes of the kit's adapters are synchronous |
 | `afterCommit()` | Optional. Runs after every commit, one at a time. `InMemoryWriteRepository` publishes here |
 
 `pendingChanges()` returns the uncommitted changes of the running scope and its outer ones, or `undefined`
