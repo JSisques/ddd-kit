@@ -32,23 +32,27 @@ const compareOrdered = (a: unknown, b: unknown): number | undefined => {
   return a > b ? 1 : 0;
 };
 
+/** A missing value equals null. A date only equals a date, never the number of its time. */
+const areEqual = (a: unknown, b: unknown): boolean =>
+  a instanceof Date === b instanceof Date && Object.is(normalize(a ?? null), normalize(b ?? null));
+
 const matches = (actual: unknown, { operator, value }: IFilter): boolean => {
   const left = normalize(actual);
   const right = normalize(value);
   switch (operator) {
     case 'eq':
-      return Object.is(left, right) || (left === undefined && right === null);
+      return areEqual(actual, value);
     case 'neq':
-      return !(Object.is(left, right) || (left === undefined && right === null));
+      return !areEqual(actual, value);
     case 'in':
-      return Array.isArray(value) && value.some((candidate) => Object.is(left, normalize(candidate)));
+      return Array.isArray(value) && value.some((candidate) => areEqual(actual, candidate));
     case 'contains':
       return typeof left === 'string' && typeof right === 'string' && left.includes(right);
     case 'gt':
     case 'gte':
     case 'lt':
     case 'lte': {
-      const order = compareOrdered(left, right);
+      const order = actual instanceof Date === value instanceof Date ? compareOrdered(left, right) : undefined;
       if (order === undefined) return false;
       if (operator === 'gt') return order > 0;
       if (operator === 'gte') return order >= 0;

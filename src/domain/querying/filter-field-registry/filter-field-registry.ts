@@ -7,7 +7,7 @@ export class FilterFieldRegistry {
   private readonly fields: ReadonlyMap<string, readonly FilterOperator[]>;
 
   constructor(fields: Readonly<Record<string, readonly FilterOperator[]>>) {
-    this.fields = new Map(Object.entries(fields));
+    this.fields = new Map(Object.entries(fields).map(([field, operators]) => [field, [...operators]]));
   }
 
   has(field: string): boolean {

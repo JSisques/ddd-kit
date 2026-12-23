@@ -1,4 +1,5 @@
 import type { IFilter } from '../filter/filter.js';
+import type { FilterValue } from '../filter/filter-value.js';
 import type { IPagination } from '../pagination/pagination.js';
 import type { ISort } from '../sort/sort.js';
 
@@ -8,6 +9,15 @@ interface ICriteriaProps {
   pagination?: IPagination | null;
 }
 
+/** Own copy of a value. A list is also frozen; a `Date` cannot be. */
+const copyValue = (value: FilterValue): FilterValue => {
+  if (value instanceof Date) return new Date(value.getTime());
+  return Array.isArray(value) ? Object.freeze([...(value as readonly (string | number)[])]) : value;
+};
+
+// The cast is safe: the copy keeps the operator and the type of the value.
+const copyFilter = (filter: IFilter): IFilter => Object.freeze({ ...filter, value: copyValue(filter.value) } as IFilter);
+
 const assertPositiveInteger = (name: string, value: number): void => {
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new RangeError(`Criteria: ${name} must be a positive integer, got ${value}`);
@@ -15,7 +25,8 @@ const assertPositiveInteger = (name: string, value: number): void => {
 };
 
 /**
- * Immutable query description. Every `add*` / `paginate` method returns a new instance. Throws a
+ * Immutable query description: it copies and freezes the filters, their values and the sorts it is
+ * given. Every `add*` / `paginate` method returns a new instance. Throws a
  * `RangeError` when the page or the page size is not a positive safe integer.
  */
 export class Criteria {
@@ -28,8 +39,8 @@ export class Criteria {
       assertPositiveInteger('page', props.pagination.page);
       assertPositiveInteger('pageSize', props.pagination.pageSize);
     }
-    this.filters = Object.freeze([...(props.filters ?? [])]);
-    this.sorts = Object.freeze([...(props.sorts ?? [])]);
+    this.filters = Object.freeze((props.filters ?? []).map(copyFilter));
+    this.sorts = Object.freeze((props.sorts ?? []).map((sort) => Object.freeze({ ...sort })));
     this.pagination = props.pagination ? Object.freeze({ ...props.pagination }) : null;
     Object.freeze(this);
   }

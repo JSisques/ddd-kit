@@ -60,17 +60,17 @@ describe('applyCriteria', () => {
     expect(result.pageSize).toBe(4);
   });
 
-  it.each([
-    ['eq', 'title', 'Ubik', ['Ubik']],
-    ['neq', 'inPrint', true, ['Ubik']],
-    ['gt', 'pages', 444, ['Emma']],
-    ['gte', 'pages', 444, ['Emma', 'Children of Dune']],
-    ['lt', 'pages', 412, ['Ubik']],
-    ['lte', 'pages', 412, ['Dune', 'Ubik']],
-    ['in', 'title', ['Emma', 'Ubik', 'Missing'], ['Emma', 'Ubik']],
-    ['contains', 'title', 'Dune', ['Dune', 'Children of Dune']],
-  ] as const)('filters with %s', (operator, field, value, expected) => {
-    expect(titles(new Criteria().addFilter({ field, operator, value }))).toEqual(expected);
+  it.each<[IFilter, string[]]>([
+    [{ field: 'title', operator: 'eq', value: 'Ubik' }, ['Ubik']],
+    [{ field: 'inPrint', operator: 'neq', value: true }, ['Ubik']],
+    [{ field: 'pages', operator: 'gt', value: 444 }, ['Emma']],
+    [{ field: 'pages', operator: 'gte', value: 444 }, ['Emma', 'Children of Dune']],
+    [{ field: 'pages', operator: 'lt', value: 412 }, ['Ubik']],
+    [{ field: 'pages', operator: 'lte', value: 412 }, ['Dune', 'Ubik']],
+    [{ field: 'title', operator: 'in', value: ['Emma', 'Ubik', 'Missing'] }, ['Emma', 'Ubik']],
+    [{ field: 'title', operator: 'contains', value: 'Dune' }, ['Dune', 'Children of Dune']],
+  ])('filters with %j', (filter, expected) => {
+    expect(titles(new Criteria().addFilter(filter))).toEqual(expected);
   });
 
   it('compares dates by their time', () => {
@@ -206,5 +206,18 @@ describe('applyCriteria', () => {
     const readField = (book: IBook, field: string): unknown => (field === 'length' ? book.pages : undefined);
 
     expect(applyCriteria(BOOKS, criteria, readField).items.map((book) => book.title)).toEqual(['Ubik']);
+  });
+
+  it('never matches a number with a date', () => {
+    const rows = [{ createdAt: new Date(5), total: 5 }];
+    const matching = (filter: IFilter): number => applyCriteria(rows, new Criteria().addFilter(filter)).total;
+
+    expect(matching({ field: 'createdAt', operator: 'eq', value: 5 })).toBe(0);
+    expect(matching({ field: 'total', operator: 'eq', value: new Date(5) })).toBe(0);
+    expect(matching({ field: 'createdAt', operator: 'neq', value: 5 })).toBe(1);
+    expect(matching({ field: 'createdAt', operator: 'in', value: [5] })).toBe(0);
+    expect(matching({ field: 'createdAt', operator: 'gte', value: 5 })).toBe(0);
+    expect(matching({ field: 'total', operator: 'lte', value: new Date(5) })).toBe(0);
+    expect(matching({ field: 'createdAt', operator: 'eq', value: new Date(5) })).toBe(1);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Criteria } from '../criteria/criteria.js';
+import type { FilterOperator } from '../filter/filter-operator.constants.js';
 import { FilterFieldRegistry } from './filter-field-registry.js';
 import { InvalidFilterFieldException } from './invalid-filter-field.exception.js';
 
@@ -28,5 +29,15 @@ describe('FilterFieldRegistry', () => {
   it('rejects sorting on an unknown field', () => {
     const criteria = new Criteria().addSort({ field: 'secret', direction: 'desc' });
     expect(() => registry.assertAllowed(criteria)).toThrow(InvalidFilterFieldException);
+  });
+
+  it('keeps its whitelist when the operators it was built from change', () => {
+    const operators: FilterOperator[] = ['eq'];
+    const statusRegistry = new FilterFieldRegistry({ status: operators });
+
+    operators.push('contains');
+
+    const criteria = new Criteria().addFilter({ field: 'status', operator: 'contains', value: 'a' });
+    expect(() => statusRegistry.assertAllowed(criteria)).toThrow(InvalidFilterFieldException);
   });
 });
