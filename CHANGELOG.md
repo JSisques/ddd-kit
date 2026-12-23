@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/JSisques/ddd-kit/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **application:** `IInbox` has a new method, `prune(processedBefore)`. Every inbox adapter has to add it. Code that only calls an inbox does not change.
+
+### Features
+
+* **application:** let the inbox delete old processed ids ([#450](https://github.com/JSisques/ddd-kit/issues/450)) ([cdb2161](https://github.com/JSisques/ddd-kit/commit/cdb2161ecb20f5e5ea07f060f8ee1f224baae75d))
+* **presentation:** read a criteria from the query string ([#452](https://github.com/JSisques/ddd-kit/issues/452)) ([513d740](https://github.com/JSisques/ddd-kit/commit/513d74034542a2390f4fa5e501c00e888d787c10))
+
 ## [0.4.0](https://github.com/JSisques/ddd-kit/compare/v0.3.0...v0.4.0) (2026-12-23)
 
 
