@@ -101,7 +101,12 @@ describe('DuplicateDropEventBusMiddleware', () => {
   it('completes and releases with the token of its own claim', async () => {
     const complete = vi.fn(async () => {});
     const release = vi.fn(async () => {});
-    const inbox: IInbox = { claim: async () => ({ status: 'claimed', token: 'token-1' }), complete, release };
+    const inbox: IInbox = {
+      claim: async () => ({ status: 'claimed', token: 'token-1' }),
+      complete,
+      release,
+      prune: async () => 0,
+    };
     const middleware = new DuplicateDropEventBusMiddleware(inbox);
     const event = integrationEvent('ORDER_PLACED');
 
@@ -120,6 +125,7 @@ describe('DuplicateDropEventBusMiddleware', () => {
       },
       complete: async () => {},
       release: async () => {},
+      prune: async () => 0,
     };
     const handler = vi.fn(async () => {});
 
@@ -140,6 +146,7 @@ describe('DuplicateDropEventBusMiddleware', () => {
         throw failure;
       },
       release,
+      prune: async () => 0,
     };
     const middleware = new DuplicateDropEventBusMiddleware(inbox);
     const event = integrationEvent('ORDER_PLACED');
@@ -160,6 +167,7 @@ describe('DuplicateDropEventBusMiddleware', () => {
       release: async () => {
         throw new Error('release failed');
       },
+      prune: async () => 0,
     };
 
     await expect(
@@ -178,6 +186,7 @@ describe('DuplicateDropEventBusMiddleware', () => {
       release: async () => {
         throw releaseFailure;
       },
+      prune: async () => 0,
     };
     const fail = async (): Promise<never> => {
       throw failure;

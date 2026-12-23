@@ -28,6 +28,10 @@ class FakeInbox implements IInbox {
   async release(id: string, token: string): Promise<void> {
     if (this.claimed.get(id) === token) this.claimed.delete(id);
   }
+
+  async prune(): Promise<number> {
+    return 0;
+  }
 }
 
 const SCOPE = { operation: 'PlaceOrder', userId: 'user-1', tenantId: 'tenant-1' };
