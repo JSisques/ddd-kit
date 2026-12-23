@@ -22,9 +22,12 @@ type Ordered = number | bigint | string;
 const isOrdered = (value: unknown): value is Ordered =>
   typeof value === 'number' || typeof value === 'bigint' || typeof value === 'string';
 
+/** `NaN`, which is also the time of an invalid date, has no place in any order. */
+const isNaNValue = (value: unknown): boolean => typeof value === 'number' && Number.isNaN(value);
+
 /** Orders two values of the same type; values of different types, or not ordered, give undefined. */
 const compareOrdered = (a: unknown, b: unknown): number | undefined => {
-  if (!isOrdered(a) || !isOrdered(b) || typeof a !== typeof b) return undefined;
+  if (!isOrdered(a) || !isOrdered(b) || typeof a !== typeof b || isNaNValue(a) || isNaNValue(b)) return undefined;
   if (a < b) return -1;
   return a > b ? 1 : 0;
 };
@@ -54,12 +57,12 @@ const matches = (actual: unknown, { operator, value }: IFilter): boolean => {
   }
 };
 
-/** Missing and null values go last in both directions. */
+/** Missing and null values, `NaN` and invalid dates go last in both directions. */
 const compareForSort = (a: unknown, b: unknown, { direction }: ISort): number => {
   const left = normalize(a);
   const right = normalize(b);
-  const leftMissing = left === null || left === undefined;
-  const rightMissing = right === null || right === undefined;
+  const leftMissing = left === null || left === undefined || isNaNValue(left);
+  const rightMissing = right === null || right === undefined || isNaNValue(right);
   if (leftMissing || rightMissing) return Number(leftMissing) - Number(rightMissing);
   const order = compareOrdered(left, right) ?? compareOrdered(String(left), String(right)) ?? 0;
   return direction === 'asc' ? order : -order;
@@ -68,7 +71,7 @@ const compareForSort = (a: unknown, b: unknown, { direction }: ISort): number =>
 /**
  * Applies a `Criteria` to an array, as a database would: every filter must match (AND), then the sorts
  * in order, then the pagination. `contains` is case-sensitive and only matches strings. Values of
- * different types never match. Without pagination, every match is returned as page 1.
+ * different types never match, and `NaN` or an invalid date never matches a range filter. Without pagination, every match is returned as page 1.
  * The input array is neither reordered nor changed.
  */
 export function applyCriteria<T>(
