@@ -73,4 +73,15 @@ describe('HealthAggregator', () => {
 
     await expect(aggregator.check()).resolves.toEqual({ status: 'healthy', indicators: {} });
   });
+
+  it('rejects two indicators with the same name when it is built', () => {
+    expect(
+      () =>
+        new HealthAggregator([
+          new FixedIndicator('db', { status: 'unhealthy' }),
+          new FixedIndicator('queue', { status: 'healthy' }),
+          new FixedIndicator('db', { status: 'healthy' }),
+        ]),
+    ).toThrow('HealthAggregator: more than one indicator is named "db"');
+  });
 });
