@@ -1,4 +1,4 @@
-import { assertTimerDelay } from '../resilience/assert-timer-delay.js';
+import { assertTimerDelay } from '../../application/clock/assert-timer-delay.js';
 
 /** Options that configure a {@link RetryPolicy}. */
 export interface IRetryPolicyOptions {
