@@ -35,6 +35,8 @@ CI also runs it in the `check-node` job, on Node 20.19.0, 22.13.0 and 24.0.0: th
 
 It runs in the `check-graphql-16` job too, once with `graphql` 16.9.0 (the lower bound of the peer range) and once with the latest 16.x; the `check` job uses the installed 17.x. To reproduce it, run `pnpm add -D graphql@16.9.0` and `pnpm check`, then restore `package.json` and `pnpm-lock.yaml`.
 
+The `ci-ok` job passes only when all of these jobs pass, and it is the one the branch protection of `main` requires. Add every new job of `ci.yml` to its `needs`. CodeQL runs in its own workflow and is required apart.
+
 | Script | Command | Does |
 |---|---|---|
 | `typecheck` | `tsc -p tsconfig.json --noEmit` | Type-checks `src`, `tests` and `vitest.config.ts` |
