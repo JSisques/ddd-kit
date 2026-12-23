@@ -9,7 +9,7 @@
 |------|----------|
 | Write repository | An in-memory implementation of `IWriteRepository` that checks the aggregate's `version` for optimistic locking |
 | Read repository | An in-memory implementation of `IReadRepository`, with `findByCriteria` |
-| `Criteria` evaluator | Applies the filters, sorts and pagination of a `Criteria` to an array and returns a `PaginatedResult`. It supports every operator in `FILTER_OPERATORS` |
+| `Criteria` evaluator | Applies the filters, sorts and pagination of a `Criteria` to an array and returns a `PaginatedResult`. It supports every operator in `FILTER_OPERATOR` |
 | Event outbox | Not in `0.2.0`. Listed under *Later* in the [roadmap](../../ROADMAP.md) |
 
 ## Context

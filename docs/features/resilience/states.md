@@ -3,7 +3,7 @@ title: Resilience — states
 owner: Javier Plaza Sisqués
 sources:
   - src/infrastructure/resilience/circuit-breaker.ts
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -27,10 +27,10 @@ All transitions happen in `src/infrastructure/resilience/circuit-breaker.ts:Circ
 
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
-| closed | open | A call rejects | At least `failureThreshold` failures within `windowMs`, and no opening since the call was admitted | `execute` (catch), `open` |
+| closed | open | A call rejects with an error that counts | At least `failureThreshold` failures within `windowMs`, and no opening since the call was admitted | `execute` (catch), `open` |
 | open | half-open | A call to `execute`, which becomes the probe | `cooldownMs` has passed since the opening | `execute` |
-| half-open | closed | The probe resolves; the failure log is cleared | Only the probe | `execute` |
-| half-open | open | The probe rejects; the cool-down restarts | Only the probe | `execute` (catch), `open` |
+| half-open | closed | The probe resolves, or rejects with an error `isFailure` refuses; the failure log is cleared | Only the probe | `execute` |
+| half-open | open | The probe rejects with an error that counts; the cool-down restarts | Only the probe | `execute` (catch), `open` |
 
 Rules that the diagram does not show:
 

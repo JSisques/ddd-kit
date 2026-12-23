@@ -18,7 +18,7 @@ sources:
   - src/transport/auth/**
   - src/transport/context/**
   - src/transport/idempotency/**
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -88,16 +88,16 @@ handled message while its handlers run: the context has the correlation and caus
 and tenant of the message being handled when it was published. So a command that an event handler dispatches is
 caused by the event. The middlewares of `publish` wrap the whole batch and see the context of the publisher.
 
-While a message is being handled, `InMemoryWriteRepository.save` stamps the recorded events with its
+While a message is being handled, `InMemoryWriteRepository.save` and `delete` stamp the recorded events with its
 correlation and id before publishing them, and `EventSourcedRepository.save` before appending them. With a unit
-of work, `InMemoryWriteRepository` stamps at `save` and publishes after the
-commit, in the context of the message handled at `save`
+of work, `InMemoryWriteRepository` stamps at the call and publishes after the
+commit, in the context of the message handled at that call
 ([what the unit of work covers](../aggregates-and-events/README.md)).
 
 | Component | Responsibility | Code |
 |---|---|---|
 | `IExecutionContext`, `IHandledMessage` | The context, and the context plus the handled `messageId` | `src/application/execution-context/execution-context.ts` |
-| `IExecutionContextStore` | Port that holds the handled message; read with `currentHandledMessage` and `currentExecutionContext` | `src/application/execution-context/execution-context-store.ts` |
+| `IExecutionContextStore` | Port that holds the handled message; set it with `runWithMessage`, read it with `currentHandledMessage` and `currentExecutionContext`. A store whose overlapping runs can read each other's message declares `sharesRuns` | `src/application/execution-context/execution-context-store.ts` |
 | `AsyncLocalStorageExecutionContextStore` | Node store that isolates concurrent runs | `src/infrastructure/execution-context/` |
 
 The default store uses `AsyncLocalStorage` when the runtime offers it through `process.getBuiltinModule`, as every
@@ -152,7 +152,7 @@ from trusted sources.
 | `EventNameRegistry` | Known contracts: maps a name and version to the [Standard Schema](https://standardschema.dev/) of the payload, and rejects a second schema for the same pair | `src/application/messages/event-name-registry.ts` |
 | `IMessagePublisher`, `InMemoryMessagePublisher` | Sends an event out; the in-memory one only records it | `src/application/messages/message-publisher.ts`, `src/infrastructure/messaging/in-memory-message-publisher.ts` |
 | `MessageRejectedException` | `MESSAGE_REJECTED`: the publisher throws it when the message itself can never be published, never for an outage | `src/application/messages/message-rejected.exception.ts` |
-| `IMessageConsumer`, `InMemoryMessageConsumer` | One handler per event name, run in the context the event carries; an unknown name is ignored, a handler error propagates, with no retry or dead letter. The in-memory one takes middleware with `use`, first added outermost, and runs it only for events that have a handler | `src/application/messages/message-consumer.ts`, `src/infrastructure/messaging/in-memory-message-consumer.ts` |
+| `IMessageConsumer`, `InMemoryMessageConsumer` | One handler per event name (a different second one throws), run in the context the event carries; an unknown name is ignored, a handler error propagates, with no retry or dead letter. The in-memory one takes middleware with `use`, first added outermost, and runs it only for events that have a handler | `src/application/messages/message-consumer.ts`, `src/infrastructure/messaging/in-memory-message-consumer.ts` |
 | `MessageConsumerPipeline` | Wraps an `IMessageConsumer` with the inbox, the retry policy and the dead letter queue, in that order | `src/infrastructure/messaging/message-consumer-pipeline.ts` |
 | `RetryPolicy` | Exponential backoff with jitter and a maximum of attempts; an optional `shouldRetry(error)` stops at an error not worth retrying. `maxDelayMs` cannot exceed 2147483647, the longest delay a Node.js timer can hold | `src/infrastructure/messaging/retry-policy.ts` |
 | `IDeadLetterQueue`, `InMemoryDeadLetterQueue` | Keeps the event, last error and attempt count of a message that was given up, with an id and the time it was recorded; `remove` takes an entry out | `src/application/messages/dead-letter-queue.ts`, `src/infrastructure/messaging/in-memory-dead-letter-queue.ts` |
@@ -169,7 +169,7 @@ from trusted sources.
 | `executionContextFromHeaders` | Takes the correlation id from a valid `x-correlation-id`, else the `traceparent` trace id, else a new one; returns it also as `responseCorrelationId`; user, tenant and causation are null | `src/transport/context/execution-context-headers.ts` |
 | `IAuthenticator`, `IPrincipal` | Port that turns a token into a user and tenant; a rejected token is `UnauthenticatedException` | `src/transport/auth/authenticator.ts`, `src/transport/auth/principal.ts`, `src/transport/auth/unauthenticated.exception.ts` |
 | `toAuthContext` | Takes `userId` and `tenantId` from a principal; the application merges them into the context | `src/transport/auth/principal.ts` |
-| `IAuthorizer` | Port that checks a permission per tenant; a null tenant never means any tenant. A denied permission is `ForbiddenException` | `src/transport/auth/authorizer.ts` |
+| `IAuthorizer` | Port that checks a permission per tenant; a null tenant never means any tenant. A denied permission is `ForbiddenException` | `src/transport/auth/authorizer.ts`, `src/transport/auth/forbidden.exception.ts` |
 | `dispatchIdempotently` | Returns the stored result for an `Idempotency-Key` the same operation, user and tenant already used, and rejects another payload | `src/transport/idempotency/idempotent-dispatch.ts` |
 | `withClientHeaders` | Front end helper that sets `x-correlation-id` and, when given, `Idempotency-Key` | `src/presentation/headers/client-headers.ts` |
 

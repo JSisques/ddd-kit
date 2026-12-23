@@ -27,7 +27,7 @@ The code is organized by layer. The feature docs below group it by capability, s
 
 ## Decisions
 
-The ADRs live in [decisions/](decisions/README.md), which lists every one with its status. Start with [ADR-0010](decisions/0010-the-kit-defines-how-to-work.md) (what the kit is) and [ADR-0011](decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs-kit.md) (what comes next, see also the [roadmap](../ROADMAP.md)).
+The ADRs live in [decisions/](decisions/README.md), which lists every one with its status. Start with [ADR-0010](decisions/0010-the-kit-defines-how-to-work.md) (what the kit is) and [ADR-0011](decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs-kit.md) (the steps that rebuild nestjs-kit). What is pending is in the [roadmap](../ROADMAP.md).
 
 ## Operations
 

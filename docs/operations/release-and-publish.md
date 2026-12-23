@@ -6,7 +6,7 @@ sources:
   - release-please-config.json
   - .release-please-manifest.json
   - package.json
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 

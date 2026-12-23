@@ -5,10 +5,12 @@ sources:
   - src/domain/querying/**
   - src/infrastructure/querying/apply-criteria.ts
   - src/transport/querying/parse-criteria.ts
+  - src/transport/querying/convert-filter-text.ts
   - src/transport/graphql/criteria-input.ts
   - src/transport/graphql/pagination-input.ts
   - src/presentation/querying/**
-verified: 6408c30
+  - src/infrastructure/repositories/in-memory-read-repository.ts
+verified: 0d96693
 status: current
 ---
 
@@ -30,7 +32,7 @@ classDiagram
         +paginate(pagination) Criteria
     }
     class IFilter {
-        <<interface>>
+        <<union>>
         +field string
         +operator FilterOperator
         +value FilterValue
@@ -96,7 +98,7 @@ change it. A `Date` is copied, but JavaScript cannot freeze it.
 | `Criteria.pagination` | `IPagination \| null` | `null` means "no pagination": everything on one page | — | `Criteria.paginate`, `parseCriteria`, `toCriteria` |
 | `IFilter.field` | `string` | Field of the read model; dotted paths such as `author.name` are read through the default `readDottedPath` | must be in the `FilterFieldRegistry` when it comes from the wire | caller, `parseCriteria` or `toCriteria` |
 | `IFilter.operator` | `FilterOperator` | How the value is compared | see **Operators** below | caller, `parseCriteria` or `toCriteria` |
-| `IFilter.value` | `FilterValue` | `string \| number \| boolean \| Date \| null \| readonly (string \| number)[]` | an array only with `in`; `null` matches only `eq` | caller, `parseCriteria` (converted by `fieldTypes`) or `toCriteria` (not converted) |
+| `IFilter.value` | `FilterValue` | `string \| number \| boolean \| Date \| null \| readonly (string \| number)[]` | an array only with `in`; only `eq` and `neq` can use `null` | caller, `parseCriteria` or `toCriteria` (both convert text by `fieldTypes`) |
 | `ISort.field` | `string` | Field to sort on, dotted paths allowed | must be in the `FilterFieldRegistry` when it comes from the wire | caller, `parseCriteria` or `toCriteria` |
 | `ISort.direction` | `SortDirection` | `'asc'` or `'desc'` (`SORT_DIRECTION`) | only those two | caller, `parseCriteria` (`-` prefix means `desc`) or `toCriteria` |
 | `IPagination.page` | `number` | 1-based page number | positive integer; `1` when only `pageSize` is given | caller, `parseCriteria` or `toPagination` |
@@ -173,7 +175,8 @@ must be encoded as `%2B`.
 ### GraphQL arguments
 
 `toCriteria(input, options)` (`src/transport/graphql/criteria-input.ts`) takes `filters`, `sorts` and
-`pagination`, each optional; an explicit `null` counts as not given. It reports every problem in one
+`pagination`, each optional, and as options (`GraphQLCriteriaOptions`) `fieldTypes`, `defaultPageSize` and
+`maxPageSize`; an explicit `null` counts as not given. It reports every problem in one
 `InvalidRequestException`, with parameters such as `filters[0].value` or `pagination.pageSize`.
 
 | Argument | Rule |
@@ -183,10 +186,11 @@ must be encoded as `%2B`.
 | `filters[].value` | required, and an explicit `null` is a value; `in` needs a list of strings and numbers; other operators take a string, number, boolean, `Date` or `null`. A number that is not finite and an invalid `Date` are rejected |
 | `sorts[].direction` | `asc` or `desc` |
 | `field` | not checked: call `FilterFieldRegistry.assertAllowed` on the result |
-| `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize`, `maxPageSize` and "`page` needs a size" work as above |
+| `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize`, `maxPageSize` and "`page` needs a size" work as above. An integer above `Number.MAX_SAFE_INTEGER` is not an issue here: `toCriteria` then throws a native `RangeError` |
 
 `fieldTypes` works as in `parseCriteria`, and only on values that arrive as text. A field not listed stays what the
 application's GraphQL scalars produced, so a date sent as text needs either a date scalar or an entry in `fieldTypes`.
+As in the query string, `in` on a field listed as `boolean` or `date` is an issue, whatever the values are.
 
 ## Money rules
 

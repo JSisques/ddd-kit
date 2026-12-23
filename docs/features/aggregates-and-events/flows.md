@@ -9,7 +9,8 @@ sources:
   - src/application/projections/**
   - src/infrastructure/persistence/**
   - src/infrastructure/repositories/in-memory-write-repository.ts
-verified: 6408c30
+  - src/infrastructure/execution-context/stamp-event-envelopes.ts
+verified: 0d96693
 status: current
 ---
 
@@ -28,7 +29,9 @@ sequenceDiagram
     alt aggregate.version differs from the stored version (0 if never stored)
         R-->>H: VersionConflictException, nothing stored or published
     else versions match
-        R->>R: store toSnapshot(aggregate) at version + 1
+        R->>R: snapshot = toSnapshot(aggregate)
+        R->>R: stamp the events with the handled message, if any
+        R->>R: store snapshot at version + 1
         R->>R: AggregateRoot.restoreVersion(aggregate, version + 1)
         R->>B: publish(peekDomainEvents())
         alt a handler throws
@@ -36,7 +39,7 @@ sequenceDiagram
             R-->>H: error, aggregate stays stored and keeps its events for another save
         else all handlers succeed
             B-->>R: resolved
-            R->>R: aggregate.clearDomainEvents()
+            R->>R: aggregate.clearDomainEvents(events.length)
             R-->>H: resolved
         end
     end
@@ -153,7 +156,7 @@ sequenceDiagram
     end
 ```
 
-A commit that throws stops the remaining ones and does not undo the earlier ones. An `afterCommit` that fails
+A commit that throws stops the remaining ones, runs no `afterCommit` and does not undo the earlier ones. An `afterCommit` that fails
 does not stop the next ones; several errors arrive as an `AggregateError`. See
 [what the unit of work covers](README.md).
 

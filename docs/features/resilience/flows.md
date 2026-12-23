@@ -4,7 +4,7 @@ owner: Javier Plaza Sisqués
 sources:
   - src/infrastructure/resilience/circuit-breaker.ts
   - src/infrastructure/resilience/timeout.ts
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 

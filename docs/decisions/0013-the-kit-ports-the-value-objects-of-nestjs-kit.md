@@ -1,6 +1,6 @@
 # ADR-0013: The kit ports the value objects of nestjs-kit, except the password
 
-- **Status:** Accepted, amended by [ADR-0023](0023-locale-timezone-and-ip-follow-their-standards.md)
+- **Status:** Accepted, amended by [ADR-0023](0023-locale-timezone-and-ip-follow-their-standards.md), [ADR-0026](0026-a-phone-number-needs-its-country-code.md) and [ADR-0027](0027-a-url-value-object-holds-a-valid-http-url.md)
 - **Date:** 2026-12-14
 
 ## Decision

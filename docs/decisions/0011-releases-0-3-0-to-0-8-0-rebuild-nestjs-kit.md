@@ -1,6 +1,6 @@
 # ADR-0011: Releases 0.3.0 to 0.8.0 rebuild nestjs-kit in six steps
 
-- **Status:** Accepted
+- **Status:** Accepted, except the version numbers: the steps were merged before `0.2.0` was published, so they ship in it ([roadmap](../../ROADMAP.md))
 - **Date:** 2026-12-14
 
 ## Decision

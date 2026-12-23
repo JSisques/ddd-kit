@@ -3,7 +3,7 @@ title: Observability — flows
 owner: Javier Plaza Sisqués
 sources:
   - src/infrastructure/observability/observability-bus-middleware.ts
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 

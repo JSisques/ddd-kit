@@ -1,26 +1,42 @@
 # Roadmap
 
-What the kit builds next, in order. The decisions behind each step are in its [ADRs](docs/decisions/README.md).
+What is pending in the kit, and what is merged but not on npm yet. The decisions behind each step are in its [ADRs](docs/decisions/README.md).
 
-When a release is planned, add it here with its ADRs and issues. When it is published to npm, remove it from here.
+When a piece is planned, add it to *Pending* with its ADR and issue. When it merges, move it to *Merged, waiting for release 0.2.0*. When the release is published to npm, remove it from here.
 
-## Release 0.2.0: every layer
+## Pending
+
+| Piece | ADR | Issues |
+|-------|-----|--------|
+| Release `0.2.0` to npm | [ADR-0001](docs/decisions/0001-release-0-2-0-builds-every-layer.md) | [Release pull request #14](https://github.com/JSisques/ddd-kit/pull/14) |
+| Sagas | [ADR-0019](docs/decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md) | None yet: needs its own decisions |
+
+## Later
+
+Ideas, none of them decided:
+
+| Idea | Why it waits |
+|------|--------------|
+| A scaffolding CLI, as a `bin` of this package | Its templates need their own decisions ([ADR-0010](docs/decisions/0010-the-kit-defines-how-to-work.md)) |
+| A base presenter | One layer too many for small applications ([ADR-0009](docs/decisions/0009-presentation-ships-errors-pagination-and-request-state.md)) |
+
+## Merged, waiting for release 0.2.0
+
+Everything below is done and on `main`. npm has only `0.1.0`, so all of it ships in `0.2.0`. The steps after *Every layer* rebuild nestjs-kit, as [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs-kit.md) decided; it planned them as releases `0.3.0` to `0.8.0`.
+
+### Every layer
 
 Decided by [ADR-0001](docs/decisions/0001-release-0-2-0-builds-every-layer.md). Built in this order, because each layer may depend only on the ones before it:
 
 | Order | Piece | ADR | Issues |
 |-------|-------|-----|--------|
-| 1 | `application`: command, query and event bus ports, handler contracts, `ApplicationException` | [ADR-0002](docs/decisions/0002-buses-are-application-ports-with-in-memory-adapters.md), [ADR-0003](docs/decisions/0003-handlers-fail-with-typed-exceptions.md) |[#4](https://github.com/JSisques/ddd-kit/issues/4) |
-| 2 | `infrastructure`: in-memory buses | [ADR-0002](docs/decisions/0002-buses-are-application-ports-with-in-memory-adapters.md) |[#5](https://github.com/JSisques/ddd-kit/issues/5) |
-| 3 | `infrastructure`: in-memory `Criteria` evaluator and in-memory repositories | [ADR-0004](docs/decisions/0004-in-memory-repositories-and-criteria-evaluator.md) |[#6](https://github.com/JSisques/ddd-kit/issues/6) |
-| 4 | `transport`: Problem Details errors and the status registry | [ADR-0005](docs/decisions/0005-errors-are-rfc-9457-problem-details.md), [ADR-0006](docs/decisions/0006-http-status-comes-from-a-per-context-registry.md) |[#7](https://github.com/JSisques/ddd-kit/issues/7) |
-| 5 | `transport`: input validation through Standard Schema | [ADR-0007](docs/decisions/0007-input-is-validated-through-standard-schema.md) |[#8](https://github.com/JSisques/ddd-kit/issues/8) |
-| 6 | `transport` and `presentation`: `Criteria` in the query string | [ADR-0008](docs/decisions/0008-criteria-in-the-query-string-uses-brackets.md) |[#9](https://github.com/JSisques/ddd-kit/issues/9) |
-| 7 | `presentation`: Problem Details client, pagination view model, request state | [ADR-0009](docs/decisions/0009-presentation-ships-errors-pagination-and-request-state.md) |[#10](https://github.com/JSisques/ddd-kit/issues/10) |
-
-## Next: rebuilding nestjs-kit
-
-Decided by [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs-kit.md). Each milestone uses only what earlier ones shipped. The version that ships each milestone is decided when it is released.
+| 1 | `application`: command, query and event bus ports, handler contracts, `ApplicationException` | [ADR-0002](docs/decisions/0002-buses-are-application-ports-with-in-memory-adapters.md), [ADR-0003](docs/decisions/0003-handlers-fail-with-typed-exceptions.md) | [#4](https://github.com/JSisques/ddd-kit/issues/4) |
+| 2 | `infrastructure`: in-memory buses | [ADR-0002](docs/decisions/0002-buses-are-application-ports-with-in-memory-adapters.md) | [#5](https://github.com/JSisques/ddd-kit/issues/5) |
+| 3 | `infrastructure`: in-memory `Criteria` evaluator and in-memory repositories | [ADR-0004](docs/decisions/0004-in-memory-repositories-and-criteria-evaluator.md) | [#6](https://github.com/JSisques/ddd-kit/issues/6) |
+| 4 | `transport`: Problem Details errors and the status registry | [ADR-0005](docs/decisions/0005-errors-are-rfc-9457-problem-details.md), [ADR-0006](docs/decisions/0006-http-status-comes-from-a-per-context-registry.md) | [#7](https://github.com/JSisques/ddd-kit/issues/7) |
+| 5 | `transport`: input validation through Standard Schema | [ADR-0007](docs/decisions/0007-input-is-validated-through-standard-schema.md) | [#8](https://github.com/JSisques/ddd-kit/issues/8) |
+| 6 | `transport` and `presentation`: `Criteria` in the query string | [ADR-0008](docs/decisions/0008-criteria-in-the-query-string-uses-brackets.md) | [#9](https://github.com/JSisques/ddd-kit/issues/9) |
+| 7 | `presentation`: Problem Details client, pagination view model, request state | [ADR-0009](docs/decisions/0009-presentation-ships-errors-pagination-and-request-state.md) | [#10](https://github.com/JSisques/ddd-kit/issues/10) |
 
 ### [Foundations](https://github.com/JSisques/ddd-kit/milestone/2)
 
@@ -70,7 +86,6 @@ Decided by [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs
 | Order | Piece | ADR | Issues |
 |-------|-------|-----|--------|
 | 1 | Projections | [ADR-0019](docs/decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md) | [#42](https://github.com/JSisques/ddd-kit/issues/42) |
-| 2 | Sagas | [ADR-0019](docs/decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md) | None yet: needs its own decisions |
 
 ### [Edges: auth, headers, GraphQL and MCP](https://github.com/JSisques/ddd-kit/milestone/7)
 
@@ -84,12 +99,3 @@ Decided by [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs
 | 6 | MCP subpath | [ADR-0021](docs/decisions/0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) | [#48](https://github.com/JSisques/ddd-kit/issues/48) |
 | 7 | Client correlation and idempotency headers | [ADR-0020](docs/decisions/0020-transport-and-presentation-edges.md) | [#49](https://github.com/JSisques/ddd-kit/issues/49) |
 | 8 | GraphQL errors to `ProblemDetailsError` | [ADR-0020](docs/decisions/0020-transport-and-presentation-edges.md) | [#50](https://github.com/JSisques/ddd-kit/issues/50) |
-
-## Later
-
-Ideas left for after these milestones, none of them decided:
-
-| Idea | Why it waits |
-|------|--------------|
-| A scaffolding CLI, as a `bin` of this package | Its templates need their own decisions ([ADR-0010](docs/decisions/0010-the-kit-defines-how-to-work.md)) |
-| A base presenter | One layer too many for small applications ([ADR-0009](docs/decisions/0009-presentation-ships-errors-pagination-and-request-state.md)) |

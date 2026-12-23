@@ -8,7 +8,7 @@ sources:
   - src/transport/mcp/index.ts
   - src/transport/graphql/index.ts
   - tests/architecture/**
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
