@@ -31,7 +31,7 @@ Without a token, a run that outlived its claim could release or complete the cla
 ## Consequences
 
 - Every inbox adapter has to persist the value too, and keeps results, which may hold personal data, as long as it keeps the ids.
-- A result must survive the adapter's serialization: with JSON, a `Date` comes back as a string.
+- A result must survive the adapter's serialization: with JSON, a `Date` comes back as a string. `InMemoryInbox` copies it with `structuredClone`, so a function in it makes `complete` fail ([#362](https://github.com/JSisques/ddd-kit/issues/362)).
 - The payload is compared as JSON as written, so the same properties in another order are another payload.
 - While the first request runs, a second one gets `MESSAGE_IN_PROGRESS` even with another payload.
 - Every inbox adapter has to be rewritten; 0.2.0 is not released yet.
