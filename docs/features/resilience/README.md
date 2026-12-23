@@ -75,11 +75,13 @@ The kit cannot stop the underlying call. The work has to honor the signal it rec
 A result that arrives after the time ran out is discarded. If the external signal aborts first, the call rejects
 with that signal's reason; if it was already aborted, the work does not run.
 
+`timeoutMs` cannot exceed 2147483647 (about 24.8 days): Node.js replaces a longer timer delay with 1 ms.
+
 ## Cache
 
 - Expiry is lazy. An expired entry is dropped when its key is read, and there is no sweep or size limit, so
   entries nobody reads again stay in memory.
-- A time to live of zero or less stores nothing and removes the previous value.
+- A time to live of zero or less stores nothing and removes the previous value. `NaN` or an infinite one rejects.
 - `get` returns `undefined` for a missing key, so a stored `undefined` looks the same as a miss.
 - Values are kept by reference, with no serialization.
 
@@ -95,6 +97,9 @@ with that signal's reason; if it was already aborted, the work does not run.
 - Both responses answer 200 when healthy and 503 when unhealthy. Liveness sends the status only. Readiness also
   sends the `status` and `details` of every indicator, and nothing else of the report: a thrown error never
   reaches the body. The `details` an indicator returns on purpose are sent as they are.
+  restarts what fails its liveness probe, so with the report of readiness an outage of the database would restart
+  every instance.
+
 
 ## Depends on / used by
 
@@ -118,5 +123,3 @@ No `data.md`: nothing here is persisted.
   Should the caller be able to choose which errors count? `TBD (owner: Javier Plaza Sisqués)`
 - Readiness returns the `details` indicators give. Is that endpoint meant to be private?
   `TBD (owner: Javier Plaza Sisqués)`
-- Liveness uses the same report as readiness, so a failing dependency also fails liveness unless the application
-  builds it from a separate aggregator. Is that intended? `TBD (owner: Javier Plaza Sisqués)`

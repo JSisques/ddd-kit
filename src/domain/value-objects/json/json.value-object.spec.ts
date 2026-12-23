@@ -103,6 +103,52 @@ describe('JsonValueObject', () => {
     expect(vo.getNested('user.age')).toBeUndefined();
   });
 
+  it('does not change with the object it was built from', () => {
+    const source: Record<string, unknown> = { a: { b: [1, { c: 2 }] } };
+    const vo = new JsonValueObject(source, { allowedKeys: ['a'] });
+
+    source.evil = 2;
+    ((source.a as Record<string, unknown>).b as unknown[]).push(3);
+
+    expect(vo.toString()).toBe('{"a":{"b":[1,{"c":2}]}}');
+  });
+
+  it('exposes a value that is frozen at every level', () => {
+    const vo = new JsonValueObject('{"a":{"b":[1,{"c":2}]}}');
+    const { a } = vo.value as { a: { b: unknown[] } };
+
+    expect(() => Object.assign(vo.value, { evil: 1 })).toThrow(TypeError);
+    expect(() => Object.assign(a, { evil: 1 })).toThrow(TypeError);
+    expect(() => a.b.push(1)).toThrow(TypeError);
+    expect(() => Object.assign(a.b[1] as object, { c: 3 })).toThrow(TypeError);
+    expect(vo.toString()).toBe('{"a":{"b":[1,{"c":2}]}}');
+  });
+
+  it('copies the values it takes in its methods', () => {
+    const nested = { n: 1 };
+    const updated = new JsonValueObject({}).setNested('a.b', nested);
+
+    nested.n = 2;
+
+    expect(updated.toString()).toBe('{"a":{"b":{"n":1}}}');
+  });
+
+  it('copies a value used twice, and rejects a circular one', () => {
+    const shared = { n: 1 };
+    const circular: Record<string, unknown> = {};
+    circular.self = { circular };
+
+    expect(new JsonValueObject({ a: shared, b: shared }).toString()).toBe('{"a":{"n":1},"b":{"n":1}}');
+    expect(() => new JsonValueObject(circular)).toThrow(InvalidJsonException);
+  });
+
+  it('copies deeply nested JSON without overflowing the stack', () => {
+    const depth = 50_000;
+    const json = `${'{"a":'.repeat(depth)}1${'}'.repeat(depth)}`;
+
+    expect(new JsonValueObject(json).size()).toBe(1);
+  });
+
   it('clones deeply', () => {
     const vo = new JsonValueObject({ a: { b: 1 } });
     const clone = vo.clone(true);

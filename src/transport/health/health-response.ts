@@ -35,6 +35,10 @@ function statusOf(report: IHealthReport): number {
  * into a liveness response: HTTP 200 when the report is `'healthy'`, 503 when it is `'unhealthy'`.
  * The body carries the overall `status` only, so liveness never leaks indicator details. The report
  * is read, never mutated.
+ *
+ * Give it the report of its own `HealthAggregator`, only with indicators of the process itself, never
+ * the report of readiness. An orchestrator such as Kubernetes restarts what fails its liveness probe, so
+ * with an external dependency in the report an outage of the database would restart every instance.
  */
 export function toLivenessResponse(report: IHealthReport): ILivenessResponse {
   return { status: statusOf(report), body: { status: report.status } };
@@ -45,7 +49,8 @@ export function toLivenessResponse(report: IHealthReport): ILivenessResponse {
  * into a readiness response: HTTP 200 when the report is `'healthy'`, 503 when it is `'unhealthy'`.
  * The body carries the overall `status` plus the `status` and `details` of each indicator, so
  * readiness explains what is not ready. Nothing else of the report is sent, such as its `errors`.
- * The report is read, never mutated.
+ * The report is read, never mutated. External dependencies belong here: an instance that is not ready
+ * stops receiving traffic and is not restarted.
  */
 export function toReadinessResponse(report: IHealthReport): IReadinessResponse {
   const indicators: Record<string, IHealthResult> = Object.fromEntries(
