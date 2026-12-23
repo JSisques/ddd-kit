@@ -156,4 +156,23 @@ describe('DimensionsValueObject', () => {
     expect(() => Object.assign(dimensions.value, { length: -5 })).toThrow(TypeError);
     expect(dimensions.getVolume()).toBe(24);
   });
+
+  it.each([
+    [1e-7, 6],
+    [1.5e-7, 7],
+    [0.001, 2],
+  ])('rejects %d, which has more than %i decimal places', (length, precision) => {
+    expect(() => new DimensionsValueObject({ length, width: 1, height: 1, unit: 'METER' }, { precision })).toThrow(
+      `Invalid dimensions: length cannot have more than ${precision} decimal places`,
+    );
+  });
+
+  it.each([
+    [1e-7, 7],
+    [1.5e-7, 8],
+    [1e21, 0],
+    [1.5e21, 0],
+  ])('accepts %d, which has at most %i decimal places', (length, precision) => {
+    expect(() => new DimensionsValueObject({ length, width: 1, height: 1, unit: 'METER' }, { precision })).not.toThrow();
+  });
 });

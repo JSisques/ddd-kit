@@ -25,6 +25,13 @@ type DimensionsValue = {
   readonly unit: LengthUnit;
 };
 
+/** Digits after the point, also when the number is written with an exponent: `1.5e-7` has 8. */
+const decimalPlaces = (value: number): number => {
+  const [mantissa = '', exponent = '0'] = value.toString().split('e');
+  const fraction = mantissa.split('.')[1] ?? '';
+  return Math.max(0, fraction.length - Number(exponent));
+};
+
 /**
  * 3D dimensions with a length unit, ported from nestjs-kit: every dimension must be present, finite and
  * greater than 0, within `min`/`max`, integer when `allowDecimals` is false and limited to `precision`
@@ -115,8 +122,7 @@ export class DimensionsValueObject extends ValueObject<DimensionsValue, IDimensi
       throw new InvalidDimensionsException(`${dimensionName} must be an integer`);
     }
     if (precision !== undefined) {
-      const decimalPlaces = (value.toString().split('.')[1] || '').length;
-      if (decimalPlaces > precision) {
+      if (decimalPlaces(value) > precision) {
         throw new InvalidDimensionsException(
           `${dimensionName} cannot have more than ${precision} decimal places`,
         );

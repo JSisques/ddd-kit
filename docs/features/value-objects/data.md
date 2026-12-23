@@ -62,8 +62,7 @@ Length units are `MILLIMETER`, `CENTIMETER`, `METER`, `INCH` and `FOOT`, case-se
 | `LengthUnitValueObject` | a string | A length unit | the unit | `INVALID_LENGTH_UNIT` |
 | `VectorValueObject` | `number[]`; `dimensions?` | A non-empty array of finite numbers, of length `dimensions` if set. Copied on the way in and out | array of numbers | `INVALID_VECTOR` |
 
-`precision` counts the digits after the dot in the number's string form, so a value written in exponent notation
-such as `1e-7` passes.
+`precision` counts the decimal places of the shortest form of the number, also in exponent notation: `1e-7` has 7.
 
 `DimensionsValueObject` computes volume, base, surface and lateral areas, longest and shortest side and `isCube()`.
 `VectorValueObject` computes magnitude, normalization, dot product, Euclidean distance and cosine similarity.
