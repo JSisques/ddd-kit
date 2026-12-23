@@ -118,6 +118,17 @@ describe('toProblemDetailsErrorFromGraphQL', () => {
     expect(error.issues).toEqual([]);
   });
 
+  it('replaces a lone surrogate in a path, which a URI cannot carry, instead of failing', () => {
+    const body: unknown = JSON.parse(
+      '{"errors":[{"message":"a","extensions":{"code":"INVALID_REQUEST","status":400}},{"message":"b","path":["\\ud800","ok"]}]}',
+    );
+
+    expect(toProblemDetailsErrorFromGraphQL(body, 200)).toMatchObject({
+      code: 'INVALID_REQUEST',
+      issues: [{ pointer: '#/%EF%BF%BD/ok', detail: 'b' }],
+    });
+  });
+
   it.each([null, 'Bad Gateway', { message: 'nope' }, { data: null }, { errors: [] }, { errors: 'x' }, { errors: ['x'] }])(
     'describes a body that is not a GraphQL error response as UNKNOWN_ERROR with the response status',
     (body) => {

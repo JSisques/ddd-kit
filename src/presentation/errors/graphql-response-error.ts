@@ -10,11 +10,14 @@ const text = (body: Body, key: string): string | undefined => {
   return typeof value === 'string' ? value : undefined;
 };
 
-/** A GraphQL `path` becomes a JSON pointer, the form `issues` already uses: `['order', 'items', 0]` → `#/order/items/0`. */
+/**
+ * A GraphQL `path` becomes a JSON pointer, the form `issues` already uses: `['order', 'items', 0]` →
+ * `#/order/items/0`. A lone surrogate, which `encodeURIComponent` refuses, becomes U+FFFD.
+ */
 const pointerOfPath = (path: unknown): string | undefined => {
   if (!Array.isArray(path) || path.length === 0) return undefined;
   if (!path.every((segment: unknown) => typeof segment === 'string' || typeof segment === 'number')) return undefined;
-  return `#/${path.map((segment: unknown) => encodeURIComponent(String(segment)).replaceAll('~', '%7E')).join('/')}`;
+  return `#/${path.map((segment: unknown) => encodeURIComponent(String(segment).toWellFormed()).replaceAll('~', '%7E')).join('/')}`;
 };
 
 const readIssues = (errors: readonly unknown[]): readonly IProblemIssue[] =>
