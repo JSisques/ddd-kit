@@ -25,6 +25,16 @@ const primitivesEqual = (a: ValueObjectPrimitives, b: ValueObjectPrimitives): bo
   return keys.length === Object.keys(b).length && keys.every((key) => key in b && scalarsEqual(a[key], b[key]));
 };
 
+/** Copies dates, arrays and plain objects at any depth. Anything else, such as a `RegExp` or a function, is kept. */
+const copyOptions = (options: unknown): unknown => {
+  if (options instanceof Date) return new Date(options.getTime());
+  if (Array.isArray(options)) return options.map(copyOptions);
+  if (typeof options !== 'object' || options === null) return options;
+  const prototype: unknown = Object.getPrototypeOf(options);
+  if (prototype !== Object.prototype && prototype !== null) return options;
+  return Object.fromEntries(Object.entries(options).map(([key, value]) => [key, copyOptions(value)]));
+};
+
 /**
  * Base for every value object. `validate()` is mandatory and runs on construction,
  * after `_value` and `options` are set, so it can read both.
@@ -49,7 +59,8 @@ export abstract class ValueObject<TValue, TOptions = undefined> {
   /** The options are required unless `TOptions` includes `undefined`, as it does by default. */
   constructor(value: TValue, ...[options]: undefined extends TOptions ? [options?: TOptions] : [options: TOptions]) {
     this._value = value;
-    this.options = options as TOptions;
+    // Copied, so changing them later does not change the rules.
+    this.options = copyOptions(options) as TOptions;
     this.validate();
   }
 

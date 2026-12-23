@@ -117,6 +117,36 @@ describe('ValueObject options', () => {
     expect(new Forgetful('a').toPrimitives()).toBe('a');
   });
 
+  it('copies the options, with their dates, arrays and nested objects', () => {
+    interface IRules {
+      from: Date;
+      tags: string[];
+      nested: { names: string[] };
+      pattern: RegExp;
+    }
+
+    class Ruled extends ValueObject<string, IRules> {
+      get rules(): IRules {
+        return this.options;
+      }
+
+      protected validate(): void {}
+
+      toPrimitives(): string {
+        return this._value;
+      }
+    }
+
+    const options: IRules = { from: new Date(0), tags: ['a'], nested: { names: ['b'] }, pattern: /a/ };
+    const ruled = new Ruled('a', options);
+    options.from.setTime(99);
+    options.tags.length = 0;
+    options.nested.names.push('c');
+
+    expect(ruled.rules).toEqual({ from: new Date(0), tags: ['a'], nested: { names: ['b'] }, pattern: /a/ });
+    expect(ruled.rules.pattern).toBe(options.pattern);
+  });
+
   it('lets a subclass omit options whose type includes undefined', () => {
     class Lenient extends ValueObject<string, IMaxOptions | undefined> {
       protected validate(): void {
