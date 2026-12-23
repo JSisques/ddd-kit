@@ -31,8 +31,8 @@ export class DuplicateDropEventBusMiddleware implements IBusMiddleware<Integrati
     const claim = await this.inbox.claim(event.eventId);
     if (claim.status === 'processed') return undefined;
     if (claim.status === 'in-progress') throw new MessageInProgressException(`Event ${event.eventId}`);
-    const result = await runClaimed(this.inbox, event.eventId, next);
-    await this.inbox.complete(event.eventId);
+    const result = await runClaimed(this.inbox, event.eventId, claim.token, next);
+    await this.inbox.complete(event.eventId, claim.token);
     return result;
   }
 }

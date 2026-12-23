@@ -1,9 +1,9 @@
 /**
- * What {@link IInbox.claim} found: the caller now holds the id, another run holds it, or the work
- * for it already succeeded, with the `value` it was completed with.
+ * What {@link IInbox.claim} found: the caller now holds the id under `token`, another run holds it,
+ * or the work for it already succeeded, with the `value` it was completed with.
  */
 export type InboxClaim =
-  | { readonly status: 'claimed' }
+  | { readonly status: 'claimed'; readonly token: string }
   | { readonly status: 'in-progress' }
   | { readonly status: 'processed'; readonly value: unknown };
 
@@ -18,20 +18,28 @@ export type InboxClaim =
  *
  * An adapter must let the claim of a crashed process expire, because nothing else completes or
  * releases it and the message would never run. A processed id does not expire with it.
+ *
+ * Each claim has its own token, so a run that outlives its claim cannot touch the one that replaced it.
+ * A token stays current until another claim takes the id: a run that ends after its claim expired, but
+ * before anyone else took the id, still completes it.
  */
 export interface IInbox {
   /**
-   * Claims `id` in one atomic step: of any number of simultaneous calls, only one gets `claimed`.
-   * The others get `in-progress`, and after {@link complete} every call gets `processed`.
+   * Claims `id` in one atomic step: of any number of simultaneous calls, only one gets `claimed`,
+   * with a token that no other claim of the id ever had. The others get `in-progress`, and after {@link complete} every call gets `processed`.
    */
   claim(id: string): Promise<InboxClaim>;
 
   /**
-   * Marks a claimed id as processed and stores `value` with it. An adapter may serialize the value, so
-   * pass only what survives that. Idempotent: completing an id twice changes nothing, its value included.
+   * Marks the id claimed with `token` as processed and stores `value` with it. An adapter may serialize
+   * the value, so pass only what survives that. Does nothing when `token` is not the one of the current
+   * claim, in one atomic step, so completing twice changes nothing, the value included.
    */
-  complete(id: string, value?: unknown): Promise<void>;
+  complete(id: string, token: string, value?: unknown): Promise<void>;
 
-  /** Gives a claim up after a failure, so a retry can claim the id. Does nothing to a processed id. */
-  release(id: string): Promise<void>;
+  /**
+   * Gives a claim up after a failure, so a retry can claim the id. Does nothing when `token` is not the
+   * one of the current claim, in one atomic step, nor to a processed id.
+   */
+  release(id: string, token: string): Promise<void>;
 }

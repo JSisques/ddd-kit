@@ -1,4 +1,5 @@
 import type { IInbox, InboxClaim } from '../../application/messages/inbox.js';
+import { generateUuidV7 } from '../../domain/value-objects/uuid/generate-uuid-v7.js';
 
 /**
  * In-memory `IInbox` for tests and prototypes, in the same spirit as the other in-memory adapters:
@@ -10,23 +11,26 @@ import type { IInbox, InboxClaim } from '../../application/messages/inbox.js';
  * time-windowed or capped store), or memory grows without limit.
  */
 export class InMemoryInbox implements IInbox {
-  private readonly claimedIds = new Set<string>();
+  /** The token of the current claim of each id. */
+  private readonly claimTokens = new Map<string, string>();
   private readonly processedValues = new Map<string, unknown>();
 
   /** Atomic because nothing awaits between the check and the claim. */
   async claim(id: string): Promise<InboxClaim> {
     if (this.processedValues.has(id)) return { status: 'processed', value: this.processedValues.get(id) };
-    if (this.claimedIds.has(id)) return { status: 'in-progress' };
-    this.claimedIds.add(id);
-    return { status: 'claimed' };
+    if (this.claimTokens.has(id)) return { status: 'in-progress' };
+    const token = generateUuidV7();
+    this.claimTokens.set(id, token);
+    return { status: 'claimed', token };
   }
 
-  async complete(id: string, value?: unknown): Promise<void> {
-    this.claimedIds.delete(id);
-    if (!this.processedValues.has(id)) this.processedValues.set(id, value);
+  async complete(id: string, token: string, value?: unknown): Promise<void> {
+    if (this.claimTokens.get(id) !== token) return;
+    this.claimTokens.delete(id);
+    this.processedValues.set(id, value);
   }
 
-  async release(id: string): Promise<void> {
-    this.claimedIds.delete(id);
+  async release(id: string, token: string): Promise<void> {
+    if (this.claimTokens.get(id) === token) this.claimTokens.delete(id);
   }
 }

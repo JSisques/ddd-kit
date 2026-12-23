@@ -214,12 +214,13 @@ sequenceDiagram
     else in progress
         M-->>C: MessageInProgressException, deliver it again
     else claimed
+        Note over M,I: the claim comes with a token
         M->>H: next()
         alt handler fails
-            M->>I: release(eventId)
+            M->>I: release(eventId, token)
             H-->>C: same error
         else handler succeeds
-            M->>I: complete(eventId)
+            M->>I: complete(eventId, token)
             M-->>C: result
         end
     end
@@ -227,7 +228,8 @@ sequenceDiagram
 
 The claim is atomic, so two simultaneous deliveries run the handler once. If `complete` fails, the error
 propagates and the claim is kept. An adapter must let the claim of a crashed process expire; `InMemoryInbox`
-does not, because it lives in one process ([ADR-0024](../../decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)).
+does not, because it lives in one process. The token of a claim lets the inbox ignore a run that outlived its
+claim: it can neither free nor complete the claim of the run that replaced it ([ADR-0024](../../decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)).
 
 ## Consumer pipeline
 
@@ -251,10 +253,10 @@ sequenceDiagram
             P->>C: deliver(event)
         end
         alt handler succeeded
-            P->>I: complete(eventId)
+            P->>I: complete(eventId, token)
         else policy gave up
             P->>D: record(event, lastError, attempts)
-            P->>I: release(eventId)
+            P->>I: release(eventId, token)
         end
         P-->>B: resolve
     end
@@ -308,10 +310,10 @@ sequenceDiagram
         else claimed
             F->>D: dispatch()
             alt dispatch fails
-                F->>I: release(id)
+                F->>I: release(id, token)
                 D-->>S: same error
             else dispatch succeeds
-                F->>I: complete(id, payload hash and result)
+                F->>I: complete(id, token, payload hash and result)
                 F-->>S: dispatched true, result
             end
         end

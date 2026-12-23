@@ -119,7 +119,7 @@ describe('MessageConsumerPipeline', () => {
 
     expect(error).toBeInstanceOf(AggregateError);
     expect((error as AggregateError).errors).toEqual([failure, queueFailure]);
-    expect(await inbox.claim(EVENT.eventId)).toEqual({ status: 'claimed' });
+    expect(await inbox.claim(EVENT.eventId)).toEqual({ status: 'claimed', token: expect.any(String) });
   });
 
   it.each(['claim', 'complete'] as const)(

@@ -80,8 +80,8 @@ export async function dispatchIdempotently<T>({
   }
   if (claim.status === 'in-progress') throw new MessageInProgressException('A request with this Idempotency-Key');
 
-  const result = await runClaimed(inbox, id, dispatch);
-  await inbox.complete(id, { fingerprint, result } satisfies IStoredDispatch<T>);
+  const result = await runClaimed(inbox, id, claim.token, dispatch);
+  await inbox.complete(id, claim.token, { fingerprint, result } satisfies IStoredDispatch<T>);
   return { dispatched: true, result };
 }
 
