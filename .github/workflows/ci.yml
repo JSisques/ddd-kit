@@ -68,3 +68,14 @@ jobs:
       - run: pnpm add -D graphql@${{ matrix.graphql }}
 
       - run: pnpm check
+
+  # The only check of this workflow that the branch protection of main requires. Its name does not change with
+  # the matrices. Every other job goes in `needs`.
+  ci-ok:
+    # Without always(), a failed job would skip this one, and GitHub takes a skipped check as passed.
+    if: always()
+    needs: [check, check-node, check-graphql-16]
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
