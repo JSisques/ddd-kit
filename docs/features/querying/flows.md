@@ -3,6 +3,7 @@ title: Querying — flows
 owner: Javier Plaza Sisqués
 sources:
   - src/transport/querying/parse-criteria.ts
+  - src/transport/querying/convert-filter-text.ts
   - src/transport/graphql/criteria-input.ts
   - src/transport/graphql/pagination-input.ts
   - src/infrastructure/querying/apply-criteria.ts
@@ -10,7 +11,8 @@ sources:
   - src/domain/querying/filter-field-registry/**
   - src/presentation/querying/**
   - tests/contracts/criteria-query-string.spec.ts
-verified: 6408c30
+  - tests/architecture/layers.spec.ts
+verified: 0d96693
 status: current
 ---
 
@@ -64,7 +66,7 @@ sequenceDiagram
 `criteriaToQueryString(criteria)` (`src/presentation/querying/criteria-to-query-string.ts`):
 
 1. Filters in order, one `filter[<field>][<operator>]=<value>` each; `in` repeats the key once per value.
-   Field names and values go through `encodeURIComponent`, so `a&b = c,d` becomes `a%26b%20%3D%20c%2Cd`.
+   A `Date` is written as ISO 8601. Field names and values go through `encodeURIComponent`, so `a&b = c,d` becomes `a%26b%20%3D%20c%2Cd`.
 2. One `sort=` parameter joining the sorts with `,`, `-` prefixed for `desc`, field names encoded.
 3. `page=` and `pageSize=` when `criteria.pagination` is not `null`. No leading `?`.
 
@@ -189,7 +191,9 @@ sequenceDiagram
     T->>T: expect(parsed).toEqual(criteria)
 ```
 
-The test does not cover the cases listed under [building the query string](#building-the-query-string-on-the-client).
+The same spec also checks some of the refusals listed under
+[building the query string](#building-the-query-string-on-the-client) against what `parseCriteria` does with
+the text such a criteria would give: it rejects it, or reads another sort.
 It is the only place that keeps both sides of ADR-0008 in step, because `presentation` and `transport`
 may not import each other (`tests/architecture/layers.spec.ts`).
 

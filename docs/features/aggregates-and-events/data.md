@@ -10,7 +10,9 @@ sources:
   - src/infrastructure/persistence/in-memory-event-store.ts
   - src/infrastructure/persistence/in-memory-snapshot-store.ts
   - src/infrastructure/persistence/event-sourced-repository.ts
-verified: 6408c30
+  - src/infrastructure/persistence/in-memory-unit-of-work.ts
+  - src/infrastructure/execution-context/stamp-event-envelopes.ts
+verified: 0d96693
 status: current
 ---
 
@@ -57,8 +59,8 @@ classDiagram
 | Field | Meaning | Valid values | Written by |
 |---|---|---|---|
 | `id` | Identity | A value object | Constructor |
-| `version` | Concurrency token | Starts at 0 | Constructor. `apply` and `rehydrate` on event-sourced aggregates. Repositories call the static `AggregateRoot.restoreVersion(aggregate, version)` after storing a state-stored aggregate or loading a snapshot |
-| `events` (private) | Recorded, not yet handed over | | `record`. Emptied by `clearDomainEvents`, which the repositories call after a successful save, or once the write is staged in a unit of work. `clearDomainEvents(count)` removes only the oldest `count` |
+| `version` | Concurrency token | Starts at 0 | Constructor. `apply` and `rehydrate` on event-sourced aggregates. Repositories call the static `AggregateRoot.restoreVersion(aggregate, version)` after storing or deleting a state-stored aggregate (a delete sets 0) or loading a snapshot |
+| `events` (private) | Recorded, not yet handed over | | `record`. Emptied by `clearDomainEvents`, which the repositories call after a successful save or delete, or once the write is staged in a unit of work. `clearDomainEvents(count)` removes only the oldest `count` |
 
 ### Event envelope (`src/domain/events/domain-event.ts`)
 
@@ -75,7 +77,8 @@ classDiagram
 Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization.
 Both write repositories overwrite `correlationId` and `causationId` on `save` while a message is being handled
 ([messaging](../messaging/README.md)), so a save rejects with `TypeError`, storing nothing, when a recorded event
-is frozen.
+is frozen. `causationId` stays as recorded when the handled message has no id. `InMemoryWriteRepository.delete`
+stamps the events in the same way.
 
 In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. `apply`
 throws `RangeError` for any other version, before changing anything. The event store takes a stream's version

@@ -13,7 +13,7 @@ sources:
   - src/infrastructure/persistence/**
   - src/infrastructure/repositories/**
   - src/infrastructure/clock/**
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -136,7 +136,7 @@ How to recover the events:
 
 | Case | Recovery |
 |---|---|
-| `save` without a unit of work | Save (or delete) the same instance again. It still holds the events and publishes them all again, with the same `eventId`, so the handlers that already ran must be idempotent. The stored version goes up once more |
+| `save` without a unit of work | Save (or delete) the same instance again. It still holds the events and publishes them all again, with the same `eventId`, so the handlers that already ran must be idempotent. A repeated `save` raises the stored version once more |
 | Instance lost or reloaded, process stopped, or `save` inside a run | The events cannot be published again. Only what the outbox stored is still delivered |
 
 So the event bus is best effort across a failure. For an event that must not be lost, translate it and append it

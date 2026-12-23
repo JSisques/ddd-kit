@@ -3,7 +3,9 @@ title: Value objects — overview
 owner: Javier Plaza Sisqués
 sources:
   - src/domain/value-objects/**
-verified: 6408c30
+  - src/domain/builders/builder.ts
+  - src/infrastructure/repositories/storage-key.ts
+verified: 0d96693
 status: current
 ---
 
@@ -82,7 +84,8 @@ an `OrderId` is expected does not compile.
 
 ## Depends on / used by
 
-- Uses the `uuid` package (`generateUuidV7` only) and the runtime's `Intl` (locale and timezone).
+- Uses the `uuid` package (`generateUuidV7` only) and the runtime's `Intl` (locale and timezone) and `URL` parser
+  (URL).
 - Used by entities and aggregates as their id type ([aggregates and events](../aggregates-and-events/README.md)).
   The in-memory repositories key ids by their primitives (`src/infrastructure/repositories/storage-key.ts`).
 - The HTTP status of each exception code belongs to [errors](../errors/README.md).

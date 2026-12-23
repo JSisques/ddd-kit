@@ -6,7 +6,7 @@ sources:
   - package.json
   - tests/architecture/graphql.spec.ts
   - tests/contracts/graphql-error.spec.ts
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -67,7 +67,7 @@ The TypeScript input interfaces do not define a GraphQL schema: the application 
 ## Depends on / used by
 
 - Uses: `graphql`, `Criteria` and its parts from `domain`, the kit's exception base classes, and
-  `ErrorStatusRegistry` and `InvalidRequestException` from `transport`.
+  `ErrorStatusRegistry`, `InvalidRequestException` and the text conversion of `parseCriteria` from `transport`.
 - Used by: the application's GraphQL layer. On the client side, `presentation` reads the errors back without
   importing this subpath ([errors](../errors/README.md)); `tests/contracts/graphql-error.spec.ts` keeps the two
   sides in step.

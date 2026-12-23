@@ -13,7 +13,7 @@ sources:
   - src/infrastructure/persistence/in-memory-unit-of-work.ts
   - src/infrastructure/repositories/in-memory-write-repository.ts
   - src/transport/idempotency/**
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -79,10 +79,11 @@ caller reads, with no state change.
 ## Publishing domain events
 
 The write repository is the usual publisher: `save` stores the aggregate, publishes `peekDomainEvents()`, and
-then calls `clearDomainEvents()` (`src/infrastructure/repositories/in-memory-write-repository.ts:save`).
+then clears the events it published with `clearDomainEvents(events.length)`, so one recorded during the publish
+stays; `delete` publishes the same way (`src/infrastructure/repositories/in-memory-write-repository.ts`).
 The diagram leaves out the middlewares, which wrap the whole batch.
 
-If the repository has a `unitOfWork` and a run is active, `save` stores and publishes nothing yet. Handlers run
+If the repository has a `unitOfWork` and a run is active, `save` stores and publishes nothing yet, and takes the events off the aggregate. Handlers run
 after the outermost run commits, so a handler that throws rejects `run`, the aggregate stays stored and it no
 longer holds its events. Append to the outbox in the command handler, not in a domain event handler.
 
@@ -112,7 +113,7 @@ sequenceDiagram
         end
     end
     B-->>W: resolve
-    W->>W: aggregate.clearDomainEvents()
+    W->>W: aggregate.clearDomainEvents(events.length)
     W-->>U: resolve
 ```
 
@@ -122,7 +123,7 @@ What the code does when an event handler throws
 
 - The remaining handlers **of that event** do not run: the loop `await`s each handler and lets the error escape.
 - Every **later event of the batch** does not run either: one event stops the whole `publish`.
-- The error reaches the caller as-is. With `InMemoryWriteRepository`, `clearDomainEvents()` never runs, so the
+- The error reaches the caller as-is. With `InMemoryWriteRepository` outside a unit of work, `clearDomainEvents` never runs, so the
   stored aggregate still holds its events. A second `save` of that same instance publishes them again
   ([how to recover the events](../aggregates-and-events/README.md#when-a-publish-fails-after-a-save)).
 - An event nobody subscribes to is accepted and ignored (`publish` resolves `undefined`).
@@ -315,7 +316,7 @@ sequenceDiagram
             F->>D: dispatch()
             alt dispatch fails
                 F->>I: release(id, token)
-                D-->>S: same error
+                F-->>S: same error
             else dispatch succeeds
                 F->>I: complete(id, token, payload hash and result)
                 F-->>S: dispatched true, result
@@ -326,7 +327,7 @@ sequenceDiagram
 
 The header name is matched in any casing, and an empty value counts as no key. The result of the first
 request is stored with a SHA-256 of the payload JSON, not the payload, so a repeated request gets it back; it
-must survive the adapter's serialization and is kept as long as the key. The payload must be JSON data: a `Map`,
+must survive the adapter's serialization and is kept as long as the key. With a key, the payload must be JSON data: a `Map`,
 a `Set`, `NaN` or an infinite number in it throws a `TypeError` before the command runs, because JSON writes
 different ones alike. Two simultaneous requests with one key and scope run the command once.
 If `complete` fails, the request rejects although the command ran, and the key stays claimed, so a retry does
@@ -344,7 +345,7 @@ not run it again until the claim expires.
 | `next()` called twice | the middleware chain | the operation fails | plain `Error` |
 | Publication keeps failing | `OutboxRelay.relay` | rejected `relay`, entries stay pending | the publisher's error |
 | Message can never be published | the application's `IMessagePublisher` | dead letter queue | `MESSAGE_REJECTED` |
-| Append outside a unit of work | `InMemoryOutbox.append` | rejected promise | `UnitOfWorkNotActiveException` |
+| Append outside a unit of work | `InMemoryOutbox.append` | rejected promise | `UNIT_OF_WORK_NOT_ACTIVE` |
 | Duplicate while the first run is going | `DuplicateDropEventBusMiddleware`, `dispatchIdempotently` | rejected promise | `MESSAGE_IN_PROGRESS` |
 | Key reused with another payload | `dispatchIdempotently` | rejected promise | `IDEMPOTENCY_KEY_REUSED` |
 | Consumer handler throws | `InMemoryMessageConsumer.deliver` | rejected `deliver`, no retry | the handler's error |

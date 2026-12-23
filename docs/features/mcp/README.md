@@ -5,7 +5,8 @@ sources:
   - src/transport/mcp/**
   - package.json
   - tests/architecture/mcp.spec.ts
-verified: 6408c30
+  - src/transport/validation/validate-input.ts
+verified: 0d96693
 status: current
 ---
 

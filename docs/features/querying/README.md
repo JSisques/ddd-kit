@@ -11,7 +11,8 @@ sources:
   - src/transport/graphql/pagination-input.ts
   - src/presentation/querying/**
   - tests/contracts/criteria-query-string.spec.ts
-verified: 6408c30
+  - tests/architecture/layers.spec.ts
+verified: 0d96693
 status: current
 ---
 

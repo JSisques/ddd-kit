@@ -3,7 +3,7 @@ title: Value objects — data model
 owner: Javier Plaza Sisqués
 sources:
   - src/domain/value-objects/**
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -15,7 +15,7 @@ the table.
 
 ## Primitive value objects
 
-Input is stored as given.
+Input is stored as given, except that `UuidValueObject` lowercases it.
 
 | Value object | Options | Accepts | `toPrimitives()` | Code |
 |---|---|---|---|---|

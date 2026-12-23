@@ -7,7 +7,7 @@
 
 | What | Decision |
 |------|----------|
-| Filters | `filter[<field>][<operator>]=<value>`, with the operators of `FILTER_OPERATORS` |
+| Filters | `filter[<field>][<operator>]=<value>`, with the operators of `FILTER_OPERATOR` |
 | Sorts | `sort=<field>` ascending and `sort=-<field>` descending, comma-separated in order |
 | Pagination | `page` (1-based) and `pageSize`, as in `IPagination` |
 | Who writes it | `presentation` builds the query string from a `Criteria` ([ADR-0009](0009-presentation-ships-errors-pagination-and-request-state.md)) |

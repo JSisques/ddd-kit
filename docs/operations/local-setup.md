@@ -9,7 +9,7 @@ sources:
   - vitest.config.ts
   - eslint.config.js
   - .github/workflows/ci.yml
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -57,7 +57,7 @@ The `ci-ok` job passes only when all of these jobs pass, and it is the one the b
 |---|---|
 | `src/**/*.spec.ts` | Unit tests next to the code they cover |
 | `tests/architecture/` | The layer dependency rule and the isolation of the `mcp` and `graphql` subpaths, see [layers](../architecture/c4-containers.md#dependency-rule) |
-| `tests/contracts/` | Wire contracts: Problem Details, GraphQL errors and the `Criteria` query string |
+| `tests/contracts/` | Wire contracts: Problem Details, GraphQL errors, the `Criteria` query string, the result types of messages and the HTTP statuses of the resilience errors |
 
 ## TypeScript
 

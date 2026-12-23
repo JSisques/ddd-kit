@@ -10,7 +10,7 @@ sources:
   - src/presentation/errors/**
   - tests/contracts/problem-details.spec.ts
   - tests/contracts/graphql-error.spec.ts
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -33,9 +33,9 @@ sequenceDiagram
     alt code registered, status < 500
         R-->>F: 400 / 404 / 409 ...
         F-->>C: status, PROBLEM_JSON_MEDIA_TYPE, body (detail = error.message)
-    else code known but unregistered
-        R-->>F: 500
-        F-->>C: 500, body (detail = "An unexpected error occurred.", code kept)
+    else status 500 or above (503, 504, or 500 for an unregistered code)
+        R-->>F: 500 / 503 / 504
+        F-->>C: status, body (detail = "An unexpected error occurred.", code kept)
     else not a kit exception
         F-->>C: 500, body (code = INTERNAL_ERROR, detail hidden)
     end
@@ -127,7 +127,8 @@ sequenceDiagram
     alt unknown tool
         B-->>C: JSON-RPC error -32602
     else known tool
-        B->>R: dispatch(name, arguments)
+        B->>B: createContext(extra), when given
+        B->>R: dispatch(name, arguments, context)
         alt success
             R-->>B: serialized result
             B-->>C: text content
@@ -139,7 +140,7 @@ sequenceDiagram
     end
 ```
 
-The bridge does not log what it hides. A bus middleware sees the original error of a handler, not one thrown by the tool's `createMessage` or `serializeResult` ([ADR-0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md)).
+The bridge does not log what it hides. A bus middleware sees the original error of a handler, not one thrown by `createContext` or by the tool's `createMessage` or `serializeResult` ([ADR-0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md)).
 
 ## Client with a non-problem body
 

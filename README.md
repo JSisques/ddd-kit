@@ -6,18 +6,19 @@ Framework-free DDD building blocks for TypeScript: aggregate root with domain ev
 
 The kit defines how to work: the contracts, base classes and conventions of every layer, with the framework-free logic of patterns such as event sourcing and the outbox, and in-memory adapters for tests and prototypes. Real adapters (databases, brokers, frameworks) belong to each application ([ADR-0010](docs/decisions/0010-the-kit-defines-how-to-work.md)).
 
-> Work in progress. `0.1.0` ships the `domain` layer; the other layers are on their way to `0.2.0`. What comes next is in the [roadmap](ROADMAP.md), and the decisions behind it in the [ADRs](docs/decisions/README.md).
+> Work in progress. This page describes `main`, where every layer is built. npm still has `0.1.0`, with an early version of the `domain` layer only; the rest ships in `0.2.0`, with breaking changes. What is pending is in the [roadmap](ROADMAP.md), the decisions are in the [ADRs](docs/decisions/README.md), and each feature is explained in the [documentation](docs/README.md).
 
 ## Domain
 
 | Area | Exports |
 | --- | --- |
-| Aggregates | `AggregateRoot` (extends `Entity`; event buffer, optimistic-locking version), `Builder`, `IBuilderFactory` |
+| Aggregates | `AggregateRoot` (extends `Entity`; event buffer, optimistic-locking version), `EventSourcedAggregateRoot` (`apply` changes the state and records the event, `rehydrate` replays the history), `Builder`, `IBuilderFactory` |
 | Entities | `Entity` (identity, null-safe equality by id) |
-| Events | `DomainEvent`, `IEventMetadata`, `IEventMetadataInput`, `generateEventMetadata` (the envelope: `eventId` UUID v7, aggregate id, type and version, `occurredAt` from the caller) |
-| Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7`, `EmailValueObject`, `UrlValueObject`, `SlugValueObject`, `LocaleValueObject`, `TimezoneValueObject`, `IpValueObject`, `PhoneValueObject`, `PhoneCodeValueObject`, `FilenameValueObject`, `MimeTypeValueObject`, `LengthUnitValueObject`, `NumericRangeValueObject`, `DimensionsValueObject`, `VectorValueObject`, `ColorValueObject`, `HexValueObject`, `JsonValueObject` |
+| Events | `DomainEvent`, `IEventMetadata`, `IEventMetadataInput`, `generateEventMetadata` (the envelope: `eventId` UUID v7, aggregate id, type and version, `occurredAt` from the caller), `DEFAULT_EVENT_SCHEMA_VERSION` |
+| Event sourcing | `IEventStore` (`append`, `read`, `readAll`) with `IStoredEvent`, `ISnapshotStore` (`load`, `save`) with `ISnapshot`, `ISnapshotPolicy` ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)) |
+| Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7`, `EmailValueObject`, `UrlValueObject`, `SlugValueObject`, `LocaleValueObject`, `TimezoneValueObject`, `IpValueObject`, `PhoneValueObject`, `PhoneCodeValueObject`, `FilenameValueObject`, `MimeTypeValueObject`, `LengthUnitValueObject` (`LENGTH_UNITS`), `NumericRangeValueObject`, `DimensionsValueObject`, `VectorValueObject`, `ColorValueObject`, `HexValueObject`, `JsonValueObject` |
 | Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |
-| Querying | `Criteria`, `IFilter`, `FilterOperator` (`FILTER_OPERATOR`), `ISort`, `SortDirection` (`SORT_DIRECTION`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry` |
+| Querying | `Criteria`, `IFilter` (`ISingleValueFilter` or `IListFilter`: the operator decides the type of the value), `FilterOperator` (`FILTER_OPERATOR`), `ISort`, `SortDirection` (`SORT_DIRECTION`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry`, `InvalidFilterFieldException` |
 | Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`), `IDeleteRepository` (`delete(aggregate)`, only for stores that can delete), `VersionConflictException` (a stale save) |
 
 Every exception declares its code once as `static readonly CODE` and passes it as the `DomainException<TCode>` type argument, so `error.code` is typed as that literal. Compare against the class constant instead of a string:
@@ -69,11 +70,17 @@ The primitives of a value object can be scalars, `null`, and arrays and records 
 | Commands | `Command<TResult>`, `CommandResult`, `ICommandHandler`, `ICommandBus` (`dispatch`) |
 | Queries | `Query<TResult>`, `QueryResult`, `IQueryHandler`, `IQueryBus` (`ask`) |
 | Events | `IEventHandler`, `IEventBus` (`publish`) |
+| Integration events | `IntegrationEvent`, `generateIntegrationEvent`, `integrationEventToHandledMessage`, `IDomainEventTranslator` (`translate`): the versioned contract that crosses bounded contexts, apart from the domain events ([ADR-0016](docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)) |
+| Messaging | `IMessagePublisher` (`publish`), `IMessageConsumer` (`register`, `deliver`), `IMessageSerializer`, `EventNameRegistry` (the schema of each event by name and version), `IOutbox`, `IInbox` ([ADR-0024](docs/decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)), `IDeadLetterQueue`, `MessageRejectedException`, `MessageInProgressException` |
 | Clock | `IClock` (`now`) |
 | Middleware | `IBusMiddleware` (`handle`), a cross-cutting concern that wraps every bus operation. For `publish` the middleware receives the whole batch of events as one message, and `next` may be called at most once |
 | Execution context | `IExecutionContext`, `IHandledMessage`, the `IExecutionContextStore` port with `configureExecutionContextStore`, `runWithMessage`, `currentHandledMessage`, `currentExecutionContext` and `inheritedExecutionContext`: the context of the message being handled travels without being passed by hand ([ADR-0014](docs/decisions/0014-buses-take-middleware-and-carry-an-execution-context.md)) |
 | Persistence | `IUnitOfWork` (`run(work)`): the transaction a command runs in. The changes registered inside the work commit when it succeeds and are discarded when it throws ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)) |
 | Projections | `IProjection` (`checkpoint`, `project`, `rebuild`): consumes events and updates a read model. Its checkpoint is a position of `readAll`, and rebuilding clears the read model and reads from position 0 ([ADR-0019](docs/decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md)) |
+| Cache | `ICache` (`get`, `set` with a time to live, `delete`) ([ADR-0017](docs/decisions/0017-resilience-retries-circuit-breaker-timeout-cache-and-health.md)) |
+| Health | `IHealthIndicator` (`check`), `HealthAggregator`, which combines the indicators into one report |
+| Observability | `ILogger` (`log`), `IMetrics` (`increment`, `observe`) ([ADR-0018](docs/decisions/0018-observability-goes-through-logger-and-metrics-ports.md)) |
+| Validation | `IStandardSchemaV1` and its result types, copied from [Standard Schema](https://standardschema.dev/) so the kit depends on no validator |
 | Exceptions | `ApplicationException`, with the same `static readonly CODE` pattern as `DomainException` |
 
 A command or query declares what its handler returns, so the bus returns that type. Handlers return their value and fail by throwing ([ADR-0003](docs/decisions/0003-handlers-fail-with-typed-exceptions.md)).
@@ -90,15 +97,20 @@ const orderId = await commandBus.dispatch(new PlaceOrder('book')); // string
 
 ## Infrastructure
 
-In-memory adapters with no framework, for tests and prototypes. Nothing survives a restart.
+In-memory adapters for tests and prototypes, where nothing survives a restart, and the framework-free logic that works over any adapter: the event-sourced repository, the outbox relay, the consumer pipeline, the retry policy, the circuit breaker, the timeout and the bus middlewares.
 
 | Area | Exports |
 | --- | --- |
 | Buses | `InMemoryCommandBus`, `InMemoryQueryBus` (`register`), `InMemoryEventBus` (`subscribe`), `HandlerNotFoundException`, `HandlerAlreadyRegisteredException`; each bus runs its registered middlewares in registration order (`use`), and `dispatch` / `ask` take an optional execution context |
 | Execution context | `AsyncLocalStorageExecutionContextStore`: the `AsyncLocalStorage` store for Node, isolating concurrent runs. The default store already does this on the supported Node versions; configure this one only on a runtime without `process.getBuiltinModule` |
 | Querying | `applyCriteria`: filters, sorts and paginates an array as a database would |
-| Repositories | `InMemoryWriteRepository` (optimistic locking by `version`, publishes the recorded events after storing; with the `unitOfWork` option, both wait for the commit), `InMemoryReadRepository` (`put`, `remove`, `findByCriteria`) |
+| Repositories | `InMemoryWriteRepository` (optimistic locking by `version`, publishes the recorded events after storing; with the `unitOfWork` option, both wait for the commit), `InMemoryReadRepository` (`put`, `remove`, `findById`, `findByCriteria`), `storageKey` (the map key of an id, also part of the stream name) |
 | Persistence | `IPersistenceMapper` (`toDomain`, `toPersistence`), maps an aggregate to and from the model that persistence stores |
+| Event sourcing | `EventSourcedRepository` (appends the new events of an aggregate and rebuilds it by replaying them, from a snapshot when it has one), `InMemoryEventStore`, `InMemorySnapshotStore`, `EveryNEventsSnapshotPolicy` |
+| Messaging | `OutboxRelay` (publishes the pending entries of an outbox, at least once), `MessageConsumerPipeline` (adds the inbox, the retry policy and the dead letter queue to a consumer), `DuplicateDropEventBusMiddleware`, `JsonMessageSerializer`, `InMemoryOutbox`, `InMemoryInbox`, `InMemoryDeadLetterQueue`, `InMemoryMessagePublisher`, `InMemoryMessageConsumer` ([ADR-0016](docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)) |
+| Resilience | `RetryPolicy` (exponential backoff with jitter), `CircuitBreaker`, `CircuitOpenException`, `Timeout`, `TimeoutException` ([ADR-0017](docs/decisions/0017-resilience-retries-circuit-breaker-timeout-cache-and-health.md)) |
+| Cache | `InMemoryCache` |
+| Observability | `ObservabilityBusMiddleware` (one log entry, one counter and one duration per bus operation), `ConsoleLogger`, `InMemoryMetrics` ([ADR-0018](docs/decisions/0018-observability-goes-through-logger-and-metrics-ports.md)) |
 | Unit of work | `InMemoryUnitOfWork` (in-memory transaction: `registerChange` adds a change to the running work, commits run in registration order, a throwing work discards them; `InMemoryOutbox`, `InMemoryWriteRepository`, `InMemoryEventStore` and `InMemorySnapshotStore` can take part), `UnitOfWorkCommandBusMiddleware` (`bus.use` runs each command inside the unit of work), `UnitOfWorkNotActiveException` |
 | Clock | `SystemClock`, `FixedClock` (a frozen instant for tests) |
 
@@ -137,12 +149,12 @@ The backend side of HTTP, framework-free: it builds bodies and reads input, and 
 
 | Area | Exports |
 | --- | --- |
-| Errors | `toProblemDetails` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), `PROBLEM_JSON_MEDIA_TYPE`, `ErrorStatusRegistry`, `InvalidRequestException` |
+| Errors | `toProblemDetails` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), `PROBLEM_JSON_MEDIA_TYPE`, `ErrorStatusRegistry`, `InvalidRequestException`, `INTERNAL_ERROR_CODE` |
 | Auth | `IAuthenticator`, `IAuthorizer`, `IPrincipal`, `toAuthContext`, `UnauthenticatedException`, which answers 401, `ForbiddenException`, which answers 403 |
 | Context | `executionContextFromHeaders`, which reads `x-correlation-id` and `traceparent` into the execution context; the user and tenant stay null until the auth ports fill them |
 | Validation | `validateInput`, for any [Standard Schema](https://standardschema.dev/) (Zod, Valibot, ArkType...) |
 | Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` |
-| Idempotency | `dispatchIdempotently`, which reads the `Idempotency-Key` header and, through the inbox, answers a key repeated by the same operation, user and tenant with the original result, or rejects it when the payload changed |
+| Idempotency | `dispatchIdempotently`, which reads the `Idempotency-Key` header and, through the inbox, answers a key repeated by the same operation, user and tenant with the original result, or rejects it when the payload changed (`IdempotencyKeyReusedException`) |
 | Health | `toLivenessResponse`, `toReadinessResponse`, which turn a health report into a 200 or 503 response; liveness carries the status only, readiness every indicator |
 
 Each bounded context registers the HTTP status of its own exception codes; the kit's are already registered and anything unregistered answers 500 ([ADR-0006](docs/decisions/0006-http-status-comes-from-a-per-context-registry.md)).
@@ -200,9 +212,10 @@ The frontend side, with no UI framework.
 
 | Area | Exports |
 | --- | --- |
-| Errors | `toProblemDetailsError`, `ProblemDetailsError` (`code`, `fieldErrors`, `formErrors`) |
+| Errors | `toProblemDetailsError`, `ProblemDetailsError` (`code`, `fieldErrors`, `formErrors`), `toProblemDetailsErrorFromGraphQL`, `UNKNOWN_ERROR_CODE` |
+| Headers | `withClientHeaders`, which adds `x-correlation-id` and, when given, `Idempotency-Key` to the headers of a request ([ADR-0020](docs/decisions/0020-transport-and-presentation-edges.md)) |
 | Querying | `criteriaToQueryString`, `toPageViewModel` (`totalPages`, `hasPrevious`, `hasNext`) |
-| State | `RequestState` (`idle`, `loading`, `success`, `error`) |
+| State | `RequestState` (`idle`, `loading`, `success`, `error`), `REQUEST_STATE`, which builds each one |
 
 ## MCP
 
@@ -255,7 +268,7 @@ The kit does not verify the token: the SDK's auth layer (or your app) has to do 
 
 `toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`. A date sent as text matches no `Date`, so without a date scalar list the field in `fieldTypes`, the option of `parseCriteria`: `{ fieldTypes: { createdAt: 'date' } }`.
 
-`toCriteria` and `toPagination` take the page size options of `parseCriteria` as a second argument: `defaultPageSize` paginates every query, and `maxPageSize` rejects a larger `pageSize`. Both are optional, and without `maxPageSize` any page size is accepted.
+`toCriteria` and `toPagination` take the page size options of `parseCriteria` as a second argument: `defaultPageSize` paginates every query, and `maxPageSize` rejects a larger `pageSize`. Both are optional, and without `maxPageSize` the page size has no limit.
 
 `toCriteria` does not check which fields are allowed: that stays the caller's `FilterFieldRegistry` rule, run on the result. `graphql` is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
 
@@ -294,15 +307,15 @@ Each layer ships as its own subpath export. The package root re-exports `domain`
 
 | Import | Layer | May depend on |
 | --- | --- | --- |
-| `@jsisques/ddd-kit/domain` | Aggregates, value objects, domain events, criteria, repository ports | nothing |
-| `@jsisques/ddd-kit/application` | Commands, queries, handlers, use-case results, application ports | domain |
-| `@jsisques/ddd-kit/infrastructure` | Framework-free adapters for domain and application ports | domain, application |
-| `@jsisques/ddd-kit/presentation` | Frontend: view models, presenters, UI-facing mapping | domain, application |
-| `@jsisques/ddd-kit/transport` | Backend: request parsing, response envelopes, error mapping | domain, application |
-| `@jsisques/ddd-kit/mcp` | MCP tools that dispatch commands and queries through the buses (optional peer: `@modelcontextprotocol/sdk`) | domain, application, transport |
+| `@jsisques/ddd-kit/domain` | Aggregates, value objects, domain events, criteria, repository and event store ports | nothing |
+| `@jsisques/ddd-kit/application` | Commands, queries, handlers, integration events, application ports | domain |
+| `@jsisques/ddd-kit/infrastructure` | Framework-free adapters for domain and application ports, messaging and resilience logic | domain, application |
+| `@jsisques/ddd-kit/presentation` | Frontend: error and page view models, query strings, client headers, request state | domain, application |
+| `@jsisques/ddd-kit/transport` | Backend: request parsing, auth ports, idempotency, health responses, error mapping | domain, application |
+| `@jsisques/ddd-kit/mcp` | MCP tools that dispatch commands and queries through the buses (optional peer: `@modelcontextprotocol/sdk`) | domain, application, the errors of transport |
 | `@jsisques/ddd-kit/graphql` | Criteria and pagination inputs for GraphQL resolvers, and the mapping of exceptions to GraphQL errors (optional peer: `graphql`) | domain, application, transport |
 
-`tests/architecture/layers.spec.ts` enforces the dependency rule on every relative import.
+`tests/architecture/layers.spec.ts` enforces the dependency rule on every relative import; `mcp.spec.ts` and `graphql.spec.ts`, next to it, enforce the one of each subpath.
 
 ## License
 

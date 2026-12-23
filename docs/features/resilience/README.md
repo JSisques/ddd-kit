@@ -3,11 +3,12 @@ title: Resilience — overview
 owner: Javier Plaza Sisqués
 sources:
   - src/infrastructure/resilience/**
+  - src/application/clock/assert-timer-delay.ts
   - src/application/cache/**
   - src/infrastructure/cache/**
   - src/application/health/**
   - src/transport/health/**
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -121,7 +122,5 @@ No `data.md`: nothing here is persisted.
 
 ## Open questions
 
-- Every rejection counts against the circuit breaker, including a domain or validation error thrown by the work.
-  Should the caller be able to choose which errors count? `TBD (owner: Javier Plaza Sisqués)`
 - Readiness returns the `details` indicators give. Is that endpoint meant to be private?
   `TBD (owner: Javier Plaza Sisqués)`

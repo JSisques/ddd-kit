@@ -14,13 +14,16 @@ sources:
   - src/infrastructure/resilience/circuit-breaker.ts
   - src/infrastructure/resilience/timeout.ts
   - src/infrastructure/messaging/retry-policy.ts
+  - src/infrastructure/messaging/outbox-relay.ts
+  - src/infrastructure/messaging/duplicate-drop-middleware.ts
+  - src/transport/idempotency/**
   - src/transport/errors/**
   - src/transport/validation/validate-input.ts
   - src/transport/querying/parse-criteria.ts
   - src/transport/graphql/criteria-input.ts
   - src/transport/graphql/pagination-input.ts
   - src/presentation/errors/**
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -28,13 +31,14 @@ status: current
 
 Every exception class the kit ships, its `CODE`, where it is raised and the HTTP status of the default `ErrorStatusRegistry` (`src/transport/errors/error-status-registry.ts:KIT_STATUSES`). The registry rules are in [ADR-0006](../decisions/0006-http-status-comes-from-a-per-context-registry.md); how a code reaches the client over REST, GraphQL and MCP is in [Errors](../features/errors/README.md).
 
-The sections are grouped by the layer (and subpath export) that ships each class. There are 36 codes: 33 registered in `KIT_STATUSES` and 3 that answer 500 because they are not. A context can override any of them.
+The sections are grouped by the layer (and subpath export) that ships each class. There are 37 codes: 33 registered in `KIT_STATUSES` and 4 that answer 500 because they are not. A context can override any of them.
 
 ## Retries
 
 - `VERSION_CONFLICT`: the caller reloads and retries, or gives up (`version-conflict.exception.ts`).
 - `TIMEOUT`: the `Timeout` source comment shows it wrapped in `RetryPolicy`, one time budget per attempt (`timeout.ts`).
 - `RetryPolicy` does not look at the code: it retries whatever its `work` throws, up to `maxAttempts`, unless its optional `shouldRetry(error)` returns false for that error (`src/infrastructure/messaging/retry-policy.ts:execute`; see [messaging](../features/messaging/README.md)).
+- `MESSAGE_REJECTED`: `OutboxRelay` does not retry it; it records the message in the dead letter queue and discards it from the outbox (`src/infrastructure/messaging/outbox-relay.ts`).
 - `MESSAGE_IN_PROGRESS`: send the same message or request again later (`message-in-progress.exception.ts`).
 - `INVALID_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `IDEMPOTENCY_KEY_REUSED`: not worth repeating unchanged; the request, the token or the permissions must change.
 - `HANDLER_NOT_FOUND`, `UNIT_OF_WORK_NOT_ACTIVE`: wiring mistakes, to be fixed in code.
@@ -54,9 +58,9 @@ All extend the abstract `DomainException`, which has no code of its own.
 | `InvalidEmailException` | `INVALID_EMAIL` | empty, malformed, more than 254 characters, or a local part over 64 characters | `src/domain/value-objects/email/email.value-object.ts` | 400 |
 | `InvalidEnumException` | `INVALID_ENUM` | empty or duplicated allowed values, or a value not in the list | `src/domain/value-objects/enum/enum.value-object.ts` | 400 |
 | `InvalidFilenameException` | `INVALID_FILENAME` | empty, more than 255 characters, `.` or `..`, or path separators / control characters | `src/domain/value-objects/filename/filename.value-object.ts` | 400 |
-| `InvalidHexException` | `INVALID_HEX` | empty, or not a hexadecimal string | `src/domain/value-objects/hex/hex.value-object.ts` | 400 |
+| `InvalidHexException` | `INVALID_HEX` | empty, or not a hexadecimal string; `toNumber()` on a value too large for a safe integer | `src/domain/value-objects/hex/hex.value-object.ts` | 400 |
 | `InvalidIpException` | `INVALID_IP` | empty, or neither IPv4 (octets <= 255, no leading zeros) nor IPv6 | `src/domain/value-objects/ip/ip.value-object.ts` | 400 |
-| `InvalidJsonException` | `INVALID_JSON` | not a JSON object, a value in it that JSON cannot carry, a circular reference, empty when `allowEmpty: false`, or a depth, required-keys, allowed-keys or schema violation; a bad `maxDepth` option | `src/domain/value-objects/json/json.value-object.ts` | 400 |
+| `InvalidJsonException` | `INVALID_JSON` | not a JSON object, a value in it that JSON cannot carry, a circular reference, empty when `allowEmpty: false`, or a depth, required-keys, allowed-keys or schema violation; a bad `maxDepth` option; a `setNested` path that names no item of an array | `src/domain/value-objects/json/json.value-object.ts` | 400 |
 | `InvalidLengthUnitException` | `INVALID_LENGTH_UNIT` | not one of the five `LENGTH_UNITS` (case-sensitive) | `src/domain/value-objects/length-unit/length-unit.value-object.ts` | 400 |
 | `InvalidLocaleException` | `INVALID_LOCALE` | length outside 2-10, not a two-letter language with an optional region, or unknown to the runtime's `Intl` | `src/domain/value-objects/locale/locale.value-object.ts` | 400 |
 | `InvalidMimeTypeException` | `INVALID_MIME_TYPE` | empty, more than 255 characters, or not of the form `type/subtype` | `src/domain/value-objects/mime-type/mime-type.value-object.ts` | 400 |
@@ -66,7 +70,7 @@ All extend the abstract `DomainException`, which has no code of its own.
 | `InvalidPhoneCodeException` | `INVALID_PHONE_CODE` | after normalization, length outside 2-5, not `^\+[1-9]\d{0,3}$`, or not in the fixed allowlist | `src/domain/value-objects/phone-code/phone-code.value-object.ts` | 400 |
 | `InvalidSlugException` | `INVALID_SLUG` | empty or only hyphens, more than 100 characters, invalid characters, or a leading/trailing hyphen | `src/domain/value-objects/slug/slug.value-object.ts` | 400 |
 | `InvalidStringException` | `INVALID_STRING` | not a string, wrong length, pattern mismatch; bad length bounds | `src/domain/value-objects/string/string.value-object.ts` | 400 |
-| `InvalidTimezoneException` | `INVALID_TIMEZONE` | length outside 2-50, or not an IANA zone known to the runtime's `Intl` (case-sensitive) | `src/domain/value-objects/timezone/timezone.value-object.ts` | 400 |
+| `InvalidTimezoneException` | `INVALID_TIMEZONE` | length outside 2-50, or not an IANA zone name known to the runtime's `Intl`; a UTC offset or a wrong case is rejected, but the case of an alias is not checked | `src/domain/value-objects/timezone/timezone.value-object.ts` | 400 |
 | `InvalidUrlException` | `INVALID_URL` | empty, not `http://` or `https://`, or not a well-formed URL | `src/domain/value-objects/url/url.value-object.ts` | 400 |
 | `InvalidUuidException` | `INVALID_UUID` | not a well-formed UUID, wrong version, or a bad `version` option | `src/domain/value-objects/uuid/uuid.value-object.ts` | 400 |
 | `InvalidVectorException` | `INVALID_VECTOR` | not a non-empty array of finite numbers, wrong number of dimensions, vectors of different dimensions, or a zero vector where not allowed | `src/domain/value-objects/vector/vector.value-object.ts` | 400 |

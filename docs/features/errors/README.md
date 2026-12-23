@@ -3,6 +3,7 @@ title: Errors — components
 owner: Javier Plaza Sisqués
 sources:
   - src/**/*.exception.ts
+  - src/application/validation/standard-schema.ts
   - src/infrastructure/resilience/circuit-breaker.ts
   - src/infrastructure/resilience/timeout.ts
   - src/transport/errors/**
@@ -11,7 +12,7 @@ sources:
   - src/transport/mcp/mcp-error.ts
   - src/transport/mcp/server-bridge.ts
   - src/presentation/errors/**
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
@@ -40,7 +41,7 @@ flowchart TB
     end
     subgraph application["application"]
         ae["ApplicationException (abstract)"]
-        mr["MessageRejectedException"]
+        mr["MessageRejectedException,<br/>MessageInProgressException"]
         mr --> ae
     end
     subgraph infra["infrastructure"]
@@ -48,7 +49,7 @@ flowchart TB
     end
     subgraph transport["transport"]
         ire["InvalidRequestException"]
-        ue["UnauthenticatedException,<br/>ForbiddenException"]
+        ue["UnauthenticatedException,<br/>ForbiddenException,<br/>IdempotencyKeyReusedException"]
         vi["validateInput + Standard Schema"]
         esr["ErrorStatusRegistry"]
         pd["toProblemDetails,<br/>PROBLEM_JSON_MEDIA_TYPE"]
@@ -82,6 +83,7 @@ flowchart TB
 | `InvalidRequestException` | An `ApplicationException` carrying every problem of a request as `issues` (`detail`, `pointer`, `parameter`) | `src/transport/errors/invalid-request.exception.ts` |
 | `UnauthenticatedException` | An `ApplicationException` for a missing or rejected token, answered as 401. Its message is fixed; the reason stays in `cause` | `src/transport/auth/unauthenticated.exception.ts` |
 | `ForbiddenException` | An `ApplicationException` for a denied permission, answered as 403. Its message is fixed; the reason stays in `cause` | `src/transport/auth/forbidden.exception.ts` |
+| `IdempotencyKeyReusedException` | An `ApplicationException` for an `Idempotency-Key` sent again with another payload, answered as 422 ([messaging](../messaging/README.md)) | `src/transport/idempotency/idempotency-key-reused.exception.ts` |
 | `validateInput` | Runs any [Standard Schema](https://standardschema.dev/) v1 schema (sync or async); on issues, throws `InvalidRequestException` with a JSON Pointer per field | `src/transport/validation/validate-input.ts` |
 | `toProblemDetails` | Builds the RFC 9457 body (`IProblemDetails`) from anything thrown | `src/transport/errors/problem-details.ts` |
 | `PROBLEM_JSON_MEDIA_TYPE` | `application/problem+json`, the media type to send | `src/transport/errors/problem-json-media-type.constants.ts` |
@@ -146,7 +148,7 @@ All three edges take the status from an `ErrorStatusRegistry`, keep the exceptio
 - A `GraphQLError` that wraps no other kind of error is returned unchanged. Its message reaches the client, and the kit adds no `code` or `status`.
 - The mapped error keeps the source as a non-enumerable `cause` for server logs, and leaves `originalError` undefined so GraphQL Yoga and Envelop do not mask it.
 
-On MCP, an unknown tool is not a tool result: the server answers the JSON-RPC error `-32602`. `registerMcpTools` defaults to `new ErrorStatusRegistry()`, so pass your own to register the codes of your contexts.
+On MCP, an unknown tool is not a tool result: the server answers the JSON-RPC error `-32602`. What the optional `createContext` of `registerMcpTools` throws is answered like a tool failure, and the tool does not run. `registerMcpTools` defaults to `new ErrorStatusRegistry()`, so pass your own to register the codes of your contexts.
 
 ## Client side
 
@@ -164,7 +166,7 @@ The contract test `tests/contracts/problem-details.spec.ts` round-trips a thrown
 
 ## See also
 
-[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0024](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md)
+[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md)
 
 No `data.md` or `states.md`: exceptions are thrown and discarded, they are not persisted and have no lifecycle.
 

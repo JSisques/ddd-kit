@@ -4,7 +4,7 @@ owner: Javier Plaza Sisqués
 sources:
   - src/presentation/state/request-state.constants.ts
   - src/presentation/errors/problem-details-error.ts
-verified: 6408c30
+verified: 0d96693
 status: current
 ---
 
