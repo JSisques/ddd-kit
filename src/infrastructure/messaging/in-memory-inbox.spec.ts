@@ -29,7 +29,17 @@ describe('InMemoryInbox', () => {
     await fresh.complete(EVENT_ID);
     await expect(fresh.complete(EVENT_ID)).resolves.toBeUndefined();
 
-    await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'processed' });
+    await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'processed', value: undefined });
+  });
+
+  it('returns the value completed with the id, and keeps the first one', async () => {
+    const fresh = new InMemoryInbox();
+
+    await fresh.claim(EVENT_ID);
+    await fresh.complete(EVENT_ID, { orderId: 'order-1' });
+    await fresh.complete(EVENT_ID);
+
+    await expect(fresh.claim(EVENT_ID)).resolves.toStrictEqual({ status: 'processed', value: { orderId: 'order-1' } });
   });
 
   it('can claim a released id again', async () => {
@@ -48,7 +58,7 @@ describe('InMemoryInbox', () => {
     await fresh.complete(EVENT_ID);
     await fresh.release(EVENT_ID);
 
-    await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'processed' });
+    await expect(fresh.claim(EVENT_ID)).resolves.toEqual({ status: 'processed', value: undefined });
   });
 
   it('keeps claims independent: one id does not claim another', async () => {

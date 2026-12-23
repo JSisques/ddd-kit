@@ -220,7 +220,7 @@ does not, because it lives in one process ([ADR-0024](../../decisions/0024-the-i
 
 ## Idempotent dispatch
 
-`dispatchIdempotently({ headers, inbox, scope, dispatch })` applies the same rule to a client request
+`dispatchIdempotently({ headers, inbox, scope, payload, dispatch })` applies the same rule to a client request
 (`src/transport/idempotency/idempotent-dispatch.ts`). The `scope` is `{ operation, userId, tenantId }`, and the
 inbox id is built from a fixed prefix, the scope and the key, so another user, tenant or command that repeats a
 key still runs, and a key never collides with an event id.
@@ -232,14 +232,18 @@ sequenceDiagram
     participant F as dispatchIdempotently
     participant I as IInbox
     participant D as dispatch callback
-    S->>F: headers, inbox, scope, dispatch
+    S->>F: headers, inbox, scope, payload, dispatch
     alt request has no key
         F->>D: dispatch()
         F-->>S: dispatched true, result
     else request has a key
         F->>I: claim(id of scope and key)
         alt already processed
-            F-->>S: dispatched false, no result
+            alt same payload hash
+                F-->>S: dispatched false, original result
+            else another payload
+                F-->>S: IdempotencyKeyReusedException, 422
+            end
         else in progress
             F-->>S: MessageInProgressException, 409
         else claimed
@@ -248,15 +252,16 @@ sequenceDiagram
                 F->>I: release(id)
                 D-->>S: same error
             else dispatch succeeds
-                F->>I: complete(id)
+                F->>I: complete(id, payload hash and result)
                 F-->>S: dispatched true, result
             end
         end
     end
 ```
 
-The header name is matched in any casing, and an empty value counts as no key. The first result is not stored,
-so a repeated request cannot get it back. Two simultaneous requests with one key and scope run the command once.
+The header name is matched in any casing, and an empty value counts as no key. The result of the first
+request is stored with a SHA-256 of the payload JSON, not the payload, so a repeated request gets it back; it
+must survive the adapter's serialization and is kept as long as the key. Two simultaneous requests with one key and scope run the command once.
 If `complete` fails, the request rejects although the command ran, and the key stays claimed, so a retry does
 not run it again until the claim expires.
 
@@ -274,6 +279,7 @@ not run it again until the claim expires.
 | Message can never be published | the application's `IMessagePublisher` | dead letter queue | `MESSAGE_REJECTED` |
 | Append outside a unit of work | `InMemoryOutbox.append` | rejected promise | `UnitOfWorkNotActiveException` |
 | Duplicate while the first run is going | `DuplicateDropEventBusMiddleware`, `dispatchIdempotently` | rejected promise | `MESSAGE_IN_PROGRESS` |
+| Key reused with another payload | `dispatchIdempotently` | rejected promise | `IDEMPOTENCY_KEY_REUSED` |
 | Consumer handler throws | `InMemoryMessageConsumer.deliver` | rejected `deliver`, no retry | the handler's error |
 
 ## See also

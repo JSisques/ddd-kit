@@ -2,23 +2,24 @@ import { describe, expect, it, vi } from 'vitest';
 import type { IInbox, InboxClaim } from '../../application/messages/inbox.js';
 import { MessageInProgressException } from '../../application/messages/message-in-progress.exception.js';
 import { ErrorStatusRegistry } from '../errors/error-status-registry.js';
+import { IdempotencyKeyReusedException } from './idempotency-key-reused.exception.js';
 import { dispatchIdempotently, type IIdempotencyScope, type RequestHeaders } from './idempotent-dispatch.js';
 
 /** Minimal in-memory inbox: transport may not import infrastructure, so the spec keeps its own. */
 class FakeInbox implements IInbox {
   readonly claimed = new Set<string>();
-  readonly processed = new Set<string>();
+  readonly processed = new Map<string, unknown>();
 
   async claim(id: string): Promise<InboxClaim> {
-    if (this.processed.has(id)) return { status: 'processed' };
+    if (this.processed.has(id)) return { status: 'processed', value: this.processed.get(id) };
     if (this.claimed.has(id)) return { status: 'in-progress' };
     this.claimed.add(id);
     return { status: 'claimed' };
   }
 
-  async complete(id: string): Promise<void> {
+  async complete(id: string, value?: unknown): Promise<void> {
     this.claimed.delete(id);
-    this.processed.add(id);
+    this.processed.set(id, value);
   }
 
   async release(id: string): Promise<void> {
@@ -28,8 +29,16 @@ class FakeInbox implements IInbox {
 
 const SCOPE = { operation: 'PlaceOrder', userId: 'user-1', tenantId: 'tenant-1' };
 
-function run<T>(headers: RequestHeaders, inbox: IInbox, dispatch: () => Promise<T>, scope: IIdempotencyScope = SCOPE) {
-  return dispatchIdempotently({ headers, inbox, scope, dispatch });
+const PAYLOAD = { sku: 'sku-1', email: 'ana@example.com' };
+
+function run<T>(
+  headers: RequestHeaders,
+  inbox: IInbox,
+  dispatch: () => Promise<T>,
+  scope: IIdempotencyScope = SCOPE,
+  payload: unknown = PAYLOAD,
+) {
+  return dispatchIdempotently({ headers, inbox, scope, payload, dispatch });
 }
 
 describe('dispatchIdempotently', () => {
@@ -52,7 +61,7 @@ describe('dispatchIdempotently', () => {
 
     expect(result).toEqual({ dispatched: true, result: 'order-1' });
     expect(dispatch).toHaveBeenCalledTimes(1);
-    expect([...inbox.processed]).toEqual(['["idempotency-key","PlaceOrder","user-1","tenant-1","key-1"]']);
+    expect([...inbox.processed.keys()]).toEqual(['["idempotency-key","PlaceOrder","user-1","tenant-1","key-1"]']);
   });
 
   it('does not dispatch again when the same key arrives a second time', async () => {
@@ -63,7 +72,7 @@ describe('dispatchIdempotently', () => {
     const second = await run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch);
 
     expect(first).toEqual({ dispatched: true, result: 'order-1' });
-    expect(second).toEqual({ dispatched: false });
+    expect(second).toEqual({ dispatched: false, result: 'order-1' });
     expect(dispatch).toHaveBeenCalledTimes(1);
   });
 
@@ -76,8 +85,8 @@ describe('dispatchIdempotently', () => {
     const third = await run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch);
 
     expect(first).toEqual({ dispatched: true, result: 'order-1' });
-    expect(second).toEqual({ dispatched: false });
-    expect(third).toEqual({ dispatched: false });
+    expect(second).toEqual({ dispatched: false, result: 'order-1' });
+    expect(third).toEqual({ dispatched: false, result: 'order-1' });
     expect(dispatch).toHaveBeenCalledTimes(1);
   });
 
@@ -136,17 +145,31 @@ describe('dispatchIdempotently', () => {
     expect(result).toEqual({ dispatched: true, result: 'order-1' });
   });
 
-  it('runs the command once for two simultaneous requests and rejects the second with a 409', async () => {
+  it('runs the command once for two simultaneous requests and rejects the other with a 409', async () => {
     const inbox = new FakeInbox();
-    const dispatch = vi.fn(async () => 'order-1');
+    let finish = (): void => {};
+    const running = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const dispatch = vi.fn(async () => {
+      await running;
+      return 'order-1';
+    });
 
-    const [first, second] = await Promise.allSettled([
+    const requests = [
       run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch),
       run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch),
-    ]);
+    ];
+    // Keeps the command running until one request gives up, so the two really overlap.
+    await Promise.race(requests).catch(finish);
+    const settled = await Promise.allSettled(requests);
 
-    expect(first).toEqual({ status: 'fulfilled', value: { dispatched: true, result: 'order-1' } });
-    expect(second).toMatchObject({ status: 'rejected', reason: { code: MessageInProgressException.CODE } });
+    expect(settled).toEqual(
+      expect.arrayContaining([
+        { status: 'fulfilled', value: { dispatched: true, result: 'order-1' } },
+        { status: 'rejected', reason: expect.objectContaining({ code: MessageInProgressException.CODE }) },
+      ]),
+    );
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(new ErrorStatusRegistry().statusOf(MessageInProgressException.CODE)).toBe(409);
   });
@@ -191,5 +214,47 @@ describe('dispatchIdempotently', () => {
         throw failure;
       }),
     ).rejects.toBe(failure);
+  });
+
+  it('returns the original result on a replay, also after the inbox serialized it', async () => {
+    const inbox = new FakeInbox();
+    const complete = inbox.complete.bind(inbox);
+    vi.spyOn(inbox, 'complete').mockImplementation((id, value) => complete(id, JSON.parse(JSON.stringify(value))));
+    const dispatch = vi.fn(async () => ({ orderId: 'order-1', lines: 2 }));
+
+    await run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch);
+    const replay = await run({ 'Idempotency-Key': 'key-1' }, inbox, dispatch, SCOPE, { ...PAYLOAD });
+
+    expect(replay).toEqual({ dispatched: false, result: { orderId: 'order-1', lines: 2 } });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects the same key with another payload with a 422 and keeps the first result', async () => {
+    const inbox = new FakeInbox();
+    const dispatch = vi.fn(async () => 'order-1');
+    const headers = { 'Idempotency-Key': 'key-1' };
+
+    await run(headers, inbox, dispatch);
+    const stored = [...inbox.processed];
+
+    await expect(run(headers, inbox, dispatch, SCOPE, { sku: 'sku-2' })).rejects.toMatchObject({
+      code: IdempotencyKeyReusedException.CODE,
+      message: 'This Idempotency-Key was already used with another payload',
+    });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect([...inbox.processed]).toEqual(stored);
+    await expect(run(headers, inbox, dispatch)).resolves.toEqual({ dispatched: false, result: 'order-1' });
+    expect(new ErrorStatusRegistry().statusOf(IdempotencyKeyReusedException.CODE)).toBe(422);
+  });
+
+  it('stores the SHA-256 of the payload JSON, not the payload', async () => {
+    const inbox = new FakeInbox();
+
+    await run({ 'Idempotency-Key': 'key-1' }, inbox, async () => 'order-1', SCOPE, 'abc');
+
+    expect([...inbox.processed.values()]).toEqual([
+      // SHA-256 of the five characters "abc", quotes included.
+      { fingerprint: '6cc43f858fbb763301637b5af970e2a46b46f461f27e5a0f41e009c59b827b25', result: 'order-1' },
+    ]);
   });
 });
