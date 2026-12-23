@@ -45,6 +45,8 @@ describe('JsonValueObject', () => {
     ['a missing required key', { a: 1 }, { requiredKeys: ['a', 'b'] }],
     ['a disallowed key', { a: 1, b: 2 }, { allowedKeys: ['a'] }],
     ['a schema mismatch', { a: 1 }, { schema: { a: 'string' } }],
+    ['null where the schema wants an object', { a: null }, { schema: { a: 'object' } }],
+    ['an array where the schema wants an object', { a: [] }, { schema: { a: 'object' } }],
     ['a missing schema key', { a: 1 }, { schema: { a: 'number', tags: 'array' } }],
   ])('rejects %s', (_label, value, options) => {
     expect(() => new JsonValueObject(value, options)).toThrow(InvalidJsonException);
@@ -56,6 +58,17 @@ describe('JsonValueObject', () => {
 
   it('throws an exception with a code', () => {
     expect(() => new JsonValueObject('[1,2]')).toThrow(expect.objectContaining({ code: InvalidJsonException.CODE }));
+  });
+
+  it('accepts an object where the schema wants an object', () => {
+    expect(() => new JsonValueObject({ a: {} }, { schema: { a: 'object' } })).not.toThrow();
+  });
+
+  it('returns a stored null instead of the default', () => {
+    const vo = new JsonValueObject({ a: null });
+
+    expect(vo.getOrDefault('a', 'fallback')).toBeNull();
+    expect(vo.getOrDefault('b', 'fallback')).toBe('fallback');
   });
 
   it('formats and inspects the value', () => {
