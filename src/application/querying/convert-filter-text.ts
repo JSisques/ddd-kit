@@ -1,4 +1,4 @@
-import type { FilterFieldType } from './parse-criteria.js';
+import type { FilterFieldType } from './query-string-to-criteria.js';
 
 type Converted = { value: string | number | boolean | Date } | { issue: string };
 

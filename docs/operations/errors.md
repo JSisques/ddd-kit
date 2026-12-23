@@ -19,6 +19,7 @@ sources:
   - src/transport/idempotency/**
   - src/transport/errors/**
   - src/transport/validation/validate-input.ts
+  - src/application/querying/**
   - src/transport/querying/parse-criteria.ts
   - src/transport/graphql/criteria-input.ts
   - src/transport/graphql/pagination-input.ts

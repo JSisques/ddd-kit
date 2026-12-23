@@ -5,7 +5,7 @@ sources:
   - src/domain/querying/**
   - src/infrastructure/querying/apply-criteria.ts
   - src/transport/querying/parse-criteria.ts
-  - src/transport/querying/convert-filter-text.ts
+  - src/application/querying/**
   - src/transport/graphql/criteria-input.ts
   - src/transport/graphql/pagination-input.ts
   - src/presentation/querying/**
@@ -139,7 +139,8 @@ its own time.
 
 ### Pagination defaults and limits
 
-What `parseCriteria` enforces (`src/transport/querying/parse-criteria.ts:parsePagination`) and what
+What `parseCriteria` and `queryStringToCriteria` enforce
+(`src/application/querying/query-string-to-criteria.ts:parsePagination`) and what
 `applyCriteria` does with it:
 
 | Case | Result |
@@ -155,13 +156,17 @@ What `parseCriteria` enforces (`src/transport/querying/parse-criteria.ts:parsePa
 | `pageSize > maxPageSize` | issue `pageSize: "must be at most <maxPageSize>"` |
 | Page beyond the last | an empty `items` with the full `total` |
 
+After an issue, `parseCriteria` throws. `queryStringToCriteria` goes on as if the wrong parameter were not given:
+page 1 for `page`, `defaultPageSize` for `pageSize`, and `pagination = null` when there is no default.
+A wrong `page` hides the `maxPageSize` issue; the size still falls back.
+
 The kit ships **no default page size and no default cap**: both are per context, through `defaultPageSize` and
 `maxPageSize` in `IParseCriteriaOptions`.
 
 ### Filter value types in the query string
 
 `FilterFieldType = 'string' | 'number' | 'boolean' | 'date'`, given per field through `fieldTypes`
-(`src/transport/querying/parse-criteria.ts`). Fields not listed stay strings. In a URL, the `+` of an offset
+(`src/application/querying/query-string-to-criteria.ts`). Fields not listed stay strings. In a URL, the `+` of an offset
 must be encoded as `%2B`.
 
 | Type | Accepted text | Conversion |

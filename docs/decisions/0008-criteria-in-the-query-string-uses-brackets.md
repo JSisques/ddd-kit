@@ -11,7 +11,7 @@
 | Sorts | `sort=<field>` ascending and `sort=-<field>` descending, comma-separated in order |
 | Pagination | `page` (1-based) and `pageSize`, as in `IPagination` |
 | Who writes it | `presentation` builds the query string from a `Criteria` ([ADR-0009](0009-presentation-ships-errors-pagination-and-request-state.md)) |
-| Who reads it | `transport` parses it into a `Criteria` and checks it with the context's `FilterFieldRegistry` |
+| Who reads it | `transport` parses it into a `Criteria` and checks it with the context's `FilterFieldRegistry`. On the frontend, `presentation` reads it back from its own URL (see below) |
 | Invalid input | An unknown field or a disallowed operator is a 400 Problem Details response |
 
 Example: `?filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20`.
@@ -33,6 +33,15 @@ Settled in [#9](https://github.com/JSisques/ddd-kit/issues/9) (2026-12-14):
 | Input | The raw query string or `URLSearchParams`, never an object a framework already parsed with its own bracket rules |
 | Errors | One `InvalidRequestException` issue per wrong parameter, with the parameter name, so every problem is reported at once |
 
+Settled in [#449](https://github.com/JSisques/ddd-kit/issues/449) (2026-12-23):
+
+| What | Decision |
+|------|----------|
+| Who reads it on the frontend | `presentation`, with `queryStringToCriteria`, so a list keeps its filters, sorts and page in its own URL |
+| Where the parser lives | One parser in `application`, which `presentation` and `transport` share. It is not exported from `/application`: the format is not a use case |
+| Invalid input on the frontend | Nothing is thrown: a wrong parameter is read as if it were not given, and the result carries the valid `Criteria` and the list of issues. An old or hand-edited link must not break the screen, and dropping a filter in silence would hide that the list shows more rows |
+| Invalid input on the server | Unchanged: `parseCriteria` throws `InvalidRequestException` |
+
 ## Context
 
 Brackets are readable, cacheable and common (JSON:API uses them), and they express operators. A JSON value in one parameter is trivial to parse but unreadable in URLs and logs. Plain parameters cannot express operators without odd conventions.
@@ -40,4 +49,4 @@ Brackets are readable, cacheable and common (JSON:API uses them), and they expre
 ## Consequences
 
 - The kit needs a small parser of its own, with no dependency.
-- `presentation` and `transport` share one format, tested from both sides.
+- `presentation` and `transport` share one format and one parser, tested from both sides.

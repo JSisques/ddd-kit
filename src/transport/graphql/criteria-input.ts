@@ -1,3 +1,4 @@
+import { convertFilterText } from '../../application/querying/convert-filter-text.js';
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
 import { FILTER_OPERATOR } from '../../domain/querying/filter/filter-operator.constants.js';
@@ -6,7 +7,6 @@ import type { IPagination } from '../../domain/querying/pagination/pagination.js
 import { SORT_DIRECTION, type SortDirection } from '../../domain/querying/sort/sort-direction.constants.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
-import { convertFilterText } from '../querying/convert-filter-text.js';
 import type { FilterFieldType, IParseCriteriaOptions } from '../querying/parse-criteria.js';
 import { toPagination, type GraphQLPaginationOptions, type IGraphQLPaginationInput } from './pagination-input.js';
 
