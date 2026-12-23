@@ -21,5 +21,5 @@ The rule ported from nestjs-kit removed every character that was not a digit or 
 ## Consequences
 
 - An application that takes national numbers has to add the country code before it builds the value object.
-- A number that is dialed with a trunk `0` has to be written without it: `+44 20 7946 0958`.
+- A number that is dialed with a trunk `0` has to be written without it: `+44 20 7946 0958`. Only the form `(0)` is detected. `+44 (020) 7946 0958` is stored with its `0`, because the kit does not know which countries keep it, as Italy does (`+39 06`).
 - Every value already stored by the value object is still valid, because it starts with `+` and has only digits.
