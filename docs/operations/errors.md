@@ -67,7 +67,7 @@ All extend the abstract `DomainException`, which has no code of its own.
 | `InvalidSlugException` | `INVALID_SLUG` | empty or only hyphens, more than 100 characters, invalid characters, or a leading/trailing hyphen | `src/domain/value-objects/slug/slug.value-object.ts` | 400 |
 | `InvalidStringException` | `INVALID_STRING` | not a string, wrong length, pattern mismatch; bad length bounds | `src/domain/value-objects/string/string.value-object.ts` | 400 |
 | `InvalidTimezoneException` | `INVALID_TIMEZONE` | length outside 2-50, or not an IANA zone known to the runtime's `Intl` (case-sensitive) | `src/domain/value-objects/timezone/timezone.value-object.ts` | 400 |
-| `InvalidUrlException` | `INVALID_URL` | empty, or does not start with `http` | `src/domain/value-objects/url/url.value-object.ts` | 400 |
+| `InvalidUrlException` | `INVALID_URL` | empty, not `http://` or `https://`, or not a well-formed URL | `src/domain/value-objects/url/url.value-object.ts` | 400 |
 | `InvalidUuidException` | `INVALID_UUID` | not a well-formed UUID, wrong version, or a bad `version` option | `src/domain/value-objects/uuid/uuid.value-object.ts` | 400 |
 | `InvalidVectorException` | `INVALID_VECTOR` | not a non-empty array of finite numbers, wrong number of dimensions, vectors of different dimensions, or a zero vector where not allowed | `src/domain/value-objects/vector/vector.value-object.ts` | 400 |
 | `InvalidFilterFieldException` | `INVALID_FILTER_FIELD` | `FilterFieldRegistry` does not know the field, or the operator is not allowed on it. `parseCriteria` reports this as `INVALID_REQUEST` | `src/domain/querying/filter-field-registry/filter-field-registry.ts` | 400 |

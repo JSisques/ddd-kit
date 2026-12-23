@@ -33,7 +33,7 @@ Each takes one string and returns the normalized string. `null` and `undefined` 
 | Value object | Normalization | Accepts | Code |
 |---|---|---|---|
 | `EmailValueObject` | lowercase, trim | A practical RFC 5322 pattern; at most 254 characters, local part at most 64 | `INVALID_EMAIL` |
-| `UrlValueObject` | none | Any non-empty string starting with `http` (prefix check only, case-sensitive) | `INVALID_URL` |
+| `UrlValueObject` | trim | An absolute `http://` or `https://` URL that `new URL()` accepts, without whitespace. Stored as written ([ADR-0027](../../decisions/0027-a-url-value-object-holds-a-valid-http-url.md)) | `INVALID_URL` |
 | `SlugValueObject` | trim | Lowercase letters and digits joined by single hyphens; at most 100 characters | `INVALID_SLUG` |
 | `LocaleValueObject` | trim, language lowercase, region uppercase | Two-letter language with an optional two-letter or three-digit region (`en`, `en-US`, `es-419`), both named by the runtime's `Intl`. This includes `ZZ` ("Unknown Region") | `INVALID_LOCALE` |
 | `TimezoneValueObject` | trim | 2 to 50 characters, segments starting with a capital, a zone or alias the runtime's `Intl` knows. Offsets such as `+01:00` are rejected. The case is checked, except in an alias: `US/PACIFIC` is accepted | `INVALID_TIMEZONE` |
