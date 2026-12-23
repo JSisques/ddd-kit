@@ -49,6 +49,26 @@ flowchart TB
 
 `LengthUnitValueObject` extends `EnumValueObject`. Every other value object extends `ValueObject` directly.
 
+## Rules of a subclass
+
+`validate()` runs inside `super()`, before the fields of the subclass get their values. Put its rules in the options or
+in `static` members, never in instance fields:
+
+```ts
+class ShortName extends ValueObject<string> {
+  private static readonly MAX_LENGTH = 3;
+  // max = 3; is still undefined when validate() runs, so `length > this.max` would accept any text
+
+  protected validate(): void {
+    if (this._value.length > ShortName.MAX_LENGTH) throw new InvalidShortNameException();
+  }
+
+  toPrimitives(): string {
+    return this._value;
+  }
+}
+```
+
 ## Equality
 
 `ValueObject.equals` is false for `null`, `undefined` or another class. Otherwise it compares `toPrimitives()`:
