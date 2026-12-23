@@ -83,7 +83,9 @@ classDiagram
 `Criteria`, `PaginatedResult` and the view model returned by `toPageViewModel` are frozen: `Object.freeze` in
 the constructors and in `toPageViewModel` (`src/domain/querying/criteria/criteria.ts`,
 `src/domain/querying/paginated-result.ts`, `src/presentation/querying/page-view-model.ts`). Every `add*` and
-`paginate` returns a new `Criteria`, so a criteria is safe to share and to reuse as a base.
+`paginate` returns a new `Criteria`, so a criteria is safe to share and to reuse as a base. A `Criteria` also
+copies and freezes each filter, its list of values and each sort, so changing what it was built from does not
+change it. A `Date` is copied, but JavaScript cannot freeze it.
 
 ## Data dictionary
 
