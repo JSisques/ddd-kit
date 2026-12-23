@@ -9,7 +9,7 @@
 |--------------|------|
 | Locale | A two-letter language with an optional region (`en`, `en-US`, `es-419`). The case is normalized: `en-us` becomes `en-US`. The runtime's `Intl` must know the language and the region |
 | Timezone | Any IANA zone or alias the runtime's `Intl` knows, case-sensitive and stored as written |
-| IP | IPv4 without leading zeros, or IPv6 in any of its text forms (`::`, `fe80::1`, `::ffff:192.168.1.1`), checked without the runtime |
+| IP | IPv4 without leading zeros, or IPv6 in any of its text forms (`::`, `fe80::1`, `::ffff:192.168.1.1`), checked without the runtime. IPv6 is stored in the canonical form of RFC 5952 |
 
 This amends [ADR-0013](0013-the-kit-ports-the-value-objects-of-nestjs-kit.md) for these three value objects. The others keep nestjs-kit's rules.
 
@@ -23,4 +23,5 @@ The rules ported from nestjs-kit rejected common values, such as `en-US`, `Europ
 - `Intl` also knows a few names that are not in the IANA database, such as `PST`, and the kit accepts them.
 - `Etc/UTC` and `UTC` are different values: aliases are not resolved, because the canonical name also depends on the runtime.
 - The case of an alias is not checked. `Intl` ignores case and resolves an alias to another name, so nothing confirms how the alias is written: `EUROPE/MADRID` is rejected, but `US/PACIFIC` is accepted and differs from `US/Pacific`. Which names are aliases also depends on the runtime. An application that takes zones from free text should offer the names of `Intl.supportedValuesOf('timeZone')` instead ([#276](https://github.com/JSisques/ddd-kit/issues/276)).
+- Two spellings of one IPv6 address are the same value: `2001:DB8::1` and `2001:db8::1` are equal. The value can differ from the text that was given ([#278](https://github.com/JSisques/ddd-kit/issues/278)).
 - Every locale and timezone that was valid is still valid. An IP address with leading zeros or too many groups is now rejected, also when it comes from stored data.
