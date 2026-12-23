@@ -207,4 +207,17 @@ describe('applyCriteria', () => {
 
     expect(applyCriteria(BOOKS, criteria, readField).items.map((book) => book.title)).toEqual(['Ubik']);
   });
+
+  it('never matches a number with a date', () => {
+    const rows = [{ createdAt: new Date(5), total: 5 }];
+    const matching = (filter: IFilter): number => applyCriteria(rows, new Criteria().addFilter(filter)).total;
+
+    expect(matching({ field: 'createdAt', operator: 'eq', value: 5 })).toBe(0);
+    expect(matching({ field: 'total', operator: 'eq', value: new Date(5) })).toBe(0);
+    expect(matching({ field: 'createdAt', operator: 'neq', value: 5 })).toBe(1);
+    expect(matching({ field: 'createdAt', operator: 'in', value: [5] })).toBe(0);
+    expect(matching({ field: 'createdAt', operator: 'gte', value: 5 })).toBe(0);
+    expect(matching({ field: 'total', operator: 'lte', value: new Date(5) })).toBe(0);
+    expect(matching({ field: 'createdAt', operator: 'eq', value: new Date(5) })).toBe(1);
+  });
 });

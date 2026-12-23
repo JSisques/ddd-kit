@@ -117,11 +117,12 @@ change it. A `Date` is copied, but JavaScript cannot freeze it.
 |---|---|---|
 | `eq` | `Object.is(actual, value)` | Also matches when the item has no value (`undefined`) and the filter is `null`; dates compare by `getTime()` |
 | `neq` | the negation of `eq` | Includes items where the field is missing or `null` and the value is not `null` |
-| `gt`, `gte`, `lt`, `lte` | ordered comparison of `number` or `string` | Values of different types (after dates become numbers), or `null`, `undefined`, `NaN` or an invalid date on either side, never match |
+| `gt`, `gte`, `lt`, `lte` | ordered comparison of `number` or `string` | Values of different types, a date and a number included, or `null`, `undefined`, `NaN` or an invalid date on either side, never match |
 | `in` | the value appears in the list | `FilterValue` allows only strings and numbers inside the list, so an item with `null` never matches; an empty list matches nothing |
 | `contains` | `actual.includes(value)` | Case-sensitive, and only when both sides are strings |
 
-Dates are normalized to their epoch milliseconds before any comparison (`normalize`).
+Two dates compare by their epoch milliseconds (`normalize`). A date never matches a number, not even the number of
+its own time.
 
 ### Sort rules
 
