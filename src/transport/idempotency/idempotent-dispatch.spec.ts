@@ -207,16 +207,29 @@ describe('dispatchIdempotently', () => {
     expect(dispatch).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects with the command error when releasing the key also fails', async () => {
+  it('rejects with the command error and reports the one of the release when both fail', async () => {
     const inbox = new FakeInbox();
-    vi.spyOn(inbox, 'release').mockRejectedValue(new Error('release failed'));
+    const releaseFailure = new Error('release failed');
+    vi.spyOn(inbox, 'release').mockRejectedValue(releaseFailure);
     const failure = new Error('boom');
+    const onReleaseError = vi.fn();
 
     await expect(
-      run({ 'Idempotency-Key': 'key-1' }, inbox, async () => {
-        throw failure;
+      dispatchIdempotently({
+        headers: { 'Idempotency-Key': 'key-1' },
+        inbox,
+        scope: SCOPE,
+        payload: PAYLOAD,
+        dispatch: async () => {
+          throw failure;
+        },
+        onReleaseError,
       }),
     ).rejects.toBe(failure);
+
+    expect(onReleaseError.mock.calls).toEqual([
+      [releaseFailure, '["idempotency-key","PlaceOrder","user-1","tenant-1","key-1"]'],
+    ]);
   });
 
   it('returns the original result on a replay, also after the inbox serialized it', async () => {

@@ -1,8 +1,14 @@
 import type { IntegrationEvent } from '../../application/events/integration-event.js';
-import type { IInbox } from '../../application/messages/inbox.js';
+import type { IInbox, InboxReleaseErrorHandler } from '../../application/messages/inbox.js';
 import { MessageInProgressException } from '../../application/messages/message-in-progress.exception.js';
 import { runClaimed } from '../../application/messages/run-claimed.js';
 import type { IBusMiddleware } from '../../application/middleware/bus-middleware.js';
+
+/** Options of {@link DuplicateDropEventBusMiddleware}. */
+export interface IDuplicateDropOptions {
+  /** Told when the claim of a failed handler could not be released, so its event is stuck until the claim expires. */
+  readonly onReleaseError?: InboxReleaseErrorHandler | undefined;
+}
 
 /**
  * Drops integration events that were already processed ([ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md),
@@ -25,13 +31,20 @@ import type { IBusMiddleware } from '../../application/middleware/bus-middleware
  * event at a time: the claim is per event delivery, so it covers everything that delivery runs.
  */
 export class DuplicateDropEventBusMiddleware implements IBusMiddleware<IntegrationEvent, unknown> {
-  constructor(private readonly inbox: IInbox) {}
+  constructor(
+    private readonly inbox: IInbox,
+    private readonly options: IDuplicateDropOptions = {},
+  ) {}
 
   async handle(event: IntegrationEvent, next: () => Promise<unknown>): Promise<unknown> {
     const claim = await this.inbox.claim(event.eventId);
     if (claim.status === 'processed') return undefined;
     if (claim.status === 'in-progress') throw new MessageInProgressException(`Event ${event.eventId}`);
-    const result = await runClaimed(this.inbox, event.eventId, claim.token, next);
+    const { onReleaseError } = this.options;
+    const result = await runClaimed(
+      { inbox: this.inbox, id: event.eventId, token: claim.token, onReleaseError },
+      next,
+    );
     await this.inbox.complete(event.eventId, claim.token);
     return result;
   }

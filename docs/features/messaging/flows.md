@@ -231,6 +231,10 @@ propagates and the claim is kept. An adapter must let the claim of a crashed pro
 does not, because it lives in one process. The token of a claim lets the inbox ignore a run that outlived its
 claim: it can neither free nor complete the claim of the run that replaced it ([ADR-0024](../../decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)).
 
+If the handler fails and `release` fails too, the caller gets the error of the handler and the id stays claimed.
+Pass `{ onReleaseError: (error, id) => … }` as the last argument of the middleware or the pipeline, or as an
+option of `dispatchIdempotently`, to log it.
+
 ## Consumer pipeline
 
 `new MessageConsumerPipeline(consumer, inbox, retryPolicy, deadLetterQueue)` wraps any `IMessageConsumer`. The
@@ -272,7 +276,7 @@ The order matters: one claim covers every attempt, and only an event that ran ou
 | Handler, given up | resolves | in the dead letter queue, claim released |
 | `record` | rejects with an `AggregateError` of the handler's and the queue's errors | claim released, a redelivery starts again |
 | `complete` | rejects with that error | processed, claim kept until it expires |
-| `release` | the same as if it had worked | a redelivery or replay is rejected as in progress until the claim expires |
+| `release` | the same as if it had worked; the error goes to `onReleaseError` | a redelivery or replay is rejected as in progress until the claim expires |
 
 A dead-lettered event is released and not marked as processed, because a replay carries the same `eventId`. So if
 the broker delivers it again anyway, the handler runs again and can leave a second entry in the queue. An event

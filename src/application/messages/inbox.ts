@@ -8,6 +8,14 @@ export type InboxClaim =
   | { readonly status: 'processed'; readonly value: unknown };
 
 /**
+ * Called when the work of a claim failed and {@link IInbox.release} failed too, with the error of the
+ * release and the id left claimed: until that claim expires, retries get `MessageInProgressException`
+ * although nothing runs. It only reports: the caller still gets the error of the work, without waiting
+ * for the hook, and an error the hook throws, or a rejected promise it returns, is swallowed.
+ */
+export type InboxReleaseErrorHandler = (error: unknown, id: string) => void;
+
+/**
  * Port that makes a message run once ([ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md),
  * [ADR-0024](../../../docs/decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)): delivery
  * across the boundary is at least once and clients repeat requests, sometimes at the same time. A

@@ -1,4 +1,4 @@
-import type { IInbox } from '../../application/messages/inbox.js';
+import type { IInbox, InboxReleaseErrorHandler } from '../../application/messages/inbox.js';
 import { MessageInProgressException } from '../../application/messages/message-in-progress.exception.js';
 import { runClaimed } from '../../application/messages/run-claimed.js';
 import { IdempotencyKeyReusedException } from './idempotency-key-reused.exception.js';
@@ -39,6 +39,11 @@ export interface IIdempotentDispatchOptions<T> {
   /** What the request asks for, as JSON; the same key with another payload is rejected. */
   readonly payload: unknown;
   readonly dispatch: () => Promise<T>;
+  /**
+   * Told when the claim of a failed command could not be released, so the key is stuck until the claim
+   * expires. The id it gets holds the scope and the key as the client sent it.
+   */
+  readonly onReleaseError?: InboxReleaseErrorHandler | undefined;
 }
 
 /** Request headers as a plain record; frameworks may give a header name as a string or a list of strings. */
@@ -66,6 +71,7 @@ export async function dispatchIdempotently<T>({
   scope,
   payload,
   dispatch,
+  onReleaseError,
 }: IIdempotentDispatchOptions<T>): Promise<IIdempotentDispatchResult<T>> {
   const key = readIdempotencyKey(headers);
   const id = key === undefined ? undefined : toInboxId(scope, key);
@@ -80,7 +86,7 @@ export async function dispatchIdempotently<T>({
   }
   if (claim.status === 'in-progress') throw new MessageInProgressException('A request with this Idempotency-Key');
 
-  const result = await runClaimed(inbox, id, claim.token, dispatch);
+  const result = await runClaimed({ inbox, id, token: claim.token, onReleaseError }, dispatch);
   await inbox.complete(id, claim.token, { fingerprint, result } satisfies IStoredDispatch<T>);
   return { dispatched: true, result };
 }

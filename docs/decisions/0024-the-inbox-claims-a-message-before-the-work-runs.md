@@ -11,7 +11,7 @@
 | Claim | Atomic. It answers `claimed`, `in-progress` or `processed` |
 | Token | `claimed` comes with a token of that claim. `complete` and `release` do nothing when it is not the current one ([#360](https://github.com/JSisques/ddd-kit/issues/360)) |
 | Success | The claim is completed. If `complete` fails, its error propagates and the claim is not released |
-| Failure | The claim is released and the original error is thrown, also when `release` fails |
+| Failure | The claim is released and the original error is thrown, also when `release` fails. The error of `release` goes to the optional `onReleaseError` hook, with the id ([#361](https://github.com/JSisques/ddd-kit/issues/361)) |
 | Duplicate in progress | `MessageInProgressException` (`MESSAGE_IN_PROGRESS`, 409), from the event middleware and from `dispatchIdempotently` |
 | Stored value | `complete(id, token, value?)` stores a value with the id and `processed` returns it |
 | Replay | `dispatchIdempotently` stores the result and a SHA-256 of the payload JSON. The same key, scope and payload get the original result with `dispatched: false` |

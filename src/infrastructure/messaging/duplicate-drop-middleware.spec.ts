@@ -169,6 +169,58 @@ describe('DuplicateDropEventBusMiddleware', () => {
     ).rejects.toBe(failure);
   });
 
+  describe('when the handler and the release both fail', () => {
+    const failure = new Error('handler failed');
+    const releaseFailure = new Error('release failed');
+    const inbox: IInbox = {
+      claim: async () => ({ status: 'claimed', token: 'token-1' }),
+      complete: async () => {},
+      release: async () => {
+        throw releaseFailure;
+      },
+    };
+    const fail = async (): Promise<never> => {
+      throw failure;
+    };
+
+    it('reports the error of the release and the id, and rejects with the one of the handler', async () => {
+      const onReleaseError = vi.fn();
+      const event = integrationEvent('ORDER_PLACED');
+
+      await expect(new DuplicateDropEventBusMiddleware(inbox, { onReleaseError }).handle(event, fail)).rejects.toBe(
+        failure,
+      );
+
+      expect(onReleaseError.mock.calls).toEqual([[releaseFailure, event.eventId]]);
+    });
+
+    it.each([
+      [
+        'throws',
+        () => {
+          throw new Error('hook failed');
+        },
+      ],
+      ['rejects', async () => Promise.reject(new Error('hook failed'))],
+      ['never settles', () => new Promise<void>(() => {})],
+    ])('rejects with the handler error also when the hook %s', async (_name, onReleaseError) => {
+      const middleware = new DuplicateDropEventBusMiddleware(inbox, { onReleaseError });
+
+      await expect(middleware.handle(integrationEvent('ORDER_PLACED'), fail)).rejects.toBe(failure);
+    });
+  });
+
+  it('does not report anything when the release works', async () => {
+    const onReleaseError = vi.fn();
+    const middleware = new DuplicateDropEventBusMiddleware(new InMemoryInbox(), { onReleaseError });
+
+    await expect(
+      middleware.handle(integrationEvent('ORDER_PLACED'), async () => Promise.reject(new Error('handler failed'))),
+    ).rejects.toThrow('handler failed');
+
+    expect(onReleaseError).not.toHaveBeenCalled();
+  });
+
   it('drops the duplicate on a real consumer delivery path: the registered handler runs once across two deliveries', async () => {
     const inbox = new InMemoryInbox();
     const consumer = new InMemoryMessageConsumer();

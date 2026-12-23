@@ -2,7 +2,7 @@ import type { IntegrationEvent } from '../../application/events/integration-even
 import type { IDeadLetterQueue } from '../../application/messages/dead-letter-queue.js';
 import type { IInbox } from '../../application/messages/inbox.js';
 import type { IMessageConsumer, MessageHandler } from '../../application/messages/message-consumer.js';
-import { DuplicateDropEventBusMiddleware } from './duplicate-drop-middleware.js';
+import { DuplicateDropEventBusMiddleware, type IDuplicateDropOptions } from './duplicate-drop-middleware.js';
 import type { RetryPolicy } from './retry-policy.js';
 
 /**
@@ -30,8 +30,9 @@ export class MessageConsumerPipeline implements IMessageConsumer {
     inbox: IInbox,
     private readonly retryPolicy: RetryPolicy,
     private readonly deadLetterQueue: IDeadLetterQueue,
+    options: IDuplicateDropOptions = {},
   ) {
-    this.duplicates = new DuplicateDropEventBusMiddleware(inbox);
+    this.duplicates = new DuplicateDropEventBusMiddleware(inbox, options);
   }
 
   /** Registers `handler` in the wrapped consumer. */

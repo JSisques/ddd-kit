@@ -122,6 +122,22 @@ describe('MessageConsumerPipeline', () => {
     expect(await inbox.claim(EVENT.eventId)).toEqual({ status: 'claimed', token: expect.any(String) });
   });
 
+  it('reports a failed release and still resolves once the event is dead lettered', async () => {
+    const releaseFailure = new Error('release failed');
+    const inbox = new InMemoryInbox();
+    vi.spyOn(inbox, 'release').mockRejectedValue(releaseFailure);
+    const deadLetterQueue = new InMemoryDeadLetterQueue();
+    const onReleaseError = vi.fn();
+    const consumer = new InMemoryMessageConsumer();
+    const pipeline = new MessageConsumerPipeline(consumer, inbox, retryPolicy(), deadLetterQueue, { onReleaseError });
+    pipeline.register(EVENT.name, vi.fn().mockRejectedValue(new Error('handler failed')));
+
+    await expect(pipeline.deliver(EVENT)).resolves.toBeUndefined();
+
+    expect(onReleaseError.mock.calls).toEqual([[releaseFailure, EVENT.eventId]]);
+    expect(await deadLetterQueue.readAll()).toHaveLength(1);
+  });
+
   it.each(['claim', 'complete'] as const)(
     'rejects with the error of the inbox and does not dead letter the event when %s fails',
     async (step) => {
