@@ -6,7 +6,7 @@ sources:
   - release-please-config.json
   - .release-please-manifest.json
   - package.json
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 
@@ -42,7 +42,7 @@ sequenceDiagram
 ## Release
 
 1. Every push to `main` runs `.github/workflows/release-please.yml` (`googleapis/release-please-action@v5`). It keeps a release PR open with the next version and the `CHANGELOG.md` entry.
-2. Configuration: `release-please-config.json` (`release-type: node`, `bump-minor-pre-major: true`, tags without component, e.g. `v0.1.0`) and `.release-please-manifest.json` (current version `0.1.0`).
+2. Configuration: `release-please-config.json` (`release-type: node`, `bump-minor-pre-major: true`, tags without component, e.g. `v0.1.0`) and `.release-please-manifest.json` (the last released version).
    While the version is `0.x`, a commit marked as breaking (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) bumps the minor version instead of releasing `1.0.0` ([ADR-0010](../decisions/0010-the-kit-defines-how-to-work.md)).
 3. The workflow uses the `RELEASE_PLEASE_TOKEN` secret instead of `GITHUB_TOKEN`, because a release created with `GITHUB_TOKEN` would not trigger `publish.yml`.
 4. Merging the release PR creates the tag and the GitHub release.
@@ -80,9 +80,14 @@ Before merging the release pull request, check that its list covers every change
 Nothing in the repository automates a rollback.
 
 - A failed `publish` run before `npm publish` leaves npm untouched: fix it and rerun with `workflow_dispatch` and the same tag. A rerun of an already published version skips safely.
-- A broken published version: TBD (owner: Javier Plaza Sisqués), see open questions.
+- A broken published version: release a patch, then deprecate the broken version with a message that names the one to use. Applications that already installed it keep working.
+
+  ```sh
+  npm deprecate @jsisques/ddd-kit@<broken version> "Broken: use <fixed version>"
+  ```
+
+- Use `npm unpublish` only when the version must not stay available, such as one with a secret or malicious code. It can break the installs of whoever depends on it, npm restricts it after 72 hours, and the version number cannot be used again. Rotate a published secret too: whoever downloaded the version still has it.
 
 ## Open questions
 
-- After a bad release, is the policy `npm deprecate` plus a patch release, or `npm unpublish` within npm's window? (owner: Javier Plaza Sisqués)
 - Should a smoke test install the packed tarball and import each subpath before publishing? (owner: Javier Plaza Sisqués)

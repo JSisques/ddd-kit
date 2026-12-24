@@ -8,7 +8,7 @@ sources:
   - src/transport/mcp/index.ts
   - src/transport/graphql/index.ts
   - tests/architecture/**
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 
@@ -37,6 +37,7 @@ flowchart TB
     mcp -->|"uses the errors of"| transport
     graphql -->|"uses"| transport
     mcp -->|"depends on"| application
+    graphql -->|"depends on"| application
     graphql -->|"depends on"| domain
     sdk["@modelcontextprotocol/sdk<br/>(optional peer)"]
     gql["graphql<br/>(optional peer)"]
@@ -74,10 +75,10 @@ The entry points are the full list of exports. This table groups them by capabil
 | domain | Entities and aggregates (state-stored and event-sourced), builders, domain events, value objects and their exceptions, criteria, repository, event store and snapshot ports (`src/domain/index.ts`) | [Aggregates and events](../features/aggregates-and-events/README.md), [Value objects](../features/value-objects/README.md), [Querying](../features/querying/README.md) |
 | application | Commands, queries, integration events, their handler and bus ports, middleware and execution context, the messaging ports (serializer, publisher, consumer, outbox, inbox, dead letter queue), and the clock, unit of work, projection, cache, health, logger and metrics ports (`src/application/index.ts`) | [Messaging](../features/messaging/README.md), [Aggregates and events](../features/aggregates-and-events/README.md), [Resilience](../features/resilience/README.md), [Observability](../features/observability/README.md) |
 | infrastructure | In-memory adapters of those ports, `EventSourcedRepository`, `OutboxRelay`, `MessageConsumerPipeline`, `RetryPolicy`, the circuit breaker, the timeout, the bus middlewares, `ConsoleLogger`, the clocks and `applyCriteria` (`src/infrastructure/index.ts`) | The same as application, plus [Querying](../features/querying/README.md) |
-| transport | Problem Details, input validation, `parseCriteria`, the authenticator and authorizer ports, health responses, idempotent dispatch and the execution context from request headers (`src/transport/index.ts`) | [Errors](../features/errors/README.md), [Querying](../features/querying/README.md), [Messaging](../features/messaging/README.md), [Resilience](../features/resilience/README.md) |
+| transport | Problem Details, input validation, `parseCriteria`, `CRITERIA_ISSUE_CODE`, the authenticator and authorizer ports, health responses, idempotent dispatch and the execution context from request headers (`src/transport/index.ts`) | [Errors](../features/errors/README.md), [Querying](../features/querying/README.md), [Messaging](../features/messaging/README.md), [Resilience](../features/resilience/README.md) |
 | mcp | Tool registry, server bridge and tool error results (`src/transport/mcp/index.ts`) | [MCP](../features/mcp/README.md) |
 | graphql | Criteria and pagination inputs, and the error mapping (`src/transport/graphql/index.ts`) | [GraphQL](../features/graphql/README.md) |
-| presentation | Problem Details and GraphQL response errors, client headers, `criteriaToQueryString`, `queryStringToCriteria`, `toPageViewModel`, `RequestState` (`src/presentation/index.ts`) | [Errors](../features/errors/README.md), [Querying](../features/querying/README.md), [Messaging](../features/messaging/README.md), [Request state](../features/request-state/README.md) |
+| presentation | Problem Details and GraphQL response errors, client headers, `criteriaToQueryString`, `queryStringToCriteria`, `CRITERIA_ISSUE_CODE`, `toPageViewModel`, `RequestState` (`src/presentation/index.ts`) | [Errors](../features/errors/README.md), [Querying](../features/querying/README.md), [Messaging](../features/messaging/README.md), [Request state](../features/request-state/README.md) |
 
 `infrastructure` needs a runtime with `node:async_hooks`: its entry point exports `AsyncLocalStorageExecutionContextStore` and `InMemoryUnitOfWork`, the only source files that import a Node built-in (`src/infrastructure/execution-context/async-local-storage-execution-context-store.ts`, `src/infrastructure/persistence/in-memory-unit-of-work.ts`).
 
