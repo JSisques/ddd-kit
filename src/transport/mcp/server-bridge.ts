@@ -14,6 +14,9 @@ import { ErrorStatusRegistry } from '../errors/error-status-registry.js';
 import { toMcpErrorResult } from './mcp-error.js';
 import type { McpToolRegistry } from './tool-registry.js';
 
+/** Receives what a tool call threw, as it was thrown, and the name of the tool. */
+export type McpToolErrorHandler = (error: unknown, tool: string) => void;
+
 /**
  * Registers every tool of `registry` on the MCP SDK `server`: `tools/list` advertises each tool's
  * name, description and input schema, and `tools/call` hands the request arguments to the registry, which
@@ -29,6 +32,9 @@ import type { McpToolRegistry } from './tool-registry.js';
  * what it throws is answered like a tool failure, and the tool does not run. It does not verify anything:
  * `authInfo` is only as trustworthy as the auth layer of the SDK, or of the app, that filled it.
  *
+ * `onError` receives every error answered as a tool failure, those below 500 included, so the server can log
+ * what the client does not see. What it throws is ignored: it never changes the answer.
+ *
  * The SDK is an optional peer that only this subpath of the kit imports, so importing the package
  * root installs nothing extra.
  */
@@ -39,6 +45,7 @@ export function registerMcpTools(
   createContext?: (
     extra: RequestHandlerExtra<ServerRequest, ServerNotification>,
   ) => IExecutionContext | Promise<IExecutionContext>,
+  onError?: McpToolErrorHandler,
 ): void {
   server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: registry.list().map((tool) => ({
@@ -55,7 +62,18 @@ export function registerMcpTools(
       const context = await createContext?.(extra);
       return { content: [{ type: 'text' as const, text: await registry.dispatch(name, input, context) }] };
     } catch (error) {
+      reportError(onError, error, name);
       return toMcpErrorResult(error, statuses);
     }
   });
+}
+
+function reportError(onError: McpToolErrorHandler | undefined, error: unknown, tool: string): void {
+  try {
+    const reported: unknown = onError?.(error, tool);
+    // Contains the rejection of an async hook, without waiting for it.
+    Promise.resolve(reported).catch(() => undefined);
+  } catch {
+    // The hook must never replace the answer to the client.
+  }
 }

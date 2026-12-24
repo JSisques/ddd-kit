@@ -34,3 +34,4 @@ Each file records one decision: what was decided, why, and what it costs.
 | [0028](0028-the-logger-port-has-a-debug-level.md) | The logger port has a debug level | Accepted |
 | [0029](0029-each-problem-of-an-invalid-request-has-a-code.md) | Each problem of an invalid request can carry a code | Accepted |
 | [0030](0030-graphql-criteria-need-a-field-registry.md) | The GraphQL criteria input needs a field registry | Accepted |
+| [0031](0031-the-application-logs-the-errors-it-maps.md) | The application logs the errors the kit maps | Accepted |

@@ -81,13 +81,14 @@ async function connectPair(
   statuses?: ErrorStatusRegistry,
   createContext?: Parameters<typeof registerMcpTools>[3],
   authInfo?: AuthInfo,
+  onError?: Parameters<typeof registerMcpTools>[4],
 ): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   // What the SDK's auth layer does on an HTTP transport: hand the verified token along with each message.
   const send = clientTransport.send.bind(clientTransport);
   clientTransport.send = (message, options) => send(message, { ...options, ...(authInfo && { authInfo }) });
   const server = new Server({ name: 'kit-test', version: '0.0.0' }, { capabilities: { tools: {} } });
-  registerMcpTools(registry, server, statuses, createContext);
+  registerMcpTools(registry, server, statuses, createContext, onError);
   openServers.push(server);
   const client = new Client({ name: 'kit-test-client', version: '0.0.0' });
   await server.connect(serverTransport);
@@ -329,5 +330,59 @@ describe('registerMcpTools when a tool fails', () => {
 
     expect(await client.callTool({ name: 'bad-input', arguments: {} })).toEqual(HIDDEN);
     expect(await client.callTool({ name: 'bad-output', arguments: {} })).toEqual(HIDDEN);
+  });
+});
+
+describe('registerMcpTools with onError', () => {
+  const HIDDEN = {
+    isError: true,
+    content: [
+      { type: 'text', text: JSON.stringify({ code: 'INTERNAL_ERROR', status: 500, message: 'An unexpected error occurred.' }) },
+    ],
+  };
+  const error = new Error('secret');
+  const fail = (): never => {
+    throw error;
+  };
+  const createMessage = (): PlaceOrder => new PlaceOrder('book');
+
+  it.each([
+    ['the handler', new FailingCommandBus(error), { createMessage }, undefined],
+    ['createMessage', new StubCommandBus(), { createMessage: fail }, undefined],
+    ['serializeResult', new StubCommandBus('order-1'), { createMessage, serializeResult: fail }, undefined],
+    ['createContext', new StubCommandBus(), { createMessage }, fail],
+  ])('hands over what %s throws with the name of the tool, once', async (_case, bus, tool, createContext) => {
+    const registry = new McpToolRegistry(bus, new StubQueryBus());
+    registry.register<string>({ name: 'place-order', description: 'Places an order', ...tool });
+    const reported: unknown[][] = [];
+    const client = await connectPair(registry, undefined, createContext, undefined, (...args) => reported.push(args));
+
+    expect(await client.callTool({ name: 'place-order', arguments: {} })).toEqual(HIDDEN);
+    expect(reported).toHaveLength(1);
+    expect(reported[0]?.[0]).toBe(error);
+    expect(reported[0]?.[1]).toBe('place-order');
+  });
+
+  it('reports neither a success nor an unknown tool', async () => {
+    const registry = new McpToolRegistry(new StubCommandBus('order-1'), new StubQueryBus());
+    registry.register<string>({ name: 'place-order', description: 'Places an order', createMessage });
+    const reported: unknown[] = [];
+    const client = await connectPair(registry, undefined, undefined, undefined, (...args) => reported.push(args));
+
+    await client.callTool({ name: 'place-order', arguments: {} });
+    await client.callTool({ name: 'ghost', arguments: {} }).catch(() => undefined);
+
+    expect(reported).toEqual([]);
+  });
+
+  it.each([
+    ['throws', () => { throw new Error('logger down'); }],
+    ['rejects', () => Promise.reject(new Error('logger down'))],
+  ])('answers the same when onError %s', async (_case, onError) => {
+    const registry = new McpToolRegistry(new FailingCommandBus(error), new StubQueryBus());
+    registry.register<string>({ name: 'place-order', description: 'Places an order', createMessage });
+    const client = await connectPair(registry, undefined, undefined, undefined, onError);
+
+    expect(await client.callTool({ name: 'place-order', arguments: {} })).toEqual(HIDDEN);
   });
 });

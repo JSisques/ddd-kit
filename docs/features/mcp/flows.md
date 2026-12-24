@@ -42,6 +42,9 @@ sequenceDiagram
         else the tool fails
             Bus-->>R: throws
             R-->>B: error propagates
+            opt onError was given
+                B->>B: onError(error, name)
+            end
             B->>B: toMcpErrorResult(error, statuses)
             B-->>C: result with isError true
         end
@@ -54,8 +57,9 @@ sequenceDiagram
   content carries and hides is in [errors](../errors/README.md).
 - The same path covers an error thrown by the context factory, `createMessage` or `serializeResult`. When `serializeResult` throws,
   the command has already run, although the client sees a failure.
-- The bridge does not log what it hides. A [bus middleware](../messaging/README.md) sees a handler's error, but
-  not one from `createMessage` or `serializeResult`: the tool has to record those itself.
+- The bridge does not log what it hides: pass `onError` to record it
+  ([how it works](README.md#logging-the-failures)). A [bus middleware](../messaging/README.md) sees only a handler's
+  error, not one from the context factory, `createMessage` or `serializeResult`.
 - The bridge adds no retry and no deduplication: each `tools/call` of a registered tool builds a new message.
 
 ## See also

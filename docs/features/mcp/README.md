@@ -6,7 +6,7 @@ sources:
   - package.json
   - tests/architecture/mcp.spec.ts
   - src/transport/validation/validate-input.ts
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 
@@ -63,7 +63,7 @@ flowchart TB
 | `IMcpTool` | A tool the application writes: name, description, optionally an input schema, how to build the command or query from the arguments, and optionally how to serialize the result | `src/transport/mcp/tool-registry.ts:IMcpTool` |
 | `McpToolRegistry` | Holds the tools, rejects a blank or repeated name, and dispatches a `Command` to the command bus and anything else to the query bus | `src/transport/mcp/tool-registry.ts:McpToolRegistry` |
 | `IMcpToolInfo` | What `list()` returns per tool: name, description and, when declared, input schema | `src/transport/mcp/tool-registry.ts:IMcpToolInfo` |
-| `registerMcpTools` | Sets the `tools/list` and `tools/call` handlers on the SDK `Server`; without a status registry it uses the kit's own codes | `src/transport/mcp/server-bridge.ts:registerMcpTools` |
+| `registerMcpTools` | Sets the `tools/list` and `tools/call` handlers on the SDK `Server`; without a status registry it uses the kit's own codes. An optional `onError` receives what a call threw | `src/transport/mcp/server-bridge.ts:registerMcpTools` |
 | `toMcpErrorResult` | Maps a thrown value to a result with `isError: true` ([errors](../errors/README.md)) | `src/transport/mcp/mcp-error.ts:toMcpErrorResult` |
 
 ## Input
@@ -94,6 +94,14 @@ The context is built before `createMessage`. When building it throws, the call i
 the tool does not run. The kit verifies no token: the auth layer of the SDK, or the application, has to do it
 before it fills `authInfo`.
 
+## Logging the failures
+
+The client sees only the message of an error below 500, and the bridge logs nothing. The optional fifth argument of
+`registerMcpTools`, `onError(error, tool)`, receives the original error and the name of the tool, whether the handler,
+the context factory, `createMessage` or `serializeResult` threw it. It gets every tool failure, those below 500
+included, but not an unknown tool. The call does not wait for it, and what it throws or rejects with is ignored
+([ADR-0031](../../decisions/0031-the-application-logs-the-errors-it-maps.md)).
+
 ## Depends on / used by
 
 - Uses: the MCP SDK, the [command and query buses](../messaging/README.md), `IExecutionContext`, and
@@ -105,7 +113,8 @@ before it fills `authInfo`.
 [Flows](flows.md) · [Errors](../errors/README.md) · [GraphQL](../graphql/README.md) · ADRs:
 [0021](../../decisions/0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) (subpaths and optional peers),
 [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md) (tool failures),
-[0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md) (invalid fields)
+[0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md) (invalid fields),
+[0031](../../decisions/0031-the-application-logs-the-errors-it-maps.md) (who logs the errors)
 
 ## Open questions
 

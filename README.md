@@ -172,6 +172,8 @@ try {
 }
 ```
 
+The kit logs none of the errors it maps: the application does it, where it catches them ([ADR-0031](docs/decisions/0031-the-application-logs-the-errors-it-maps.md)).
+
 Each problem of an invalid request can carry a `code`, so a frontend translates it instead of showing the text of the server. `validateInput` takes it from the `code` of the schema issue, as Zod and ArkType return it; for a library that names it otherwise, or to send codes of your own, pass `codeOf` ([ADR-0029](docs/decisions/0029-each-problem-of-an-invalid-request-has-a-code.md)):
 
 ```ts
@@ -277,6 +279,12 @@ registerMcpTools(registry, server, statuses, (extra) => ({
 ```
 
 The kit does not verify the token: the SDK's auth layer (or your app) has to do that before it fills `authInfo`. Here `userId` and `tenantId` are whatever your token verifier put in `authInfo.extra`. If the function throws, the call is answered like a tool failure and the tool does not run.
+
+The fifth argument, `onError`, receives what a tool call threw and the name of the tool, so the server can log what the client does not see. It gets every failure, those below 500 included, and what it throws is ignored:
+
+```ts
+registerMcpTools(registry, server, statuses, undefined, (error, tool) => logger.log('error', `${tool} failed`, { error }));
+```
 
 ## GraphQL
 

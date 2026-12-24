@@ -10,7 +10,7 @@ sources:
   - src/presentation/errors/**
   - tests/contracts/problem-details.spec.ts
   - tests/contracts/graphql-error.spec.ts
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 
@@ -134,13 +134,14 @@ sequenceDiagram
             B-->>C: text content
         else anything thrown
             R-->>B: error
+            B->>B: onError(error, name), when given
             B->>B: toMcpErrorResult(error, statuses)
             B-->>C: isError true, code, status, message (errors too for an invalid request)
         end
     end
 ```
 
-The bridge does not log what it hides. A bus middleware sees the original error of a handler, not one thrown by `createContext` or by the tool's `createMessage` or `serializeResult` ([ADR-0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md)).
+The bridge does not log what it hides. `onError` receives every original error; a bus middleware sees only those of a handler ([ADR-0031](../../decisions/0031-the-application-logs-the-errors-it-maps.md)).
 
 ## Client with a non-problem body
 
