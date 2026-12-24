@@ -5,10 +5,11 @@
   "prHourlyLimit": 2,
   "prConcurrentLimit": 3,
   "platformAutomerge": true,
-  "automerge": true,
+  "minimumReleaseAge": "3 days",
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["before 6am on monday"],
+    "minimumReleaseAge": null,
     "automerge": true
   },
   "packageRules": [
@@ -16,6 +17,16 @@
       "description": "Keep Renovate out of release-please state: never touch release manifest or changelogs",
       "matchFileNames": [".release-please-manifest.json", "CHANGELOG.md", "**/CHANGELOG.md"],
       "enabled": false
+    },
+    {
+      "description": "Merge minor and patch updates without a person; major updates wait for one",
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "description": "A person merges every update of the workflows. Keep this rule last: the last match wins",
+      "matchManagers": ["github-actions"],
+      "automerge": false
     }
   ]
 }
