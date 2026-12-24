@@ -7,6 +7,8 @@ import { InvalidRequestException, parseCriteria, type IParseCriteriaOptions } fr
 
 // presentation writes the query string, and both presentation and transport read it; they cannot import
 // each other, so this contract test keeps both sides of ADR-0008 in step.
+const limits = { defaultPageSize: 20, maxPageSize: 100 };
+
 describe('Criteria query string contract', () => {
   it('reads back exactly what presentation writes, on the server and on the frontend', () => {
     const criteria = new Criteria()
@@ -22,6 +24,7 @@ describe('Criteria query string contract', () => {
 
     const query = criteriaToQueryString(criteria);
     const options: IParseCriteriaOptions = {
+      ...limits,
       fields: new FilterFieldRegistry({
         name: ['contains'],
         status: ['in'],
@@ -37,7 +40,7 @@ describe('Criteria query string contract', () => {
   });
 
   const fields = new FilterFieldRegistry({ '': ['eq'], 'a]': ['eq'], 'a,b': ['eq'], '-a': ['eq'], status: ['neq'], n: ['eq'] });
-  const parse = (query: string) => parseCriteria(query, { fields, fieldTypes: { n: 'number' } });
+  const parse = (query: string) => parseCriteria(query, { ...limits, fields, fieldTypes: { n: 'number' } });
 
   it.each([
     [
@@ -84,11 +87,11 @@ describe('Criteria query string contract', () => {
 
     expect(() => criteriaToQueryString(criteria)).toThrow(TypeError);
     const lenient = new FilterFieldRegistry({ a: ['eq'], b: ['eq'] });
-    expect(parseCriteria(query, { fields: lenient }).sorts).toEqual(read);
+    expect(parseCriteria(query, { ...limits, fields: lenient }).sorts).toEqual(read);
   });
 
   it('reads back a descending sort field that starts with -', () => {
-    const criteria = new Criteria().addSort({ field: '-a', direction: 'desc' });
+    const criteria = new Criteria().addSort({ field: '-a', direction: 'desc' }).paginate({ page: 1, pageSize: 20 });
 
     expect(parse(criteriaToQueryString(criteria))).toEqual(criteria);
   });
@@ -114,13 +117,12 @@ describe('Criteria query string contract', () => {
     ['sort=x', { sorts: [{ field: 'x', direction: 'asc' }] }, 'UNKNOWN_FIELD'],
     ['page=0&pageSize=1', { pagination: { page: 0, pageSize: 1 } }, 'NOT_A_POSITIVE_INTEGER'],
     ['pageSize=9007199254740992', { pagination: { pageSize: 2 ** 53 } }, 'NUMBER_TOO_LARGE'],
-    ['page=1', { pagination: { page: 1 } }, 'PAGE_SIZE_REQUIRED'],
     ['pageSize=101', { pagination: { pageSize: 101 } }, 'PAGE_SIZE_ABOVE_LIMIT'],
   ])('gives %s the code its GraphQL arguments get', (query, input, code) => {
     const options: IParseCriteriaOptions = {
+      ...limits,
       fields: new FilterFieldRegistry({ n: ['eq'], b: ['eq'], d: ['eq', 'in'] }),
       fieldTypes: { n: 'number', b: 'boolean', d: 'date' },
-      maxPageSize: 100,
     };
 
     expect(codesOf(() => parseCriteria(query, options))).toEqual([code]);

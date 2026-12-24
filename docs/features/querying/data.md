@@ -10,7 +10,7 @@ sources:
   - src/transport/graphql/pagination-input.ts
   - src/presentation/querying/**
   - src/infrastructure/repositories/in-memory-read-repository.ts
-verified: 2f6b8e1
+verified: a171d69
 status: current
 ---
 
@@ -96,14 +96,14 @@ change it. A `Date` is copied, but JavaScript cannot freeze it.
 |---|---|---|---|---|
 | `Criteria.filters` | `readonly IFilter[]` | Predicates that must **all** match (AND, `applyCriteria`) | any number; empty means "no filter" | `Criteria.addFilter`, `parseCriteria`, `toCriteria` |
 | `Criteria.sorts` | `readonly ISort[]` | Sort keys, applied in order; the first decides, the next breaks ties | any number; empty means "input order" | `Criteria.addSort`, `parseCriteria`, `toCriteria` |
-| `Criteria.pagination` | `IPagination \| null` | `null` means "no pagination": everything on one page | — | `Criteria.paginate`, `parseCriteria`, `toCriteria` |
+| `Criteria.pagination` | `IPagination \| null` | `null` means "no pagination": everything on one page | never `null` from `parseCriteria` or `toCriteria` | `Criteria.paginate`, `parseCriteria`, `toCriteria` |
 | `IFilter.field` | `string` | Field of the read model; dotted paths such as `author.name` are read through the default `readDottedPath` | must be in the `FilterFieldRegistry` when it comes from the wire | caller, `parseCriteria` or `toCriteria` |
 | `IFilter.operator` | `FilterOperator` | How the value is compared | see **Operators** below | caller, `parseCriteria` or `toCriteria` |
 | `IFilter.value` | `FilterValue` | `string \| number \| boolean \| Date \| null \| readonly (string \| number)[]` | an array only with `in`; only `eq` and `neq` can use `null` | caller, `parseCriteria` or `toCriteria` (both convert text by the type of the field) |
 | `ISort.field` | `string` | Field to sort on, dotted paths allowed | must be in the `FilterFieldRegistry` when it comes from the wire | caller, `parseCriteria` or `toCriteria` |
 | `ISort.direction` | `SortDirection` | `'asc'` or `'desc'` (`SORT_DIRECTION`) | only those two | caller, `parseCriteria` (`-` prefix means `desc`) or `toCriteria` |
 | `IPagination.page` | `number` | 1-based page number | positive integer; `1` when only `pageSize` is given | caller, `parseCriteria` or `toPagination` |
-| `IPagination.pageSize` | `number` | Items per page | positive integer, at most `maxPageSize` when the context sets one | caller, `parseCriteria` or `toPagination` (`defaultPageSize` when absent) |
+| `IPagination.pageSize` | `number` | Items per page | positive integer, at most `maxPageSize` when it comes from the wire | caller, `parseCriteria` or `toPagination` (`defaultPageSize` when absent) |
 | `PaginatedResult.items` | `readonly T[]` | The page's read models; a frozen copy, never the input array | — | `applyCriteria` |
 | `PaginatedResult.total` | `number` | Number of matches before pagination | `>= 0` | `applyCriteria` |
 | `PaginatedResult.page` / `.pageSize` | `number` | Echo of the requested page; with no pagination, `1` and the number of matches | — | `applyCriteria` |
@@ -172,10 +172,10 @@ What `parseCriteria` and `queryStringToCriteria` enforce
 
 | Case | Result |
 |---|---|
-| No `page`, no `pageSize`, no `defaultPageSize` | `pagination = null`: every match on one page, `page = 1`, `pageSize = total` |
+| No `page`, no `pageSize`, no `defaultPageSize` (only `queryStringToCriteria`) | `pagination = null`: every match on one page, `page = 1`, `pageSize = total` |
 | Only `pageSize` | `{ page: 1, pageSize }` |
 | Only `page` with `defaultPageSize` | `{ page, pageSize: defaultPageSize }` |
-| Only `page`, no `defaultPageSize` | issue `pageSize: "required with page"`, no pagination |
+| Only `page`, no `defaultPageSize` (only `queryStringToCriteria`) | issue `pageSize: "required with page"`, no pagination |
 | Neither, with `defaultPageSize` | `{ page: 1, pageSize: defaultPageSize }` (every request is paginated) |
 | `page` or `pageSize` not matching `/^[1-9]\d*$/` | issue `"<text>" is not a positive integer`; `0` and negatives are rejected |
 | `page` or `pageSize` given twice | no issue: the first value is used |
@@ -187,8 +187,11 @@ After an issue, `parseCriteria` throws. `queryStringToCriteria` goes on as if th
 page 1 for `page`, `defaultPageSize` for `pageSize`, and `pagination = null` when there is no default.
 A wrong `page` hides the `maxPageSize` issue; the size still falls back.
 
-The kit ships **no default page size and no default cap**: both are per context, through `defaultPageSize` and
-`maxPageSize` in `IParseCriteriaOptions`.
+The kit ships **no default page size and no default cap**: both are per context. On the server, `defaultPageSize` and
+`maxPageSize` are required in `IParseCriteriaOptions`, so the context has to say them
+([ADR-0033](../../decisions/0033-the-server-must-set-its-page-size-limits.md)). In `IQueryStringToCriteriaOptions`, which
+`queryStringToCriteria` takes, they are optional. A list that really has no limit says so with `maxPageSize: Infinity`,
+which accepts any safe integer.
 
 ### Filter value types in the query string
 
@@ -207,8 +210,8 @@ must be encoded as `%2B`.
 ### GraphQL arguments
 
 `toCriteria(input, options)` (`src/transport/graphql/criteria-input.ts`) takes `filters`, `sorts` and
-`pagination`, each optional, and as options (`GraphQLCriteriaOptions`, the same as `parseCriteria`) the required `fields`, `fieldTypes`, `defaultPageSize` and
-`maxPageSize`; an explicit `null` counts as not given. It reports every problem in one
+`pagination`, each optional, and as options (`GraphQLCriteriaOptions`, the same as `parseCriteria`) the required `fields`, `defaultPageSize` and
+`maxPageSize`, and the optional `fieldTypes`; an explicit `null` counts as not given. It reports every problem in one
 `InvalidRequestException`, with parameters such as `filters[0].value` or `pagination.pageSize`.
 
 | Argument | Rule |
@@ -218,7 +221,7 @@ must be encoded as `%2B`.
 | `filters[].value` | required, and an explicit `null` is a value; `in` needs a list of strings and numbers; other operators take a string, number, boolean, `Date` or `null`. A number that is not finite and an invalid `Date` are rejected |
 | `sorts[].direction` | `asc` or `desc` |
 | `field` | must be in the `FilterFieldRegistry` given as `fields`, and a filter's operator allowed on it; the issue is on `filters[0].field`, `filters[0].operator` or `sorts[0].field` |
-| `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize`, `maxPageSize` and "`page` needs a size" work as above, and an integer above `Number.MAX_SAFE_INTEGER` is an issue `too large` |
+| `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize` and `maxPageSize` work as above, and an integer above `Number.MAX_SAFE_INTEGER` is an issue `too large` |
 
 The type of a field is found as in `parseCriteria`, and converts only values that arrive as text. A field without a type stays what the
 application's GraphQL scalars produced, so a date sent as text needs either a date scalar or the type `date`.
@@ -237,7 +240,8 @@ Not applicable: nothing is persisted. `InMemoryReadRepository` keeps a `Map` tha
 
 [Overview](README.md) · [Flows](flows.md) · [Glossary](../../glossary.md) ·
 [ADR-0008](../../decisions/0008-criteria-in-the-query-string-uses-brackets.md) ·
-[ADR-0032](../../decisions/0032-a-filter-field-declares-its-type-in-the-registry.md)
+[ADR-0032](../../decisions/0032-a-filter-field-declares-its-type-in-the-registry.md) ·
+[ADR-0033](../../decisions/0033-the-server-must-set-its-page-size-limits.md)
 
 ## Open questions
 

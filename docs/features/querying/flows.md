@@ -12,7 +12,7 @@ sources:
   - src/presentation/querying/**
   - tests/contracts/criteria-query-string.spec.ts
   - tests/architecture/layers.spec.ts
-verified: 2f6b8e1
+verified: a171d69
 status: current
 ---
 
@@ -21,7 +21,8 @@ status: current
 The round trip of one list request, from a URL the frontend built to the page it renders. The kit has no HTTP
 server: the application's framework calls `parseCriteria` and sends the `PaginatedResult` as JSON
 ([ADR-0008](../../decisions/0008-criteria-in-the-query-string-uses-brackets.md),
-[ADR-0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md)).
+[ADR-0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md) ·
+[ADR-0033](../../decisions/0033-the-server-must-set-its-page-size-limits.md)).
 
 ## Read a list (happy path)
 
@@ -41,7 +42,7 @@ sequenceDiagram
     FE->>W: Criteria (contains 'ana', sort -createdAt)
     W-->>FE: "filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20"
     FE->>API: GET /books with the query string
-    API->>P: parseCriteria(rawQuery, { fields })
+    API->>P: parseCriteria(rawQuery, { fields, defaultPageSize, maxPageSize })
     P->>P: URLSearchParams, group the filter[field][operator] keys
     P->>P: convert each value by the type of its field
     P->>R: assertAllowed(new Criteria({ filters: [filter] }))
@@ -91,7 +92,8 @@ Invalid input on this side raises a native `TypeError`, not a kit exception:
 ## Reading the frontend's own URL
 
 `queryStringToCriteria(query, { fields })`, from `@jsisques/ddd-kit/presentation`, is the inverse of
-`criteriaToQueryString`. It takes the options of `parseCriteria` and returns `{ criteria, issues }`. It does not throw
+`criteriaToQueryString`. It takes the options of `parseCriteria`, but `defaultPageSize` and `maxPageSize`
+are optional: the server decides them, and a frontend may not know them. It returns `{ criteria, issues }`. It does not throw
 for a wrong parameter, because an old or hand-edited link should still open the screen:
 
 ```ts
@@ -183,7 +185,7 @@ sequenceDiagram
     TC->>R: check each filter and sort
     R-->>TC: allowed or not
     TC->>TP: pagination
-    TP-->>TC: IPagination, null or InvalidRequestException
+    TP-->>TC: IPagination or InvalidRequestException
     alt any wrong argument
         TC-->>Res: throws InvalidRequestException
     else all arguments valid
@@ -204,7 +206,7 @@ sequenceDiagram
     participant R as parseCriteria (transport)
     T->>P: Criteria with contains, in, gte, eq and lt filters, two sorts, page 3 with pageSize 50
     P-->>T: query string
-    T->>R: parseCriteria(queryString, { fields, fieldTypes })
+    T->>R: parseCriteria(queryString, { fields, fieldTypes, defaultPageSize, maxPageSize })
     R-->>T: Criteria
     T->>T: expect(parsed).toEqual(criteria)
     Note over T,R: the same check runs with queryStringToCriteria (presentation)
@@ -221,7 +223,8 @@ may not import each other (`tests/architecture/layers.spec.ts`).
 [Overview](README.md) · [Data model](data.md) · [Glossary](../../glossary.md) ·
 [ADR-0004](../../decisions/0004-in-memory-repositories-and-criteria-evaluator.md) ·
 [ADR-0008](../../decisions/0008-criteria-in-the-query-string-uses-brackets.md) ·
-[ADR-0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md)
+[ADR-0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md) ·
+[ADR-0033](../../decisions/0033-the-server-must-set-its-page-size-limits.md)
 
 ## Open questions
 

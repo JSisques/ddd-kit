@@ -41,7 +41,7 @@ export const CRITERIA_ISSUE_CODE = {
   NOT_A_POSITIVE_INTEGER: 'NOT_A_POSITIVE_INTEGER',
   /** `page` or `pageSize` is above the largest safe integer. */
   NUMBER_TOO_LARGE: 'NUMBER_TOO_LARGE',
-  /** `page` is given without `pageSize`, and there is no default. */
+  /** `page` is given without `pageSize`, and there is no default. Only `queryStringToCriteria` can have none. */
   PAGE_SIZE_REQUIRED: 'PAGE_SIZE_REQUIRED',
   /** `pageSize` is above `maxPageSize`. */
   PAGE_SIZE_ABOVE_LIMIT: 'PAGE_SIZE_ABOVE_LIMIT',

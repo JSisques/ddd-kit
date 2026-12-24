@@ -36,7 +36,7 @@ export interface IGraphQLCriteriaInput {
   readonly pagination?: IGraphQLPaginationInput | null | undefined;
 }
 
-/** The options of `parseCriteria`, with the same meaning. `fields` is required, so no query skips the check. */
+/** The options of `parseCriteria`, with the same meaning. `fields` and the page size limits are required, so no query skips them. */
 export type GraphQLCriteriaOptions = IParseCriteriaOptions;
 
 const isListItem = (value: unknown): boolean => typeof value === 'string' || typeof value === 'number';
@@ -86,7 +86,7 @@ const convertValue = (value: FilterValue, type: FilterFieldType): { value: Filte
  * Builds a `Criteria` from the arguments of a GraphQL query. Filters carry the typed shape of the
  * `filter[<field>][<operator>]=<value>` parameters `parseCriteria` reads; operators and directions are
  * checked against the kit's closed sets, values against `FilterValue`, and pagination follows the
- * `parseCriteria` rules for `page` and `pageSize`, with its optional `defaultPageSize` and
+ * `parseCriteria` rules for `page` and `pageSize`, with its `defaultPageSize` and
  * `maxPageSize`. A schema without a date scalar sends dates as text, which match no `Date`: declare those
  * fields by their type in the registry and their text is converted as `parseCriteria` does. Every field and operator is
  * checked with the context's `FilterFieldRegistry`, sorts included. Throws `InvalidRequestException` with

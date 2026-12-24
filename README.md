@@ -153,7 +153,7 @@ The backend side of HTTP, framework-free: it builds bodies and reads input, and 
 | Auth | `IAuthenticator`, `IAuthorizer`, `IPrincipal`, `toAuthContext`, `UnauthenticatedException`, which answers 401, `ForbiddenException`, which answers 403 |
 | Context | `executionContextFromHeaders`, which reads `x-correlation-id` and `traceparent` into the execution context; the user and tenant stay null until the auth ports fill them |
 | Validation | `validateInput`, for any [Standard Schema](https://standardschema.dev/) (Zod, Valibot, ArkType...) |
-| Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20`; `CRITERIA_ISSUE_CODE` and `CriteriaIssueCode`, the codes of the problems it reports |
+| Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` and requires `defaultPageSize` and `maxPageSize` ([ADR-0033](docs/decisions/0033-the-server-must-set-its-page-size-limits.md)); `CRITERIA_ISSUE_CODE` and `CriteriaIssueCode`, the codes of the problems it reports |
 | Idempotency | `dispatchIdempotently`, which reads the `Idempotency-Key` header and, through the inbox, answers a key repeated by the same operation, user and tenant with the original result, or rejects it when the payload changed (`IdempotencyKeyReusedException`) |
 | Health | `toLivenessResponse`, `toReadinessResponse`, which turn a health report into a 200 or 503 response; liveness carries the status only, readiness every indicator |
 
@@ -178,6 +178,12 @@ Each problem of an invalid request can carry a `code`, so a frontend translates 
 
 ```ts
 await validateInput(valibotSchema, request.body, { codeOf: (issue) => issue.type });
+```
+
+`parseCriteria` does not compile without the page size limits, because the kit has none of its own. With them, every request is paginated. A list that really has no limit says it with `maxPageSize: Infinity`.
+
+```ts
+const criteria = parseCriteria(queryString, { fields, defaultPageSize: 20, maxPageSize: 100 });
 ```
 
 The problems `parseCriteria` and the GraphQL inputs find in filters, sorts and pagination always have a `code` of the kit. `CRITERIA_ISSUE_CODE` has them all ([list](docs/features/errors/README.md#codes-of-the-problems)).
@@ -292,7 +298,7 @@ registerMcpTools(registry, server, statuses, undefined, (error, tool) => logger.
 
 `toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`. A date sent as text matches no `Date`, so without a date scalar declare the field by its type in the registry: `new FilterFieldRegistry({ createdAt: 'date' })` ([ADR-0032](docs/decisions/0032-a-filter-field-declares-its-type-in-the-registry.md)).
 
-`toCriteria` takes the options of `parseCriteria` as a second argument. `fields` is required: it is the `FilterFieldRegistry` that says which fields and operators the query may use, and any other is one more issue ([ADR-0030](docs/decisions/0030-graphql-criteria-need-a-field-registry.md)). `toPagination` takes only the page size options: `defaultPageSize` paginates every query, and `maxPageSize` rejects a larger `pageSize`. Both are optional, and without `maxPageSize` the page size has no limit.
+`toCriteria` takes the options of `parseCriteria` as a second argument. `fields` is required: it is the `FilterFieldRegistry` that says which fields and operators the query may use, and any other is one more issue ([ADR-0030](docs/decisions/0030-graphql-criteria-need-a-field-registry.md)). `toPagination` takes only the page size options: `defaultPageSize` paginates every query, and `maxPageSize` rejects a larger `pageSize`. Both are required, as in `parseCriteria` ([ADR-0033](docs/decisions/0033-the-server-must-set-its-page-size-limits.md)).
 
 `graphql` is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
 

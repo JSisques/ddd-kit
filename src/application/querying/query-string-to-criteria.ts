@@ -13,13 +13,14 @@ import { filterRegistryProblem, sortRegistryProblem } from './registry-problem.j
 
 export type { FilterFieldType };
 
-export interface IParseCriteriaOptions {
+export interface IQueryStringToCriteriaOptions {
   /** The fields and operators callers may use. Sorts are checked against it too. */
   fields: FilterFieldRegistry;
   /** The type of the fields the registry declares only with operators. The ones not listed are strings. */
   fieldTypes?: Readonly<Record<string, FilterFieldType>>;
   /** Paginates every request: page 1 at this size when the query gives no pagination. */
   defaultPageSize?: number;
+  /** The largest page the query can ask for. Without it, there is no limit. */
   maxPageSize?: number;
 }
 
@@ -62,7 +63,7 @@ interface IFilterGroup {
  */
 export function queryStringToCriteria(
   query: string | URLSearchParams,
-  options: IParseCriteriaOptions,
+  options: IQueryStringToCriteriaOptions,
 ): IQueryStringCriteria {
   const params = typeof query === 'string' ? new URLSearchParams(query.replace(/^\?/, '')) : query;
   const issues: ICriteriaIssue[] = [];
@@ -103,7 +104,7 @@ export function queryStringToCriteria(
   return { criteria: new Criteria({ filters, sorts, pagination }), issues };
 }
 
-function toFilter(group: IFilterGroup, options: IParseCriteriaOptions): IFilter | ICriteriaIssue {
+function toFilter(group: IFilterGroup, options: IQueryStringToCriteriaOptions): IFilter | ICriteriaIssue {
   const { parameter, field, operator, values } = group;
   const type = fieldTypeOf(field, options);
   if (operator !== 'in' && values.length > 1) {
@@ -163,7 +164,7 @@ function parsePositiveInteger(params: URLSearchParams, parameter: string, issues
 
 function parsePagination(
   params: URLSearchParams,
-  options: IParseCriteriaOptions,
+  options: IQueryStringToCriteriaOptions,
   issues: ICriteriaIssue[],
 ): IPagination | null {
   const hasPage = params.has('page');

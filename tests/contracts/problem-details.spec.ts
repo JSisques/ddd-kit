@@ -45,7 +45,11 @@ describe('Problem Details contract', () => {
   it('reads back the code of each problem of a query string', () => {
     let caught: unknown;
     try {
-      parseCriteria('filter[colour][eq]=red&page=0', { fields: new FilterFieldRegistry({}) });
+      parseCriteria('filter[colour][eq]=red&page=0', {
+        fields: new FilterFieldRegistry({}),
+        defaultPageSize: 20,
+        maxPageSize: 100,
+      });
     } catch (error) {
       caught = error;
     }

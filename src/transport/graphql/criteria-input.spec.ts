@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { FilterFieldRegistry } from '../../domain/querying/filter-field-registry/filter-field-registry.js';
 import { FILTER_OPERATOR } from '../../domain/querying/filter/filter-operator.constants.js';
@@ -8,16 +8,26 @@ import { toCriteria as build, type GraphQLCriteriaOptions, type IGraphQLCriteria
 const allowed = ['status', 'age', 'tag', 'createdAt', 'name', 'total', 'paid', 'note'];
 const fields = new FilterFieldRegistry(Object.fromEntries(allowed.map((field) => [field, FILTER_OPERATOR])));
 
-/** `toCriteria` with every field above allowed, for the tests that are not about the registry. */
+const limits = { defaultPageSize: 20, maxPageSize: 100 };
+
+/** `toCriteria` with every field above allowed and `limits`, for the tests that are not about those options. */
 const toCriteria = (input: IGraphQLCriteriaInput, options: Partial<GraphQLCriteriaOptions> = {}) =>
-  build(input, { fields, ...options });
+  build(input, { fields, ...limits, ...options });
 
 describe('toCriteria', () => {
-  it('builds an empty Criteria from empty arguments', () => {
+  it('does not compile without both page size limits', () => {
+    type Options = Parameters<typeof build>[1];
+
+    expectTypeOf<{ fields: FilterFieldRegistry; defaultPageSize: number; maxPageSize: number }>().toExtend<Options>();
+    expectTypeOf<{ fields: FilterFieldRegistry; maxPageSize: number }>().not.toExtend<Options>();
+    expectTypeOf<{ fields: FilterFieldRegistry; defaultPageSize: number }>().not.toExtend<Options>();
+  });
+
+  it('builds the first page with no filters or sorts from empty arguments', () => {
     const criteria = toCriteria({});
     expect(criteria.filters).toEqual([]);
     expect(criteria.sorts).toEqual([]);
-    expect(criteria.pagination).toBeNull();
+    expect(criteria.pagination).toEqual({ page: 1, pageSize: 20 });
   });
 
   it('maps filters to the kit IFilter values', () => {
@@ -34,7 +44,7 @@ describe('toCriteria', () => {
       { field: 'tag', operator: 'in', value: ['a', 'b'] },
     ]);
     expect(criteria.sorts).toEqual([]);
-    expect(criteria.pagination).toBeNull();
+    expect(criteria.pagination).toEqual({ page: 1, pageSize: 20 });
   });
 
   it('maps sorts to the kit ISort values', () => {
@@ -116,13 +126,13 @@ describe('toCriteria', () => {
   it('prefixes pagination issues with the argument they came from', () => {
     let caught: unknown;
     try {
-      toCriteria({ pagination: { page: 2 } });
+      toCriteria({ pagination: { pageSize: 0 } });
     } catch (error) {
       caught = error;
     }
     expect(caught).toBeInstanceOf(InvalidRequestException);
     expect((caught as InvalidRequestException).issues).toEqual([
-      { parameter: 'pagination.pageSize', detail: 'required with page', code: 'PAGE_SIZE_REQUIRED' },
+      { parameter: 'pagination.pageSize', detail: '"0" is not a positive integer', code: 'NOT_A_POSITIVE_INTEGER' },
     ]);
   });
 
@@ -151,24 +161,11 @@ describe('toCriteria', () => {
     const criteria = toCriteria({ filters: null, sorts: null, pagination: null });
     expect(criteria.filters).toEqual([]);
     expect(criteria.sorts).toEqual([]);
-    expect(criteria.pagination).toBeNull();
+    expect(criteria.pagination).toEqual({ page: 1, pageSize: 20 });
   });
 
   it('maps null pagination fields through the toPagination rules', () => {
     expect(toCriteria({ pagination: { page: null, pageSize: 10 } }).pagination).toEqual({ page: 1, pageSize: 10 });
-  });
-
-  it('rejects pagination with page given and pageSize null', () => {
-    let caught: unknown;
-    try {
-      toCriteria({ pagination: { page: 2, pageSize: null } });
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toBeInstanceOf(InvalidRequestException);
-    expect((caught as InvalidRequestException).issues).toEqual([
-      { parameter: 'pagination.pageSize', detail: 'required with page', code: 'PAGE_SIZE_REQUIRED' },
-    ]);
   });
 
   it('applies the default page size, also without a pagination argument', () => {
@@ -205,7 +202,7 @@ describe('toCriteria', () => {
           ],
           pagination: { page: 0, pageSize: 2 },
         },
-        { fields: new FilterFieldRegistry({ status: ['eq'] }) },
+        { ...limits, fields: new FilterFieldRegistry({ status: ['eq'] }) },
       );
     } catch (error) {
       caught = error;
@@ -353,7 +350,7 @@ describe('toCriteria', () => {
         { field: 'count', operator: 'eq', value: '3' },
       ];
 
-      const criteria = build({ filters }, { fields: typed, fieldTypes: { total: 'string', count: 'number' } });
+      const criteria = build({ filters }, { ...limits, fields: typed, fieldTypes: { total: 'string', count: 'number' } });
 
       expect(criteria.filters.map(({ value }) => value)).toEqual([new Date('2026-01-02'), 9, true, 3]);
     });
@@ -365,7 +362,7 @@ describe('toCriteria', () => {
     ])('rejects %s with the text %s', (field, value, code) => {
       let caught: unknown;
       try {
-        build({ filters: [{ field, operator: 'eq', value }] }, { fields: typed });
+        build({ filters: [{ field, operator: 'eq', value }] }, { ...limits, fields: typed });
       } catch (error) {
         caught = error;
       }
