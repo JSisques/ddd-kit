@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0](https://github.com/JSisques/ddd-kit/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **transport:** `toCriteria` needs `fields`, a `FilterFieldRegistry`, in its second argument. A field or operator it does not allow is rejected with `INVALID_REQUEST`, so the later call to `assertAllowed` is no longer needed.
+
+### Features
+
+* **transport:** add a code to each problem of an invalid request ([#455](https://github.com/JSisques/ddd-kit/issues/455)) ([31b495d](https://github.com/JSisques/ddd-kit/commit/31b495d7a35a3a1e7b04423940d01aff14ae9a07))
+* **transport:** add a code to the problems of filters, sorts and pagination ([#458](https://github.com/JSisques/ddd-kit/issues/458)) ([c821ecc](https://github.com/JSisques/ddd-kit/commit/c821eccb46e679f51595ccbd9cd5d0aa7a801c25))
+* **transport:** report the errors of an MCP tool call to onError ([e4e83a4](https://github.com/JSisques/ddd-kit/commit/e4e83a4068b344aad26019ba7c8c6c559f4678ae))
+* **transport:** require a field registry in toCriteria ([#460](https://github.com/JSisques/ddd-kit/issues/460)) ([e4e83a4](https://github.com/JSisques/ddd-kit/commit/e4e83a4068b344aad26019ba7c8c6c559f4678ae))
+
 ## [0.5.0](https://github.com/JSisques/ddd-kit/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 

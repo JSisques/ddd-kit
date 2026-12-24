@@ -1,6 +1,6 @@
 {
   "name": "@jsisques/ddd-kit",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Framework-free DDD building blocks for TypeScript: aggregate root with domain events, value objects, criteria and paginated results.",
   "license": "MIT",
   "author": "Javier Plaza Sisqués",
