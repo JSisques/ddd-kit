@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { InvalidUuidException } from '../../src/domain/index.js';
-import { toProblemDetailsError } from '../../src/presentation/index.js';
-import { ErrorStatusRegistry, InvalidRequestException, toProblemDetails } from '../../src/transport/index.js';
+import { FilterFieldRegistry, InvalidUuidException } from '../../src/domain/index.js';
+import { CRITERIA_ISSUE_CODE, toProblemDetailsError } from '../../src/presentation/index.js';
+import { ErrorStatusRegistry, InvalidRequestException, parseCriteria, toProblemDetails } from '../../src/transport/index.js';
 
 // transport writes problem details and presentation reads them; they cannot import each other,
 // so this contract test keeps both sides of ADR-0005 in step, through JSON as over HTTP.
@@ -40,5 +40,27 @@ describe('Problem Details contract', () => {
     const error = overHttp(new InvalidRequestException([{ pointer: '#/age', detail: 'too big', code: 'too_big' }]));
 
     expect(error.fieldIssues.age).toEqual([{ pointer: '#/age', detail: 'too big', code: 'too_big' }]);
+  });
+
+  it('reads back the code of each problem of a query string', () => {
+    let caught: unknown;
+    try {
+      parseCriteria('filter[colour][eq]=red&page=0', { fields: new FilterFieldRegistry({}) });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(overHttp(caught).fieldIssues).toEqual({
+      'filter[colour][eq]': [
+        {
+          parameter: 'filter[colour][eq]',
+          detail: 'Invalid filter field: unknown field "colour"',
+          code: CRITERIA_ISSUE_CODE.UNKNOWN_FIELD,
+        },
+      ],
+      page: [
+        { parameter: 'page', detail: '"0" is not a positive integer', code: CRITERIA_ISSUE_CODE.NOT_A_POSITIVE_INTEGER },
+      ],
+    });
   });
 });

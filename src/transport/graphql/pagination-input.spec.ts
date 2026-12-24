@@ -26,7 +26,7 @@ describe('toPagination', () => {
     expect(caught).toBeInstanceOf(InvalidRequestException);
     const exception = caught as InvalidRequestException;
     expect(exception.message).toBe('The request is not valid: 1 problem');
-    expect(exception.issues).toEqual([{ parameter: 'pageSize', detail: 'required with page' }]);
+    expect(exception.issues).toEqual([{ parameter: 'pageSize', detail: 'required with page', code: 'PAGE_SIZE_REQUIRED' }]);
   });
 
   it.each([0, -3, 1.5])('rejects page %s as not a positive integer', (page) => {
@@ -38,7 +38,7 @@ describe('toPagination', () => {
     }
     expect(caught).toBeInstanceOf(InvalidRequestException);
     expect((caught as InvalidRequestException).issues).toEqual([
-      { parameter: 'page', detail: `"${page}" is not a positive integer` },
+      { parameter: 'page', detail: `"${page}" is not a positive integer`, code: 'NOT_A_POSITIVE_INTEGER' },
     ]);
   });
 
@@ -51,7 +51,7 @@ describe('toPagination', () => {
     }
     expect(caught).toBeInstanceOf(InvalidRequestException);
     expect((caught as InvalidRequestException).issues).toEqual([
-      { parameter: 'pageSize', detail: `"${pageSize}" is not a positive integer` },
+      { parameter: 'pageSize', detail: `"${pageSize}" is not a positive integer`, code: 'NOT_A_POSITIVE_INTEGER' },
     ]);
   });
 
@@ -66,8 +66,8 @@ describe('toPagination', () => {
     const exception = caught as InvalidRequestException;
     expect(exception.message).toBe('The request is not valid: 2 problems');
     expect(exception.issues).toEqual([
-      { parameter: 'page', detail: '"0" is not a positive integer' },
-      { parameter: 'pageSize', detail: '"-1" is not a positive integer' },
+      { parameter: 'page', detail: '"0" is not a positive integer', code: 'NOT_A_POSITIVE_INTEGER' },
+      { parameter: 'pageSize', detail: '"-1" is not a positive integer', code: 'NOT_A_POSITIVE_INTEGER' },
     ]);
   });
 
@@ -90,7 +90,7 @@ describe('toPagination', () => {
     expect(caught).toBeInstanceOf(InvalidRequestException);
     const exception = caught as InvalidRequestException;
     expect(exception.message).toBe('The request is not valid: 1 problem');
-    expect(exception.issues).toEqual([{ parameter: 'pageSize', detail: 'required with page' }]);
+    expect(exception.issues).toEqual([{ parameter: 'pageSize', detail: 'required with page', code: 'PAGE_SIZE_REQUIRED' }]);
   });
 
   describe('with page size options', () => {
@@ -117,21 +117,21 @@ describe('toPagination', () => {
 
     it('does not replace an invalid page size with the default', () => {
       expect(issuesOf({ pageSize: 0 }, { defaultPageSize: 25 })).toEqual([
-        { parameter: 'pageSize', detail: '"0" is not a positive integer' },
+        { parameter: 'pageSize', detail: '"0" is not a positive integer', code: 'NOT_A_POSITIVE_INTEGER' },
       ]);
     });
 
     it('caps the page size', () => {
       expect(toPagination({ pageSize: 100 }, { maxPageSize: 100 })).toEqual({ page: 1, pageSize: 100 });
       expect(issuesOf({ pageSize: 101 }, { maxPageSize: 100 })).toEqual([
-        { parameter: 'pageSize', detail: 'must be at most 100' },
+        { parameter: 'pageSize', detail: 'must be at most 100', code: 'PAGE_SIZE_ABOVE_LIMIT' },
       ]);
     });
 
     it('reports a page size over the maximum along with a wrong page', () => {
       expect(issuesOf({ page: 0, pageSize: 500 }, { maxPageSize: 100 })).toEqual([
-        { parameter: 'page', detail: '"0" is not a positive integer' },
-        { parameter: 'pageSize', detail: 'must be at most 100' },
+        { parameter: 'page', detail: '"0" is not a positive integer', code: 'NOT_A_POSITIVE_INTEGER' },
+        { parameter: 'pageSize', detail: 'must be at most 100', code: 'PAGE_SIZE_ABOVE_LIMIT' },
       ]);
     });
 
@@ -141,8 +141,8 @@ describe('toPagination', () => {
         pageSize: 10,
       });
       expect(issuesOf({ page: 2 ** 53, pageSize: 2 ** 53 }, options)).toEqual([
-        { parameter: 'page', detail: 'too large' },
-        { parameter: 'pageSize', detail: 'too large' },
+        { parameter: 'page', detail: 'too large', code: 'NUMBER_TOO_LARGE' },
+        { parameter: 'pageSize', detail: 'too large', code: 'NUMBER_TOO_LARGE' },
       ]);
     });
 

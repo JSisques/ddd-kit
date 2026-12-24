@@ -4,6 +4,7 @@ owner: Javier Plaza Sisqués
 sources:
   - src/**/*.exception.ts
   - src/application/validation/standard-schema.ts
+  - src/application/querying/criteria-issue-code.constants.ts
   - src/infrastructure/resilience/circuit-breaker.ts
   - src/infrastructure/resilience/timeout.ts
   - src/transport/errors/**
@@ -142,7 +143,7 @@ Each problem in `errors` can have a `code` that says which rule failed, so a cli
 | `validateInput` with ArkType | The one of the ArkType error, such as `required` or `minLength` |
 | `validateInput` with Valibot | None, unless `codeOf: (issue) => issue.type` is given; then `min_length`, for example |
 | `validateInput` with `codeOf` | The string `codeOf` returns; none when it returns anything else |
-| `parseCriteria`, `toCriteria`, `toPagination` | None |
+| `parseCriteria`, `toCriteria`, `toPagination` | Always one of the kit, listed below |
 | An `InvalidRequestException` the application throws | The one it gives |
 
 Without `codeOf` the codes belong to the schema library and can change with it. Map them to codes of your own when clients you do not control depend on them:
@@ -154,6 +155,41 @@ await validateInput(schema, request.body, { codeOf: (issue) => codes[String(issu
 ```
 
 The values of the rule, such as a minimum length, are not sent: only `detail` has them.
+
+The kit owns the codes of a wrong filter, sort or page. They are in `CRITERIA_ISSUE_CODE` (`src/application/querying/criteria-issue-code.constants.ts`), exported with the type `CriteriaIssueCode` from `transport` and `presentation`, and `queryStringToCriteria` sets them on its issues too:
+
+| `code` | Problem | Reported for |
+|---|---|---|
+| `MALFORMED_FILTER` | A filter key that is not `filter[<field>][<operator>]` | Query string |
+| `UNKNOWN_OPERATOR` | An operator the kit does not have | Both |
+| `UNKNOWN_SORT_DIRECTION` | A sort direction other than `asc` and `desc` | GraphQL |
+| `UNKNOWN_FIELD` | A field the `FilterFieldRegistry` does not have, in a filter or in `sort` | Query string |
+| `OPERATOR_NOT_ALLOWED` | An operator the registry does not allow on the field | Query string |
+| `REPEATED_PARAMETER` | `sort`, or a filter other than `in`, given more than once | Query string |
+| `EMPTY_SORT_FIELD` | An empty field in `sort` | Query string |
+| `IN_NOT_ALLOWED` | `in` on a date or boolean field | Both |
+| `NOT_A_NUMBER` | A filter value that is not a finite number | Both |
+| `NOT_A_BOOLEAN` | A filter value that is not `true` or `false` | Both |
+| `NOT_A_DATE` | A filter value that is not a valid date | Both |
+| `MUST_NOT_BE_NULL` | A `null` filter or sort in the list | GraphQL |
+| `VALUE_REQUIRED` | A filter without a value | GraphQL |
+| `LIST_REQUIRED` | `in` with a single value | GraphQL |
+| `LIST_NOT_ALLOWED` | A list with an operator other than `in` | GraphQL |
+| `INVALID_LIST_ITEM` | An item of `in` that is not a string or a number | GraphQL |
+| `INVALID_VALUE` | A value that is not a string, number, boolean, date or `null` | GraphQL |
+| `NOT_A_POSITIVE_INTEGER` | `page` or `pageSize` is not a positive integer | Both |
+| `NUMBER_TOO_LARGE` | `page` or `pageSize` is above the largest safe integer | Both |
+| `PAGE_SIZE_REQUIRED` | `page` without `pageSize`, and no default | Both |
+| `PAGE_SIZE_ABOVE_LIMIT` | `pageSize` is above `maxPageSize` | Both |
+
+Use them as translation keys. With `Record<CriteriaIssueCode, string>`, TypeScript tells you which ones are missing:
+
+```ts
+const translations: Record<CriteriaIssueCode, string> = {
+  [CRITERIA_ISSUE_CODE.NOT_A_NUMBER]: 'Escribe un número',
+  // ...one per code
+};
+```
 
 ## GraphQL and MCP
 

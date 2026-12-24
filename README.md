@@ -153,7 +153,7 @@ The backend side of HTTP, framework-free: it builds bodies and reads input, and 
 | Auth | `IAuthenticator`, `IAuthorizer`, `IPrincipal`, `toAuthContext`, `UnauthenticatedException`, which answers 401, `ForbiddenException`, which answers 403 |
 | Context | `executionContextFromHeaders`, which reads `x-correlation-id` and `traceparent` into the execution context; the user and tenant stay null until the auth ports fill them |
 | Validation | `validateInput`, for any [Standard Schema](https://standardschema.dev/) (Zod, Valibot, ArkType...) |
-| Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` |
+| Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20`; `CRITERIA_ISSUE_CODE` and `CriteriaIssueCode`, the codes of the problems it reports |
 | Idempotency | `dispatchIdempotently`, which reads the `Idempotency-Key` header and, through the inbox, answers a key repeated by the same operation, user and tenant with the original result, or rejects it when the payload changed (`IdempotencyKeyReusedException`) |
 | Health | `toLivenessResponse`, `toReadinessResponse`, which turn a health report into a 200 or 503 response; liveness carries the status only, readiness every indicator |
 
@@ -176,6 +176,8 @@ Each problem of an invalid request can carry a `code`, so a frontend translates 
 ```ts
 await validateInput(valibotSchema, request.body, { codeOf: (issue) => issue.type });
 ```
+
+The problems `parseCriteria` and the GraphQL inputs find in filters, sorts and pagination always have a `code` of the kit. `CRITERIA_ISSUE_CODE` has them all ([list](docs/features/errors/README.md#codes-of-the-problems)).
 
 The pieces fit together like this: build the context from the headers, authenticate the token, check the permission, and spread the principal over the context passed to the bus.
 
@@ -220,7 +222,7 @@ The frontend side, with no UI framework.
 | --- | --- |
 | Errors | `toProblemDetailsError`, `ProblemDetailsError` (`code`, `fieldErrors`, `formErrors`, and `fieldIssues`, `formIssues` with the `code` of each problem), `toProblemDetailsErrorFromGraphQL`, `UNKNOWN_ERROR_CODE` |
 | Headers | `withClientHeaders`, which adds `x-correlation-id` and, when given, `Idempotency-Key` to the headers of a request ([ADR-0020](docs/decisions/0020-transport-and-presentation-edges.md)) |
-| Querying | `criteriaToQueryString` and its inverse `queryStringToCriteria`, which returns the valid `Criteria` and the issues of the wrong parameters; `toPageViewModel` (`totalPages`, `hasPrevious`, `hasNext`) |
+| Querying | `criteriaToQueryString` and its inverse `queryStringToCriteria`, which returns the valid `Criteria` and the issues of the wrong parameters; `CRITERIA_ISSUE_CODE` and `CriteriaIssueCode`, the codes of those issues; `toPageViewModel` (`totalPages`, `hasPrevious`, `hasNext`) |
 | State | `RequestState` (`idle`, `loading`, `success`, `error`), `REQUEST_STATE`, which builds each one |
 
 `fieldIssues` has the same fields as `fieldErrors`, with the whole problem instead of its text:

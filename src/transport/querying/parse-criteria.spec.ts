@@ -88,25 +88,25 @@ describe('parseCriteria', () => {
 
   it('rejects unknown fields and disallowed operators through the FilterFieldRegistry', () => {
     expect(issuesOf('filter[colour][eq]=red&filter[name][gte]=a&sort=colour')).toEqual([
-      { parameter: 'filter[colour][eq]', detail: 'Invalid filter field: unknown field "colour"' },
-      { parameter: 'filter[name][gte]', detail: 'Invalid filter field: operator "gte" is not allowed on "name"' },
-      { parameter: 'sort', detail: 'Invalid filter field: unknown field "colour"' },
+      { parameter: 'filter[colour][eq]', detail: 'Invalid filter field: unknown field "colour"', code: 'UNKNOWN_FIELD' },
+      { parameter: 'filter[name][gte]', detail: 'Invalid filter field: operator "gte" is not allowed on "name"', code: 'OPERATOR_NOT_ALLOWED' },
+      { parameter: 'sort', detail: 'Invalid filter field: unknown field "colour"', code: 'UNKNOWN_FIELD' },
     ]);
   });
 
   it('rejects malformed filters and unknown operators', () => {
     expect(issuesOf('filter[name]=ana&filter[name][like]=ana')).toEqual([
-      { parameter: 'filter[name]', detail: 'expected filter[<field>][<operator>]' },
-      { parameter: 'filter[name][like]', detail: 'unknown operator "like"' },
+      { parameter: 'filter[name]', detail: 'expected filter[<field>][<operator>]', code: 'MALFORMED_FILTER' },
+      { parameter: 'filter[name][like]', detail: 'unknown operator "like"', code: 'UNKNOWN_OPERATOR' },
     ]);
   });
 
   it('rejects values that do not match the field type', () => {
     expect(issuesOf('filter[total][gte]=ten&filter[paid][eq]=yes&filter[createdAt][lt]=soon&filter[total][lte]=')).toEqual([
-      { parameter: 'filter[total][gte]', detail: '"ten" is not a number' },
-      { parameter: 'filter[paid][eq]', detail: '"yes" is not true or false' },
-      { parameter: 'filter[createdAt][lt]', detail: '"soon" is not a date' },
-      { parameter: 'filter[total][lte]', detail: '"" is not a number' },
+      { parameter: 'filter[total][gte]', detail: '"ten" is not a number', code: 'NOT_A_NUMBER' },
+      { parameter: 'filter[paid][eq]', detail: '"yes" is not true or false', code: 'NOT_A_BOOLEAN' },
+      { parameter: 'filter[createdAt][lt]', detail: '"soon" is not a date', code: 'NOT_A_DATE' },
+      { parameter: 'filter[total][lte]', detail: '"" is not a number', code: 'NOT_A_NUMBER' },
     ]);
   });
 
@@ -114,27 +114,27 @@ describe('parseCriteria', () => {
     const fieldsWithIn = new FilterFieldRegistry({ name: ['eq'], paid: ['in'] });
 
     expect(issuesOf('filter[name][eq]=a&filter[name][eq]=b&filter[paid][in]=true', { fields: fieldsWithIn })).toEqual([
-      { parameter: 'filter[name][eq]', detail: 'given more than once' },
-      { parameter: 'filter[paid][in]', detail: 'in only accepts string or number fields' },
+      { parameter: 'filter[name][eq]', detail: 'given more than once', code: 'REPEATED_PARAMETER' },
+      { parameter: 'filter[paid][in]', detail: 'in only accepts string or number fields', code: 'IN_NOT_ALLOWED' },
     ]);
   });
 
   it('rejects malformed sorts and pagination', () => {
     expect(issuesOf('sort=name,,-&sort=name&page=0&pageSize=x')).toEqual([
-      { parameter: 'sort', detail: 'given more than once' },
-      { parameter: 'page', detail: '"0" is not a positive integer' },
-      { parameter: 'pageSize', detail: '"x" is not a positive integer' },
+      { parameter: 'sort', detail: 'given more than once', code: 'REPEATED_PARAMETER' },
+      { parameter: 'page', detail: '"0" is not a positive integer', code: 'NOT_A_POSITIVE_INTEGER' },
+      { parameter: 'pageSize', detail: '"x" is not a positive integer', code: 'NOT_A_POSITIVE_INTEGER' },
     ]);
-    expect(issuesOf('sort=name,,-')).toEqual([{ parameter: 'sort', detail: 'empty field in "name,,-"' }]);
+    expect(issuesOf('sort=name,,-')).toEqual([{ parameter: 'sort', detail: 'empty field in "name,,-"', code: 'EMPTY_SORT_FIELD' }]);
   });
 
   it('requires a page size when a page is given and there is no default', () => {
-    expect(issuesOf('page=2')).toEqual([{ parameter: 'pageSize', detail: 'required with page' }]);
+    expect(issuesOf('page=2')).toEqual([{ parameter: 'pageSize', detail: 'required with page', code: 'PAGE_SIZE_REQUIRED' }]);
   });
 
   it('caps the page size', () => {
     expect(issuesOf('pageSize=500', { maxPageSize: 100 })).toEqual([
-      { parameter: 'pageSize', detail: 'must be at most 100' },
+      { parameter: 'pageSize', detail: 'must be at most 100', code: 'PAGE_SIZE_ABOVE_LIMIT' },
     ]);
   });
 
@@ -144,8 +144,8 @@ describe('parseCriteria', () => {
   ])('rejects %s as page or pageSize', (_case, huge) => {
     const limits = { defaultPageSize: 20, maxPageSize: 100 };
 
-    expect(issuesOf(`pageSize=${huge}`, limits)).toEqual([{ parameter: 'pageSize', detail: 'too large' }]);
-    expect(issuesOf(`page=${huge}&pageSize=10`, limits)).toEqual([{ parameter: 'page', detail: 'too large' }]);
+    expect(issuesOf(`pageSize=${huge}`, limits)).toEqual([{ parameter: 'pageSize', detail: 'too large', code: 'NUMBER_TOO_LARGE' }]);
+    expect(issuesOf(`page=${huge}&pageSize=10`, limits)).toEqual([{ parameter: 'page', detail: 'too large', code: 'NUMBER_TOO_LARGE' }]);
   });
 
   it('accepts the largest safe integer as page', () => {

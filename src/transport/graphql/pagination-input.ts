@@ -1,3 +1,5 @@
+import type { CriteriaProblem } from '../../application/querying/convert-filter-text.js';
+import { CRITERIA_ISSUE_CODE } from '../../application/querying/criteria-issue-code.constants.js';
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
 import type { IParseCriteriaOptions } from '../querying/parse-criteria.js';
@@ -13,10 +15,13 @@ export interface IGraphQLPaginationInput {
 export type GraphQLPaginationOptions = Pick<IParseCriteriaOptions, 'defaultPageSize' | 'maxPageSize'>;
 
 /** What is wrong with a page or a page size, or `undefined`. `Criteria` accepts only safe integers. */
-const problemOf = (value: number, max = Infinity): string | undefined => {
-  if (!Number.isInteger(value) || value < 1) return `"${value}" is not a positive integer`;
-  if (!Number.isSafeInteger(value)) return 'too large';
-  return value > max ? `must be at most ${max}` : undefined;
+const problemOf = (value: number, max = Infinity): CriteriaProblem | undefined => {
+  if (!Number.isInteger(value) || value < 1) {
+    return { detail: `"${value}" is not a positive integer`, code: CRITERIA_ISSUE_CODE.NOT_A_POSITIVE_INTEGER };
+  }
+  if (!Number.isSafeInteger(value)) return { detail: 'too large', code: CRITERIA_ISSUE_CODE.NUMBER_TOO_LARGE };
+  if (value <= max) return undefined;
+  return { detail: `must be at most ${max}`, code: CRITERIA_ISSUE_CODE.PAGE_SIZE_ABOVE_LIMIT };
 };
 
 /**
@@ -33,9 +38,12 @@ export function toPagination(input: IGraphQLPaginationInput, options: GraphQLPag
   if (page === undefined && pageSize === undefined) return null;
   const issues: IRequestIssue[] = [];
   const pageProblem = page === undefined ? undefined : problemOf(page);
-  if (pageProblem !== undefined) issues.push({ parameter: 'page', detail: pageProblem });
-  const pageSizeProblem = pageSize === undefined ? 'required with page' : problemOf(pageSize, options.maxPageSize);
-  if (pageSizeProblem !== undefined) issues.push({ parameter: 'pageSize', detail: pageSizeProblem });
+  if (pageProblem !== undefined) issues.push({ parameter: 'page', ...pageProblem });
+  const pageSizeProblem =
+    pageSize === undefined
+      ? { detail: 'required with page', code: CRITERIA_ISSUE_CODE.PAGE_SIZE_REQUIRED }
+      : problemOf(pageSize, options.maxPageSize);
+  if (pageSizeProblem !== undefined) issues.push({ parameter: 'pageSize', ...pageSizeProblem });
   if (issues.length > 0) throw new InvalidRequestException(issues);
   // No issue means there is a `pageSize`, given or by default.
   return { page: page ?? 1, pageSize: pageSize as number };

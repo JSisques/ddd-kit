@@ -1,6 +1,10 @@
-import type { FilterFieldType } from './query-string-to-criteria.js';
+import { CRITERIA_ISSUE_CODE } from './criteria-issue-code.constants.js';
+import type { FilterFieldType, ICriteriaIssue } from './query-string-to-criteria.js';
 
-type Converted = { value: string | number | boolean | Date } | { issue: string };
+/** What is wrong, without the parameter it is wrong in. */
+export type CriteriaProblem = Omit<ICriteriaIssue, 'parameter'>;
+
+type Converted = { value: string | number | boolean | Date } | { issue: CriteriaProblem };
 
 // ISO 8601: a date, or a date and time with an offset. Six-digit signed years are what `toISOString` writes.
 const ISO_DATE =
@@ -21,14 +25,17 @@ const toDate = (text: string): Date | undefined => {
 export const convertFilterText = (text: string, type: FilterFieldType): Converted => {
   if (type === 'number') {
     const value = Number(text);
-    return DECIMAL.test(text) && Number.isFinite(value) ? { value } : { issue: `"${text}" is not a number` };
+    if (DECIMAL.test(text) && Number.isFinite(value)) return { value };
+    return { issue: { detail: `"${text}" is not a number`, code: CRITERIA_ISSUE_CODE.NOT_A_NUMBER } };
   }
   if (type === 'boolean') {
-    return text === 'true' || text === 'false' ? { value: text === 'true' } : { issue: `"${text}" is not true or false` };
+    if (text === 'true' || text === 'false') return { value: text === 'true' };
+    return { issue: { detail: `"${text}" is not true or false`, code: CRITERIA_ISSUE_CODE.NOT_A_BOOLEAN } };
   }
   if (type === 'date') {
     const value = toDate(text);
-    return value === undefined ? { issue: `"${text}" is not a date` } : { value };
+    if (value !== undefined) return { value };
+    return { issue: { detail: `"${text}" is not a date`, code: CRITERIA_ISSUE_CODE.NOT_A_DATE } };
   }
   return { value: text };
 };
