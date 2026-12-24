@@ -26,7 +26,7 @@ Without `maxPageSize`, a caller could ask for a page of any size. Without `defau
 
 ## Consequences
 
-- It is a breaking change, only in types: the compiler shows each call that needs the two options.
+- Only types change: a call without the two options stops compiling, and the compiler shows where.
 - `IParseCriteriaOptions` is now the options of the server, exported from `transport`. Those of `queryStringToCriteria`, exported from `presentation`, are `IQueryStringToCriteriaOptions`.
 - The kit still has no limits of its own: each context has to say them.
 - `Criteria.pagination` can still be `null`, for the queries the application builds itself.
