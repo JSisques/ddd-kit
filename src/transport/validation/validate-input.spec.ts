@@ -82,4 +82,34 @@ describe('validateInput', () => {
       { pointer: '#/%EF%BF%BD/ok', detail: 'unknown key' },
     ]);
   });
+
+  it('keeps the string code a schema library adds to its issues', async () => {
+    const issue = { message: 'too short', path: ['name'], code: 'too_small' };
+
+    await expect(issuesOf(validateInput(failing([issue]), {}))).resolves.toEqual([
+      { pointer: '#/name', detail: 'too short', code: 'too_small' },
+    ]);
+  });
+
+  it('leaves out a code that is not a string', async () => {
+    const issue = { message: 'too short', path: ['name'], code: 42 };
+
+    const [found] = await issuesOf(validateInput(failing([issue]), {}));
+
+    expect(found).toStrictEqual({ pointer: '#/name', detail: 'too short' });
+  });
+
+  it('takes the code from codeOf instead, when given', async () => {
+    const schema = failing([
+      { message: 'too short', path: ['name'], code: 'ignored', type: 'min_length' } as IStandardIssue,
+      { message: 'bad', path: ['age'], code: 'ignored' } as IStandardIssue,
+    ]);
+
+    const issues = await issuesOf(validateInput(schema, {}, { codeOf: (issue) => issue.type }));
+
+    expect(issues).toStrictEqual([
+      { pointer: '#/name', detail: 'too short', code: 'min_length' },
+      { pointer: '#/age', detail: 'bad' },
+    ]);
+  });
 });

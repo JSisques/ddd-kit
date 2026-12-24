@@ -73,9 +73,9 @@ sequenceDiagram
         S-->>V: { issues }
         V-->>F: throws InvalidRequestException (one issue per schema issue)
         F->>P: toProblemDetails(error, { registry })
-        P-->>F: 400, code INVALID_REQUEST, errors[] with pointer + detail
+        P-->>F: 400, code INVALID_REQUEST, errors[] with pointer + detail, and code when known
         F-->>C: body
-        C->>C: ProblemDetailsError.fieldErrors / formErrors
+        C->>C: ProblemDetailsError.fieldErrors / formErrors, fieldIssues / formIssues
     end
 ```
 

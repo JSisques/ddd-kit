@@ -35,4 +35,10 @@ describe('Problem Details contract', () => {
     expect(error.fieldErrors).toEqual({ 'lines.0.sku': ['required'], pageSize: ['must be at most 100'] });
     expect(error.formErrors).toEqual(['must be an object']);
   });
+
+  it('reads back the code of each problem', () => {
+    const error = overHttp(new InvalidRequestException([{ pointer: '#/age', detail: 'too big', code: 'too_big' }]));
+
+    expect(error.fieldIssues.age).toEqual([{ pointer: '#/age', detail: 'too big', code: 'too_big' }]);
+  });
 });

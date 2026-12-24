@@ -32,3 +32,4 @@ Each file records one decision: what was decided, why, and what it costs.
 | [0026](0026-a-phone-number-needs-its-country-code.md) | A phone number needs its country code, and only separators are removed | Accepted |
 | [0027](0027-a-url-value-object-holds-a-valid-http-url.md) | A URL value object holds a valid http or https URL | Accepted |
 | [0028](0028-the-logger-port-has-a-debug-level.md) | The logger port has a debug level | Accepted |
+| [0029](0029-each-problem-of-an-invalid-request-has-a-code.md) | Each problem of an invalid request can carry a code | Accepted |

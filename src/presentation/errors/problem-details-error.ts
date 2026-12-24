@@ -6,6 +6,8 @@ export interface IProblemIssue {
   readonly detail: string;
   readonly pointer?: string;
   readonly parameter?: string;
+  /** Which rule failed, to translate the problem. Missing when the server does not say. */
+  readonly code?: string;
 }
 
 type Body = Readonly<Record<string, unknown>>;
@@ -24,7 +26,15 @@ const readIssues = (value: unknown): IProblemIssue[] =>
     if (detail === undefined) return [];
     const pointer = text(entry, 'pointer');
     const parameter = text(entry, 'parameter');
-    return [{ detail, ...(pointer === undefined ? {} : { pointer }), ...(parameter === undefined ? {} : { parameter }) }];
+    const code = text(entry, 'code');
+    return [
+      {
+        detail,
+        ...(pointer === undefined ? {} : { pointer }),
+        ...(parameter === undefined ? {} : { parameter }),
+        ...(code === undefined ? {} : { code }),
+      },
+    ];
   });
 
 /** A token with a bad percent escape stays as it came, so reading a body never fails. */
@@ -49,6 +59,8 @@ const fieldOfPointer = (pointer: string): string =>
  * An error response from a backend that answers RFC 9457 problem details, as `transport` does.
  * `fieldErrors` groups the problems of an invalid request by field (dotted path, or query parameter
  * name) to show them next to form inputs; `formErrors` holds those about the whole request.
+ * `fieldIssues` and `formIssues` group them the same way, in the same order, but keep the whole problem, so
+ * a client can translate it by its `code` and fall back to its `detail`.
  */
 export class ProblemDetailsError extends Error {
   readonly type: string;
@@ -60,6 +72,8 @@ export class ProblemDetailsError extends Error {
   readonly issues: readonly IProblemIssue[];
   readonly fieldErrors: Readonly<Record<string, readonly string[]>>;
   readonly formErrors: readonly string[];
+  readonly fieldIssues: Readonly<Record<string, readonly IProblemIssue[]>>;
+  readonly formIssues: readonly IProblemIssue[];
 
   constructor(problem: {
     type: string;
@@ -82,13 +96,22 @@ export class ProblemDetailsError extends Error {
     // No prototype: a field may be called `constructor`, `toString` or `__proto__`.
     const fieldErrors = Object.create(null) as Record<string, string[]>;
     const formErrors: string[] = [];
+    const fieldIssues = Object.create(null) as Record<string, IProblemIssue[]>;
+    const formIssues: IProblemIssue[] = [];
     for (const issue of this.issues) {
       const field = issue.parameter ?? (issue.pointer === undefined ? '' : fieldOfPointer(issue.pointer));
-      if (field === '') formErrors.push(issue.detail);
-      else (fieldErrors[field] ??= []).push(issue.detail);
+      if (field === '') {
+        formErrors.push(issue.detail);
+        formIssues.push(issue);
+      } else {
+        (fieldErrors[field] ??= []).push(issue.detail);
+        (fieldIssues[field] ??= []).push(issue);
+      }
     }
     this.fieldErrors = Object.freeze(fieldErrors);
     this.formErrors = Object.freeze(formErrors);
+    this.fieldIssues = Object.freeze(fieldIssues);
+    this.formIssues = Object.freeze(formIssues);
   }
 }
 
