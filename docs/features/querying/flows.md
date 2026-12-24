@@ -4,15 +4,15 @@ owner: Javier Plaza Sisqués
 sources:
   - src/transport/querying/parse-criteria.ts
   - src/application/querying/**
-  - src/transport/graphql/criteria-input.ts
-  - src/transport/graphql/pagination-input.ts
+  - src/transport/querying/criteria-input.ts
+  - src/transport/querying/pagination-input.ts
   - src/infrastructure/querying/apply-criteria.ts
   - src/infrastructure/repositories/in-memory-read-repository.ts
   - src/domain/querying/filter-field-registry/**
   - src/presentation/querying/**
   - tests/contracts/criteria-query-string.spec.ts
   - tests/architecture/layers.spec.ts
-verified: a171d69
+verified: e6acdea
 status: current
 ---
 
@@ -171,12 +171,12 @@ Grounded in `src/application/querying/query-string-to-criteria.ts`, `src/transpo
 their specs. `transport` must receive the raw query string or
 `URLSearchParams`, never an object a framework already parsed with its own bracket rules (ADR-0008).
 
-## Criteria from GraphQL arguments
+## Criteria from structured arguments
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Res as Application resolver
+    participant Res as GraphQL resolver or MCP tool
     participant TC as toCriteria
     participant TP as toPagination
     participant R as FilterFieldRegistry

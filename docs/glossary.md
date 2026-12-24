@@ -43,7 +43,7 @@ Terms as the kit uses them. Other documents link here instead of redefining them
 | Pagination | 1-based `page` and `pageSize` | Page view model | `src/domain/querying/pagination/pagination.ts` |
 | Paginated result | One page of items plus the total count | Page view model (frontend shape) | `src/domain/querying/paginated-result.ts:PaginatedResult` |
 | Page view model | What a UI needs to show a page: its data plus `totalPages`, `hasPrevious` and `hasNext` | Paginated result (domain shape) | `src/presentation/querying/page-view-model.ts:toPageViewModel` |
-| GraphQL criteria input | Typed filters, sorts and pagination that `toCriteria` turns into a `Criteria`, checking every field against a filter field registry | Bracket notation (the same idea in a query string) | `src/transport/graphql/criteria-input.ts:toCriteria` |
+| Criteria input | Structured filters, sorts and pagination that `toCriteria` turns into a `Criteria`, checking every field against a filter field registry | Bracket notation (the same idea in a query string) | `src/transport/querying/criteria-input.ts:toCriteria` |
 | Bracket notation | How a `Criteria` travels in a query string: `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` ([ADR-0008](decisions/0008-criteria-in-the-query-string-uses-brackets.md)) | — | `src/application/querying/query-string-to-criteria.ts:queryStringToCriteria`, `src/transport/querying/parse-criteria.ts:parseCriteria`, `src/presentation/querying/criteria-to-query-string.ts:criteriaToQueryString` |
 
 ## Application and messaging

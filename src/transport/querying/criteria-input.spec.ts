@@ -3,7 +3,8 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { FilterFieldRegistry } from '../../domain/querying/filter-field-registry/filter-field-registry.js';
 import { FILTER_OPERATOR } from '../../domain/querying/filter/filter-operator.constants.js';
 import { InvalidRequestException } from '../errors/invalid-request.exception.js';
-import { toCriteria as build, type GraphQLCriteriaOptions, type IGraphQLCriteriaInput } from './criteria-input.js';
+import { toCriteria as build, type ICriteriaInput } from './criteria-input.js';
+import type { IParseCriteriaOptions } from './parse-criteria.js';
 
 const allowed = ['status', 'age', 'tag', 'createdAt', 'name', 'total', 'paid', 'note'];
 const fields = new FilterFieldRegistry(Object.fromEntries(allowed.map((field) => [field, FILTER_OPERATOR])));
@@ -11,7 +12,7 @@ const fields = new FilterFieldRegistry(Object.fromEntries(allowed.map((field) =>
 const limits = { defaultPageSize: 20, maxPageSize: 100 };
 
 /** `toCriteria` with every field above allowed and `limits`, for the tests that are not about those options. */
-const toCriteria = (input: IGraphQLCriteriaInput, options: Partial<GraphQLCriteriaOptions> = {}) =>
+const toCriteria = (input: ICriteriaInput, options: Partial<IParseCriteriaOptions> = {}) =>
   build(input, { fields, ...limits, ...options });
 
 describe('toCriteria', () => {
@@ -225,7 +226,7 @@ describe('toCriteria', () => {
     const issuesOf = (filter: unknown): unknown => {
       let caught: unknown;
       try {
-        toCriteria({ filters: [filter] } as IGraphQLCriteriaInput, { fieldTypes });
+        toCriteria({ filters: [filter] } as ICriteriaInput, { fieldTypes });
       } catch (error) {
         caught = error;
       }
@@ -277,7 +278,7 @@ describe('toCriteria', () => {
     const issuesOf = (input: unknown): unknown => {
       let caught: unknown;
       try {
-        toCriteria(input as IGraphQLCriteriaInput);
+        toCriteria(input as ICriteriaInput);
       } catch (error) {
         caught = error;
       }

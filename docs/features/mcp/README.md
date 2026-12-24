@@ -6,6 +6,8 @@ sources:
   - package.json
   - tests/architecture/mcp.spec.ts
   - src/transport/validation/validate-input.ts
+  - src/transport/querying/criteria-input.ts
+  - tests/contracts/mcp-criteria.spec.ts
 verified: c821ecc
 status: current
 ---
@@ -82,6 +84,21 @@ createMessage: async (input) => new PlaceOrder((await validateInput(placeOrderSc
 Invalid input then fails the call with `INVALID_REQUEST`, and nothing is dispatched. The result lists every
 issue in `errors`, so the model can correct its call
 ([ADR-0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md)).
+
+### List tools
+
+A tool that lists read models takes filters, sorts and pagination as objects. `toCriteria`, from
+`@jsisques/ddd-kit/transport`, turns them into a `Criteria` and does not need the `graphql` package
+([querying](../querying/README.md)):
+
+```ts
+createMessage: async (input) =>
+  new FindNotes(toCriteria(await validateInput(findNotesSchema, input), { fields, defaultPageSize: 20, maxPageSize: 100 })),
+```
+
+JSON sends dates as text, so declare their fields as `date` in the `FilterFieldRegistry`. A wrong argument is an
+issue with its place in the input, such as `filters[0].value`. `tests/contracts/mcp-criteria.spec.ts` checks the
+whole way from the arguments to the query handler.
 
 ## Identity of the client
 

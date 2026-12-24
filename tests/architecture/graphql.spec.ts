@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { importSpecifiers, isPackageSpecifier, sourceFiles } from './import-specifiers.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -15,7 +15,19 @@ function underGraphql(file: string): boolean {
   return file.startsWith(GRAPHQL + sep);
 }
 
+// Loading the package anywhere in this file fails, as it does in an application that did not install it.
+vi.mock('graphql', () => {
+  throw new Error('the graphql package was loaded');
+});
+
 describe('graphql subpath isolation', () => {
+  it('builds a criteria from the transport entry point without loading the graphql package', async () => {
+    const transport = await import('../../src/transport/index.js');
+    expect(transport.toCriteria).toBeTypeOf('function');
+    expect(transport.toPagination).toBeTypeOf('function');
+    await expect(import('../../src/transport/graphql/index.js')).rejects.toThrow();
+  });
+
   it('keeps the graphql package and the graphql subpath out of every source file outside src/transport/graphql', () => {
     const violations = sourceFiles(SRC)
       .filter((file) => !underGraphql(file))
