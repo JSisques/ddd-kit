@@ -1,5 +1,6 @@
+import type { FilterFieldType } from '../../domain/querying/filter/filter-operators-by-type.constants.js';
 import { CRITERIA_ISSUE_CODE } from './criteria-issue-code.constants.js';
-import type { FilterFieldType, ICriteriaIssue } from './query-string-to-criteria.js';
+import type { ICriteriaIssue } from './query-string-to-criteria.js';
 
 /** What is wrong, without the parameter it is wrong in. */
 export type CriteriaProblem = Omit<ICriteriaIssue, 'parameter'>;

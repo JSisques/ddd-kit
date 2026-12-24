@@ -42,6 +42,8 @@ Settled in [#449](https://github.com/JSisques/ddd-kit/issues/449) (2026-12-23):
 | Invalid input on the frontend | Nothing is thrown: a wrong parameter is read as if it were not given, and the result carries the valid `Criteria` and the list of issues. An old or hand-edited link must not break the screen, and dropping a filter in silence would hide that the list shows more rows |
 | Invalid input on the server | Unchanged: `parseCriteria` throws `InvalidRequestException` |
 
+[ADR-0032](0032-a-filter-field-declares-its-type-in-the-registry.md) amends the value types: a field can declare its type in the registry, and `fieldTypes` is only for the fields that do not.
+
 ## Context
 
 Brackets are readable, cacheable and common (JSON:API uses them), and they express operators. A JSON value in one parameter is trivial to parse but unreadable in URLs and logs. Plain parameters cannot express operators without odd conventions.

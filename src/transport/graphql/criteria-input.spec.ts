@@ -341,4 +341,38 @@ describe('toCriteria', () => {
       expect(toCriteria({ filters }).filters).toEqual(filters);
     });
   });
+
+  describe('fields declared by their type', () => {
+    const typed = new FilterFieldRegistry({ updatedAt: 'date', total: 'number', paid: 'boolean', count: ['eq'] });
+
+    it('converts by the type of the registry, and by fieldTypes the fields declared only with operators', () => {
+      const filters = [
+        { field: 'updatedAt', operator: 'gt', value: '2026-01-02' },
+        { field: 'total', operator: 'gt', value: '9' },
+        { field: 'paid', operator: 'eq', value: 'true' },
+        { field: 'count', operator: 'eq', value: '3' },
+      ];
+
+      const criteria = build({ filters }, { fields: typed, fieldTypes: { total: 'string', count: 'number' } });
+
+      expect(criteria.filters.map(({ value }) => value)).toEqual([new Date('2026-01-02'), 9, true, 3]);
+    });
+
+    it.each([
+      ['updatedAt', 'yesterday', 'NOT_A_DATE'],
+      ['total', 'x', 'NOT_A_NUMBER'],
+      ['paid', 'yes', 'NOT_A_BOOLEAN'],
+    ])('rejects %s with the text %s', (field, value, code) => {
+      let caught: unknown;
+      try {
+        build({ filters: [{ field, operator: 'eq', value }] }, { fields: typed });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(InvalidRequestException);
+      expect((caught as InvalidRequestException).issues).toEqual([
+        expect.objectContaining({ parameter: 'filters[0].value', code }),
+      ]);
+    });
+  });
 });

@@ -1,5 +1,6 @@
 import { convertFilterText, type CriteriaProblem } from '../../application/querying/convert-filter-text.js';
 import { CRITERIA_ISSUE_CODE } from '../../application/querying/criteria-issue-code.constants.js';
+import { fieldTypeOf } from '../../application/querying/field-type-of.js';
 import { filterRegistryProblem, sortRegistryProblem } from '../../application/querying/registry-problem.js';
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
@@ -86,8 +87,8 @@ const convertValue = (value: FilterValue, type: FilterFieldType): { value: Filte
  * `filter[<field>][<operator>]=<value>` parameters `parseCriteria` reads; operators and directions are
  * checked against the kit's closed sets, values against `FilterValue`, and pagination follows the
  * `parseCriteria` rules for `page` and `pageSize`, with its optional `defaultPageSize` and
- * `maxPageSize`. A schema without a date scalar sends dates as text, which match no `Date`: list those
- * fields in `fieldTypes` and their text is converted as `parseCriteria` does. Every field and operator is
+ * `maxPageSize`. A schema without a date scalar sends dates as text, which match no `Date`: declare those
+ * fields by their type in the registry and their text is converted as `parseCriteria` does. Every field and operator is
  * checked with the context's `FilterFieldRegistry`, sorts included. Throws `InvalidRequestException` with
  * one issue per wrong argument.
  */
@@ -115,7 +116,7 @@ export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLCriteri
       issues.push({ parameter: `${parameter}.value`, ...problem });
       return [];
     }
-    const converted = convertValue(filter.value, options.fieldTypes?.[filter.field] ?? 'string');
+    const converted = convertValue(filter.value, fieldTypeOf(filter.field, options));
     if ('issue' in converted) {
       issues.push({ parameter: `${parameter}.value`, ...converted.issue });
       return [];

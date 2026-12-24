@@ -218,4 +218,26 @@ describe('parseCriteria', () => {
       },
     );
   });
+
+  describe('fields declared by their type', () => {
+    const typed = new FilterFieldRegistry({ updatedAt: 'date', total: 'number', paid: 'boolean', count: ['eq'] });
+
+    it('converts by the type of the registry, and by fieldTypes the fields declared only with operators', () => {
+      const query = 'filter[updatedAt][gt]=2026-01-02&filter[total][gt]=9&filter[paid][eq]=true&filter[count][eq]=3';
+
+      const { filters } = parseCriteria(query, { fields: typed, fieldTypes: { total: 'string', count: 'number' } });
+
+      expect(filters.map(({ value }) => value)).toEqual([new Date('2026-01-02'), 9, true, 3]);
+    });
+
+    it.each([
+      ['filter[updatedAt][gt]', 'yesterday', 'NOT_A_DATE'],
+      ['filter[total][gt]', 'x', 'NOT_A_NUMBER'],
+      ['filter[paid][eq]', 'yes', 'NOT_A_BOOLEAN'],
+    ])('rejects %s=%s', (parameter, text, code) => {
+      expect(issuesOf(`${parameter}=${text}`, { fields: typed, fieldTypes: {} })).toEqual([
+        expect.objectContaining({ parameter, code }),
+      ]);
+    });
+  });
 });

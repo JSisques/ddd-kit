@@ -13,6 +13,7 @@ export * from './events/snapshot-store.js';
 export * from './querying/criteria/criteria.js';
 export * from './querying/filter/filter.js';
 export * from './querying/filter/filter-operator.constants.js';
+export * from './querying/filter/filter-operators-by-type.constants.js';
 export * from './querying/filter/filter-value.js';
 export * from './querying/filter-field-registry/filter-field-registry.js';
 export * from './querying/filter-field-registry/invalid-filter-field.exception.js';

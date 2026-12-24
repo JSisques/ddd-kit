@@ -18,7 +18,7 @@ What is pending is in the [roadmap](ROADMAP.md), the decisions are in the [ADRs]
 | Event sourcing | `IEventStore` (`append`, `read`, `readAll`) with `IStoredEvent`, `ISnapshotStore` (`load`, `save`) with `ISnapshot`, `ISnapshotPolicy` ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)) |
 | Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7`, `EmailValueObject`, `UrlValueObject`, `SlugValueObject`, `LocaleValueObject`, `TimezoneValueObject`, `IpValueObject`, `PhoneValueObject`, `PhoneCodeValueObject`, `FilenameValueObject`, `MimeTypeValueObject`, `LengthUnitValueObject` (`LENGTH_UNITS`), `NumericRangeValueObject`, `DimensionsValueObject`, `VectorValueObject`, `ColorValueObject`, `HexValueObject`, `JsonValueObject` |
 | Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |
-| Querying | `Criteria`, `IFilter` (`ISingleValueFilter` or `IListFilter`: the operator decides the type of the value), `FilterOperator` (`FILTER_OPERATOR`), `ISort`, `SortDirection` (`SORT_DIRECTION`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry`, `InvalidFilterFieldException` |
+| Querying | `Criteria`, `IFilter` (`ISingleValueFilter` or `IListFilter`: the operator decides the type of the value), `FilterOperator` (`FILTER_OPERATOR`), `FilterFieldType` (`FILTER_OPERATORS_BY_TYPE`), `ISort`, `SortDirection` (`SORT_DIRECTION`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry` (`FilterFieldDefinition`), `InvalidFilterFieldException` |
 | Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`), `IDeleteRepository` (`delete(aggregate)`, only for stores that can delete), `VersionConflictException` (a stale save) |
 
 Every exception declares its code once as `static readonly CODE` and passes it as the `DomainException<TCode>` type argument, so `error.code` is typed as that literal. Compare against the class constant instead of a string:
@@ -290,7 +290,7 @@ registerMcpTools(registry, server, statuses, undefined, (error, tool) => logger.
 
 `@jsisques/ddd-kit/graphql` turns the arguments of a GraphQL query into the kit's `Criteria`: filters with the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008, sorts and 1-based pagination. An explicit `null` argument counts as not given: `{ page: null }` is the same as `{}`. It also maps anything thrown to a `GraphQLError` whose `code` and `status` extensions come from the transport status registry, the GraphQL counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. The `issues` of an `InvalidRequestException` travel in the `errors` extension, as `toProblemDetails` sends them, so the client knows which argument is wrong; `toProblemDetailsErrorFromGraphQL` reads them back in the front end. An error graphql-js already wrapped, as a hook such as `formatError` receives it, is mapped by its original error and keeps its path and locations. What a custom scalar throws while reading a variable or a literal is an `INVALID_REQUEST` with a generic message, unless it is a kit exception or a `GraphQLError`. A `GraphQLError` with no original error is returned as it is: graphql-js raised it, it was already mapped, or a resolver threw it on purpose, and then its message reaches the client. The mapped error keeps what it was mapped from as the standard `cause` property, so the server can log the real cause; it is not serialized to the client, and `originalError` stays `undefined`, because GraphQL Yoga and Envelop would mask the error otherwise.
 
-`toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`. A date sent as text matches no `Date`, so without a date scalar list the field in `fieldTypes`, the option of `parseCriteria`: `{ fieldTypes: { createdAt: 'date' } }`.
+`toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`. A date sent as text matches no `Date`, so without a date scalar declare the field by its type in the registry: `new FilterFieldRegistry({ createdAt: 'date' })` ([ADR-0032](docs/decisions/0032-a-filter-field-declares-its-type-in-the-registry.md)).
 
 `toCriteria` takes the options of `parseCriteria` as a second argument. `fields` is required: it is the `FilterFieldRegistry` that says which fields and operators the query may use, and any other is one more issue ([ADR-0030](docs/decisions/0030-graphql-criteria-need-a-field-registry.md)). `toPagination` takes only the page size options: `defaultPageSize` paginates every query, and `maxPageSize` rejects a larger `pageSize`. Both are optional, and without `maxPageSize` the page size has no limit.
 
@@ -301,7 +301,10 @@ import { FilterFieldRegistry } from '@jsisques/ddd-kit';
 import { toCriteria, toGraphQLError } from '@jsisques/ddd-kit/graphql';
 import { ErrorStatusRegistry } from '@jsisques/ddd-kit/transport';
 
-const fields = new FilterFieldRegistry({ status: ['eq', 'in'], createdAt: ['eq'] });
+const fields = new FilterFieldRegistry({
+  createdAt: 'date', // every operator of a date, and its text is converted
+  status: { type: 'string', operators: ['eq', 'in'] }, // only these operators
+});
 const criteria = toCriteria(
   {
     filters: [{ field: 'status', operator: 'eq', value: 'active' }],

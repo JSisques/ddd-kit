@@ -2,19 +2,21 @@ import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import type { FilterFieldRegistry } from '../../domain/querying/filter-field-registry/filter-field-registry.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
 import { FILTER_OPERATOR, type FilterOperator } from '../../domain/querying/filter/filter-operator.constants.js';
+import type { FilterFieldType } from '../../domain/querying/filter/filter-operators-by-type.constants.js';
 import type { FilterListValue, FilterSingleValue } from '../../domain/querying/filter/filter-value.js';
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { convertFilterText } from './convert-filter-text.js';
 import { CRITERIA_ISSUE_CODE, type CriteriaIssueCode } from './criteria-issue-code.constants.js';
+import { fieldTypeOf } from './field-type-of.js';
 import { filterRegistryProblem, sortRegistryProblem } from './registry-problem.js';
 
-/** How the text of a filter value is converted. Fields not listed stay strings. */
-export type FilterFieldType = 'string' | 'number' | 'boolean' | 'date';
+export type { FilterFieldType };
 
 export interface IParseCriteriaOptions {
   /** The fields and operators callers may use. Sorts are checked against it too. */
   fields: FilterFieldRegistry;
+  /** The type of the fields the registry declares only with operators. The ones not listed are strings. */
   fieldTypes?: Readonly<Record<string, FilterFieldType>>;
   /** Paginates every request: page 1 at this size when the query gives no pagination. */
   defaultPageSize?: number;
@@ -103,7 +105,7 @@ export function queryStringToCriteria(
 
 function toFilter(group: IFilterGroup, options: IParseCriteriaOptions): IFilter | ICriteriaIssue {
   const { parameter, field, operator, values } = group;
-  const type = options.fieldTypes?.[field] ?? 'string';
+  const type = fieldTypeOf(field, options);
   if (operator !== 'in' && values.length > 1) {
     return { parameter, detail: 'given more than once', code: CRITERIA_ISSUE_CODE.REPEATED_PARAMETER };
   }
