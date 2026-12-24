@@ -1,4 +1,5 @@
-import { convertFilterText } from '../../application/querying/convert-filter-text.js';
+import { convertFilterText, type CriteriaProblem } from '../../application/querying/convert-filter-text.js';
+import { CRITERIA_ISSUE_CODE } from '../../application/querying/criteria-issue-code.constants.js';
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
 import { FILTER_OPERATOR } from '../../domain/querying/filter/filter-operator.constants.js';
@@ -42,30 +43,40 @@ const isSingleValue = (value: unknown): boolean =>
   value === null || isListItem(value) || typeof value === 'boolean' || value instanceof Date;
 
 /** What is wrong with the value of a filter, or `undefined` when its operator can take it. */
-const valueIssue = (operator: string, value: unknown): string | undefined => {
-  if (value === undefined) return 'required';
+const valueIssue = (operator: string, value: unknown): CriteriaProblem | undefined => {
+  if (value === undefined) return { detail: 'required', code: CRITERIA_ISSUE_CODE.VALUE_REQUIRED };
   if (operator === 'in') {
-    if (!Array.isArray(value)) return 'in needs a list of values';
-    return value.every(isListItem) ? undefined : 'in only takes strings and numbers';
+    if (!Array.isArray(value)) return { detail: 'in needs a list of values', code: CRITERIA_ISSUE_CODE.LIST_REQUIRED };
+    if (value.every(isListItem)) return undefined;
+    return { detail: 'in only takes strings and numbers', code: CRITERIA_ISSUE_CODE.INVALID_LIST_ITEM };
   }
-  if (Array.isArray(value)) return 'only in takes a list of values';
-  return isSingleValue(value) ? undefined : 'must be a string, number, boolean, date or null';
+  if (Array.isArray(value)) {
+    return { detail: 'only in takes a list of values', code: CRITERIA_ISSUE_CODE.LIST_NOT_ALLOWED };
+  }
+  if (isSingleValue(value)) return undefined;
+  return { detail: 'must be a string, number, boolean, date or null', code: CRITERIA_ISSUE_CODE.INVALID_VALUE };
 };
 
 /** Converts one value that arrived as text, as `parseCriteria` does. Other values are only checked. */
-const convertItem = (value: unknown, type: FilterFieldType): { value: unknown } | { issue: string } => {
+const convertItem = (value: unknown, type: FilterFieldType): { value: unknown } | { issue: CriteriaProblem } => {
   if (typeof value === 'string') return convertFilterText(value, type);
-  if (typeof value === 'number' && !Number.isFinite(value)) return { issue: 'not a finite number' };
-  if (value instanceof Date && Number.isNaN(value.getTime())) return { issue: 'not a valid date' };
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    return { issue: { detail: 'not a finite number', code: CRITERIA_ISSUE_CODE.NOT_A_NUMBER } };
+  }
+  if (value instanceof Date && Number.isNaN(value.getTime())) {
+    return { issue: { detail: 'not a valid date', code: CRITERIA_ISSUE_CODE.NOT_A_DATE } };
+  }
   return { value };
 };
 
-const convertValue = (value: FilterValue, type: FilterFieldType): { value: FilterValue } | { issue: string } => {
-  if (!Array.isArray(value)) return convertItem(value, type) as { value: FilterValue } | { issue: string };
-  if (type === 'date' || type === 'boolean') return { issue: 'in only accepts string or number fields' };
+const convertValue = (value: FilterValue, type: FilterFieldType): { value: FilterValue } | { issue: CriteriaProblem } => {
+  if (!Array.isArray(value)) return convertItem(value, type) as { value: FilterValue } | { issue: CriteriaProblem };
+  if (type === 'date' || type === 'boolean') {
+    return { issue: { detail: 'in only accepts string or number fields', code: CRITERIA_ISSUE_CODE.IN_NOT_ALLOWED } };
+  }
   const items = value.map((item) => convertItem(item, type));
   const failed = items.find((item) => 'issue' in item);
-  if (failed !== undefined) return failed as { issue: string };
+  if (failed !== undefined) return failed as { issue: CriteriaProblem };
   return { value: items.map((item) => (item as { value: string | number }).value) };
 };
 
@@ -87,21 +98,25 @@ export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLCriteri
   const filters = filterItems.flatMap((filter, index) => {
     const parameter = `filters[${index}]`;
     if (filter === null) {
-      issues.push({ parameter, detail: 'must not be null' });
+      issues.push({ parameter, detail: 'must not be null', code: CRITERIA_ISSUE_CODE.MUST_NOT_BE_NULL });
       return [];
     }
     if (!(FILTER_OPERATOR as readonly string[]).includes(filter.operator)) {
-      issues.push({ parameter: `${parameter}.operator`, detail: `unknown operator "${filter.operator}"` });
+      issues.push({
+        parameter: `${parameter}.operator`,
+        detail: `unknown operator "${filter.operator}"`,
+        code: CRITERIA_ISSUE_CODE.UNKNOWN_OPERATOR,
+      });
       return [];
     }
-    const detail = valueIssue(filter.operator, filter.value);
-    if (detail !== undefined) {
-      issues.push({ parameter: `${parameter}.value`, detail });
+    const problem = valueIssue(filter.operator, filter.value);
+    if (problem !== undefined) {
+      issues.push({ parameter: `${parameter}.value`, ...problem });
       return [];
     }
     const converted = convertValue(filter.value, options.fieldTypes?.[filter.field] ?? 'string');
     if ('issue' in converted) {
-      issues.push({ parameter: `${parameter}.value`, detail: converted.issue });
+      issues.push({ parameter: `${parameter}.value`, ...converted.issue });
       return [];
     }
     // `valueIssue` has checked that the operator can take the value, and the conversion keeps a list a list.
@@ -109,11 +124,15 @@ export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLCriteri
   });
   const sorts = sortItems.flatMap((sort, index) => {
     if (sort === null) {
-      issues.push({ parameter: `sorts[${index}]`, detail: 'must not be null' });
+      issues.push({ parameter: `sorts[${index}]`, detail: 'must not be null', code: CRITERIA_ISSUE_CODE.MUST_NOT_BE_NULL });
       return [];
     }
     if (!(SORT_DIRECTION as readonly string[]).includes(sort.direction)) {
-      issues.push({ parameter: `sorts[${index}].direction`, detail: `unknown direction "${sort.direction}"` });
+      issues.push({
+        parameter: `sorts[${index}].direction`,
+        detail: `unknown direction "${sort.direction}"`,
+        code: CRITERIA_ISSUE_CODE.UNKNOWN_SORT_DIRECTION,
+      });
       return [];
     }
     const typed: ISort = { field: sort.field, direction: sort.direction as SortDirection };

@@ -39,45 +39,45 @@ describe('queryStringToCriteria', () => {
         pagination: { page: 2, pageSize: 20 },
       }),
       issues: [
-        { parameter: 'filter[name]', detail: 'expected filter[<field>][<operator>]' },
-        { parameter: 'filter[name][like]', detail: 'unknown operator "like"' },
-        { parameter: 'filter[colour][eq]', detail: 'Invalid filter field: unknown field "colour"' },
-        { parameter: 'filter[total][gte]', detail: '"ten" is not a number' },
-        { parameter: 'filter[total][in]', detail: '"x" is not a number' },
+        { parameter: 'filter[name]', detail: 'expected filter[<field>][<operator>]', code: 'MALFORMED_FILTER' },
+        { parameter: 'filter[name][like]', detail: 'unknown operator "like"', code: 'UNKNOWN_OPERATOR' },
+        { parameter: 'filter[colour][eq]', detail: 'Invalid filter field: unknown field "colour"', code: 'UNKNOWN_FIELD' },
+        { parameter: 'filter[total][gte]', detail: '"ten" is not a number', code: 'NOT_A_NUMBER' },
+        { parameter: 'filter[total][in]', detail: '"x" is not a number', code: 'NOT_A_NUMBER' },
       ],
     });
   });
 
   it.each([
-    ['sort=name,colour', 'Invalid filter field: unknown field "colour"'],
-    ['sort=name,', 'empty field in "name,"'],
-    ['sort=name&sort=total', 'given more than once'],
-  ])('leaves out the whole sort of %s', (query, detail) => {
+    ['sort=name,colour', 'Invalid filter field: unknown field "colour"', 'UNKNOWN_FIELD'],
+    ['sort=name,', 'empty field in "name,"', 'EMPTY_SORT_FIELD'],
+    ['sort=name&sort=total', 'given more than once', 'REPEATED_PARAMETER'],
+  ])('leaves out the whole sort of %s', (query, detail, code) => {
     expect(queryStringToCriteria(query, options)).toEqual({
       criteria: new Criteria(),
-      issues: [{ parameter: 'sort', detail }],
+      issues: [{ parameter: 'sort', detail, code }],
     });
   });
 
   it.each([
-    ['page=0&pageSize=20', { page: 1, pageSize: 20 }, 'page', '"0" is not a positive integer'],
-    ['page=3&pageSize=x', { page: 3, pageSize: 25 }, 'pageSize', '"x" is not a positive integer'],
-    ['page=3&pageSize=500', { page: 3, pageSize: 25 }, 'pageSize', 'must be at most 100'],
-  ])('reads %s as if the wrong parameter were not given', (query, pagination, parameter, detail) => {
+    ['page=0&pageSize=20', { page: 1, pageSize: 20 }, 'page', '"0" is not a positive integer', 'NOT_A_POSITIVE_INTEGER'],
+    ['page=3&pageSize=x', { page: 3, pageSize: 25 }, 'pageSize', '"x" is not a positive integer', 'NOT_A_POSITIVE_INTEGER'],
+    ['page=3&pageSize=500', { page: 3, pageSize: 25 }, 'pageSize', 'must be at most 100', 'PAGE_SIZE_ABOVE_LIMIT'],
+  ])('reads %s as if the wrong parameter were not given', (query, pagination, parameter, detail, code) => {
     expect(queryStringToCriteria(query, { ...options, defaultPageSize: 25, maxPageSize: 100 })).toEqual({
       criteria: new Criteria({ pagination }),
-      issues: [{ parameter, detail }],
+      issues: [{ parameter, detail, code }],
     });
   });
 
   it.each([
-    ['page=3', 'required with page'],
-    ['page=3&pageSize=x', '"x" is not a positive integer'],
-    ['page=3&pageSize=500', 'must be at most 100'],
-  ])('has no pagination for %s without a default page size', (query, detail) => {
+    ['page=3', 'required with page', 'PAGE_SIZE_REQUIRED'],
+    ['page=3&pageSize=x', '"x" is not a positive integer', 'NOT_A_POSITIVE_INTEGER'],
+    ['page=3&pageSize=500', 'must be at most 100', 'PAGE_SIZE_ABOVE_LIMIT'],
+  ])('has no pagination for %s without a default page size', (query, detail, code) => {
     expect(queryStringToCriteria(query, { ...options, maxPageSize: 100 })).toEqual({
       criteria: new Criteria(),
-      issues: [{ parameter: 'pageSize', detail }],
+      issues: [{ parameter: 'pageSize', detail, code }],
     });
   });
 

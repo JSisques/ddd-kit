@@ -61,7 +61,7 @@ describe('toCriteria', () => {
     const exception = caught as InvalidRequestException;
     expect(exception.message).toBe('The request is not valid: 1 problem');
     expect(exception.issues).toEqual([
-      { parameter: 'filters[1].operator', detail: 'unknown operator "like"' },
+      { parameter: 'filters[1].operator', detail: 'unknown operator "like"', code: 'UNKNOWN_OPERATOR' },
     ]);
   });
 
@@ -74,7 +74,7 @@ describe('toCriteria', () => {
     }
     expect(caught).toBeInstanceOf(InvalidRequestException);
     expect((caught as InvalidRequestException).issues).toEqual([
-      { parameter: 'filters[0].value', detail: 'in needs a list of values' },
+      { parameter: 'filters[0].value', detail: 'in needs a list of values', code: 'LIST_REQUIRED' },
     ]);
   });
 
@@ -87,7 +87,7 @@ describe('toCriteria', () => {
     }
     expect(caught).toBeInstanceOf(InvalidRequestException);
     expect((caught as InvalidRequestException).issues).toEqual([
-      { parameter: 'filters[0].value', detail: 'only in takes a list of values' },
+      { parameter: 'filters[0].value', detail: 'only in takes a list of values', code: 'LIST_NOT_ALLOWED' },
     ]);
   });
 
@@ -100,7 +100,7 @@ describe('toCriteria', () => {
     }
     expect(caught).toBeInstanceOf(InvalidRequestException);
     expect((caught as InvalidRequestException).issues).toEqual([
-      { parameter: 'sorts[0].direction', detail: 'unknown direction "sideways"' },
+      { parameter: 'sorts[0].direction', detail: 'unknown direction "sideways"', code: 'UNKNOWN_SORT_DIRECTION' },
     ]);
   });
 
@@ -113,7 +113,7 @@ describe('toCriteria', () => {
     }
     expect(caught).toBeInstanceOf(InvalidRequestException);
     expect((caught as InvalidRequestException).issues).toEqual([
-      { parameter: 'pagination.pageSize', detail: 'required with page' },
+      { parameter: 'pagination.pageSize', detail: 'required with page', code: 'PAGE_SIZE_REQUIRED' },
     ]);
   });
 
@@ -132,9 +132,9 @@ describe('toCriteria', () => {
     const exception = caught as InvalidRequestException;
     expect(exception.message).toBe('The request is not valid: 3 problems');
     expect(exception.issues).toEqual([
-      { parameter: 'filters[0].operator', detail: 'unknown operator "like"' },
-      { parameter: 'sorts[0].direction', detail: 'unknown direction "up"' },
-      { parameter: 'pagination.page', detail: '"0" is not a positive integer' },
+      { parameter: 'filters[0].operator', detail: 'unknown operator "like"', code: 'UNKNOWN_OPERATOR' },
+      { parameter: 'sorts[0].direction', detail: 'unknown direction "up"', code: 'UNKNOWN_SORT_DIRECTION' },
+      { parameter: 'pagination.page', detail: '"0" is not a positive integer', code: 'NOT_A_POSITIVE_INTEGER' },
     ]);
   });
 
@@ -158,7 +158,7 @@ describe('toCriteria', () => {
     }
     expect(caught).toBeInstanceOf(InvalidRequestException);
     expect((caught as InvalidRequestException).issues).toEqual([
-      { parameter: 'pagination.pageSize', detail: 'required with page' },
+      { parameter: 'pagination.pageSize', detail: 'required with page', code: 'PAGE_SIZE_REQUIRED' },
     ]);
   });
 
@@ -176,7 +176,7 @@ describe('toCriteria', () => {
     }
     expect(caught).toBeInstanceOf(InvalidRequestException);
     expect((caught as InvalidRequestException).issues).toEqual([
-      { parameter: 'pagination.pageSize', detail: 'must be at most 100' },
+      { parameter: 'pagination.pageSize', detail: 'must be at most 100', code: 'PAGE_SIZE_ABOVE_LIMIT' },
     ]);
   });
 
@@ -224,12 +224,12 @@ describe('toCriteria', () => {
     });
 
     it.each([
-      [{ field: 'createdAt', operator: 'gte', value: 'soon' }, '"soon" is not a date'],
-      [{ field: 'total', operator: 'in', value: ['1', 'x'] }, '"x" is not a number'],
-      [{ field: 'paid', operator: 'eq', value: 'yes' }, '"yes" is not true or false'],
-      [{ field: 'createdAt', operator: 'in', value: ['2026-01-01'] }, 'in only accepts string or number fields'],
-    ])('rejects %j', (filter, detail) => {
-      expect(issuesOf(filter)).toEqual([{ parameter: 'filters[0].value', detail }]);
+      [{ field: 'createdAt', operator: 'gte', value: 'soon' }, '"soon" is not a date', 'NOT_A_DATE'],
+      [{ field: 'total', operator: 'in', value: ['1', 'x'] }, '"x" is not a number', 'NOT_A_NUMBER'],
+      [{ field: 'paid', operator: 'eq', value: 'yes' }, '"yes" is not true or false', 'NOT_A_BOOLEAN'],
+      [{ field: 'createdAt', operator: 'in', value: ['2026-01-01'] }, 'in only accepts string or number fields', 'IN_NOT_ALLOWED'],
+    ])('rejects %j', (filter, detail, code) => {
+      expect(issuesOf(filter)).toEqual([{ parameter: 'filters[0].value', detail, code }]);
     });
   });
 
@@ -247,24 +247,24 @@ describe('toCriteria', () => {
 
     it.each(['neq', 'in'])('rejects a %s filter without a value', (operator) => {
       expect(issuesOf({ filters: [{ field: 'status', operator }] })).toEqual([
-        { parameter: 'filters[0].value', detail: 'required' },
+        { parameter: 'filters[0].value', detail: 'required', code: 'VALUE_REQUIRED' },
       ]);
     });
 
     it('rejects an object as a value', () => {
       expect(issuesOf({ filters: [{ field: 'status', operator: 'eq', value: { $ne: null } }] })).toEqual([
-        { parameter: 'filters[0].value', detail: 'must be a string, number, boolean, date or null' },
+        { parameter: 'filters[0].value', detail: 'must be a string, number, boolean, date or null', code: 'INVALID_VALUE' },
       ]);
     });
 
     it.each([
-      { operator: 'gte', value: new Date(Number.NaN), detail: 'not a valid date' },
-      { operator: 'gte', value: Number.NaN, detail: 'not a finite number' },
-      { operator: 'gte', value: Number.POSITIVE_INFINITY, detail: 'not a finite number' },
-      { operator: 'in', value: [1, Number.NaN], detail: 'not a finite number' },
-    ])('rejects $value with $operator', ({ operator, value, detail }) => {
+      { operator: 'gte', value: new Date(Number.NaN), detail: 'not a valid date', code: 'NOT_A_DATE' },
+      { operator: 'gte', value: Number.NaN, detail: 'not a finite number', code: 'NOT_A_NUMBER' },
+      { operator: 'gte', value: Number.POSITIVE_INFINITY, detail: 'not a finite number', code: 'NOT_A_NUMBER' },
+      { operator: 'in', value: [1, Number.NaN], detail: 'not a finite number', code: 'NOT_A_NUMBER' },
+    ])('rejects $value with $operator', ({ operator, value, detail, code }) => {
       expect(issuesOf({ filters: [{ field: 'total', operator, value }] })).toEqual([
-        { parameter: 'filters[0].value', detail },
+        { parameter: 'filters[0].value', detail, code },
       ]);
     });
 
@@ -272,16 +272,16 @@ describe('toCriteria', () => {
       'rejects in with $value',
       ({ value }) => {
         expect(issuesOf({ filters: [{ field: 'tag', operator: 'in', value }] })).toEqual([
-          { parameter: 'filters[0].value', detail: 'in only takes strings and numbers' },
+          { parameter: 'filters[0].value', detail: 'in only takes strings and numbers', code: 'INVALID_LIST_ITEM' },
         ]);
       },
     );
 
     it('rejects null items in the lists, along with the other wrong arguments', () => {
       expect(issuesOf({ filters: [null, { field: 'age', operator: 'like', value: 18 }], sorts: [null] })).toEqual([
-        { parameter: 'filters[0]', detail: 'must not be null' },
-        { parameter: 'filters[1].operator', detail: 'unknown operator "like"' },
-        { parameter: 'sorts[0]', detail: 'must not be null' },
+        { parameter: 'filters[0]', detail: 'must not be null', code: 'MUST_NOT_BE_NULL' },
+        { parameter: 'filters[1].operator', detail: 'unknown operator "like"', code: 'UNKNOWN_OPERATOR' },
+        { parameter: 'sorts[0]', detail: 'must not be null', code: 'MUST_NOT_BE_NULL' },
       ]);
     });
 

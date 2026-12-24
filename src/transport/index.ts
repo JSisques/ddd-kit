@@ -15,6 +15,7 @@ export * from './health/healthy-status.constants.js';
 export * from './health/unhealthy-status.constants.js';
 export * from '../application/validation/standard-schema.js';
 export * from './validation/validate-input.js';
+export * from '../application/querying/criteria-issue-code.constants.js';
 export * from './querying/parse-criteria.js';
 export * from './idempotency/idempotency-key-reused.exception.js';
 export * from './idempotency/idempotent-dispatch.js';

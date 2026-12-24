@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toProblemDetailsErrorFromGraphQL } from '../../src/presentation/index.js';
+import { CRITERIA_ISSUE_CODE, toProblemDetailsErrorFromGraphQL } from '../../src/presentation/index.js';
 import { toCriteria, toGraphQLError } from '../../src/transport/graphql/index.js';
 import { ErrorStatusRegistry, InvalidRequestException } from '../../src/transport/index.js';
 
@@ -21,6 +21,14 @@ describe('GraphQL error contract', () => {
     expect(error.fieldErrors).toEqual({
       'filters[0].operator': ['unknown operator "like"'],
       'pagination.pageSize': ['required with page'],
+    });
+    expect(error.fieldIssues).toEqual({
+      'filters[0].operator': [
+        { parameter: 'filters[0].operator', detail: 'unknown operator "like"', code: CRITERIA_ISSUE_CODE.UNKNOWN_OPERATOR },
+      ],
+      'pagination.pageSize': [
+        { parameter: 'pagination.pageSize', detail: 'required with page', code: CRITERIA_ISSUE_CODE.PAGE_SIZE_REQUIRED },
+      ],
     });
   });
 

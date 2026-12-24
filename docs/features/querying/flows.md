@@ -101,7 +101,7 @@ const { criteria, issues } = queryStringToCriteria(location.search, { fields, fi
 - A wrong filter is left out whole, also when only one value of an `in` list is wrong.
 - A wrong `sort` is left out whole, also when only one of its fields is wrong.
 - A wrong `page` or `pageSize` falls back as the [data model](data.md#pagination-defaults-and-limits) describes.
-- Each problem is in `issues`, as `{ parameter, detail }`. A dropped filter shows more rows than the link asked for,
+- Each problem is in `issues`, as `{ parameter, detail, code }`; `code` is [one of the kit](../errors/README.md#codes-of-the-problems). A dropped filter shows more rows than the link asked for,
   so the application decides whether to tell the user or rewrite the URL.
 
 ## Applying the criteria

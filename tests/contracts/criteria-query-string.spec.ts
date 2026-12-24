@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Criteria, FilterFieldRegistry } from '../../src/domain/index.js';
 import { criteriaToQueryString, queryStringToCriteria } from '../../src/presentation/index.js';
+import { toCriteria } from '../../src/transport/graphql/index.js';
 import { InvalidRequestException, parseCriteria, type IParseCriteriaOptions } from '../../src/transport/index.js';
 
 // presentation writes the query string, and both presentation and transport read it; they cannot import
@@ -90,5 +91,36 @@ describe('Criteria query string contract', () => {
     const criteria = new Criteria().addSort({ field: '-a', direction: 'desc' });
 
     expect(parse(criteriaToQueryString(criteria))).toEqual(criteria);
+  });
+
+  const codesOf = (read: () => unknown) => {
+    try {
+      read();
+    } catch (error) {
+      return (error as InvalidRequestException).issues.map(({ code }) => code);
+    }
+    return [];
+  };
+
+  it.each([
+    ['filter[n][like]=1', { filters: [{ field: 'n', operator: 'like', value: '1' }] }, 'UNKNOWN_OPERATOR'],
+    ['filter[n][eq]=x', { filters: [{ field: 'n', operator: 'eq', value: 'x' }] }, 'NOT_A_NUMBER'],
+    ['filter[n][eq]=NaN', { filters: [{ field: 'n', operator: 'eq', value: Number.NaN }] }, 'NOT_A_NUMBER'],
+    ['filter[b][eq]=x', { filters: [{ field: 'b', operator: 'eq', value: 'x' }] }, 'NOT_A_BOOLEAN'],
+    ['filter[d][eq]=x', { filters: [{ field: 'd', operator: 'eq', value: 'x' }] }, 'NOT_A_DATE'],
+    ['filter[d][in]=x', { filters: [{ field: 'd', operator: 'in', value: ['x'] }] }, 'IN_NOT_ALLOWED'],
+    ['page=0&pageSize=1', { pagination: { page: 0, pageSize: 1 } }, 'NOT_A_POSITIVE_INTEGER'],
+    ['pageSize=9007199254740992', { pagination: { pageSize: 2 ** 53 } }, 'NUMBER_TOO_LARGE'],
+    ['page=1', { pagination: { page: 1 } }, 'PAGE_SIZE_REQUIRED'],
+    ['pageSize=101', { pagination: { pageSize: 101 } }, 'PAGE_SIZE_ABOVE_LIMIT'],
+  ])('gives %s the code its GraphQL arguments get', (query, input, code) => {
+    const options: IParseCriteriaOptions = {
+      fields: new FilterFieldRegistry({ n: ['eq'], b: ['eq'], d: ['eq', 'in'] }),
+      fieldTypes: { n: 'number', b: 'boolean', d: 'date' },
+      maxPageSize: 100,
+    };
+
+    expect(codesOf(() => parseCriteria(query, options))).toEqual([code]);
+    expect(codesOf(() => toCriteria(input, options))).toEqual([code]);
   });
 });

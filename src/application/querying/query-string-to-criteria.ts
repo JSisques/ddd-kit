@@ -7,6 +7,7 @@ import type { FilterListValue, FilterSingleValue } from '../../domain/querying/f
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { convertFilterText } from './convert-filter-text.js';
+import { CRITERIA_ISSUE_CODE, type CriteriaIssueCode } from './criteria-issue-code.constants.js';
 
 /** How the text of a filter value is converted. Fields not listed stay strings. */
 export type FilterFieldType = 'string' | 'number' | 'boolean' | 'date';
@@ -25,6 +26,8 @@ export interface ICriteriaIssue {
   /** The name of the parameter, such as `filter[total][gte]` or `page`. */
   readonly parameter: string;
   readonly detail: string;
+  /** Which rule failed, so a client can translate the problem without reading `detail`. */
+  readonly code: CriteriaIssueCode;
 }
 
 export interface IQueryStringCriteria {
@@ -78,12 +81,12 @@ export function queryStringToCriteria(
     if (!parameter.startsWith('filter[')) continue;
     const match = FILTER_KEY.exec(parameter);
     if (match === null) {
-      issues.push({ parameter, detail: 'expected filter[<field>][<operator>]' });
+      issues.push({ parameter, detail: 'expected filter[<field>][<operator>]', code: CRITERIA_ISSUE_CODE.MALFORMED_FILTER });
       continue;
     }
     const [, field = '', operator = ''] = match;
     if (!(FILTER_OPERATOR as readonly string[]).includes(operator)) {
-      issues.push({ parameter, detail: `unknown operator "${operator}"` });
+      issues.push({ parameter, detail: `unknown operator "${operator}"`, code: CRITERIA_ISSUE_CODE.UNKNOWN_OPERATOR });
       continue;
     }
     const group = groups.get(parameter) ?? { parameter, field, operator: operator as FilterOperator, values: [] };
@@ -99,7 +102,10 @@ export function queryStringToCriteria(
     }
     const detail = registryIssue(options.fields, new Criteria({ filters: [filter] }));
     if (detail === undefined) return [filter];
-    issues.push({ parameter: group.parameter, detail });
+    const code = options.fields.has(filter.field)
+      ? CRITERIA_ISSUE_CODE.OPERATOR_NOT_ALLOWED
+      : CRITERIA_ISSUE_CODE.UNKNOWN_FIELD;
+    issues.push({ parameter: group.parameter, detail, code });
     return [];
   });
 
@@ -112,13 +118,15 @@ export function queryStringToCriteria(
 function toFilter(group: IFilterGroup, options: IParseCriteriaOptions): IFilter | ICriteriaIssue {
   const { parameter, field, operator, values } = group;
   const type = options.fieldTypes?.[field] ?? 'string';
-  if (operator !== 'in' && values.length > 1) return { parameter, detail: 'given more than once' };
+  if (operator !== 'in' && values.length > 1) {
+    return { parameter, detail: 'given more than once', code: CRITERIA_ISSUE_CODE.REPEATED_PARAMETER };
+  }
   if (operator === 'in' && type !== 'string' && type !== 'number') {
-    return { parameter, detail: 'in only accepts string or number fields' };
+    return { parameter, detail: 'in only accepts string or number fields', code: CRITERIA_ISSUE_CODE.IN_NOT_ALLOWED };
   }
   const converted = values.map((text) => convertFilterText(text, type));
   const failed = converted.find((result) => 'issue' in result);
-  if (failed !== undefined && 'issue' in failed) return { parameter, detail: failed.issue };
+  if (failed !== undefined && 'issue' in failed) return { parameter, ...failed.issue };
   const typed = converted.map((result) => ('value' in result ? result.value : ''));
   if (operator === 'in') return { field, operator, value: typed as FilterListValue };
   return { field, operator, value: typed[0] as FilterSingleValue };
@@ -128,7 +136,7 @@ function parseSorts(params: URLSearchParams, fields: FilterFieldRegistry, issues
   const all = params.getAll('sort');
   if (all.length === 0) return [];
   if (all.length > 1) {
-    issues.push({ parameter: 'sort', detail: 'given more than once' });
+    issues.push({ parameter: 'sort', detail: 'given more than once', code: CRITERIA_ISSUE_CODE.REPEATED_PARAMETER });
     return [];
   }
   const text = all[0] ?? '';
@@ -138,13 +146,14 @@ function parseSorts(params: URLSearchParams, fields: FilterFieldRegistry, issues
     return field === '' ? undefined : { field, direction: descending ? 'desc' : 'asc' };
   });
   if (sorts.includes(undefined)) {
-    issues.push({ parameter: 'sort', detail: `empty field in "${text}"` });
+    issues.push({ parameter: 'sort', detail: `empty field in "${text}"`, code: CRITERIA_ISSUE_CODE.EMPTY_SORT_FIELD });
     return [];
   }
   const valid = sorts as ISort[];
   const detail = registryIssue(fields, new Criteria({ sorts: valid }));
   if (detail === undefined) return valid;
-  issues.push({ parameter: 'sort', detail });
+  // The registry has no operators for a sort: only an unknown field fails.
+  issues.push({ parameter: 'sort', detail, code: CRITERIA_ISSUE_CODE.UNKNOWN_FIELD });
   return [];
 }
 
@@ -152,12 +161,16 @@ function parsePositiveInteger(params: URLSearchParams, parameter: string, issues
   const text = params.get(parameter);
   if (text === null) return undefined;
   if (!POSITIVE_INTEGER.test(text)) {
-    issues.push({ parameter, detail: `"${text}" is not a positive integer` });
+    issues.push({
+      parameter,
+      detail: `"${text}" is not a positive integer`,
+      code: CRITERIA_ISSUE_CODE.NOT_A_POSITIVE_INTEGER,
+    });
     return undefined;
   }
   const value = Number(text);
   if (Number.isSafeInteger(value)) return value;
-  issues.push({ parameter, detail: 'too large' });
+  issues.push({ parameter, detail: 'too large', code: CRITERIA_ISSUE_CODE.NUMBER_TOO_LARGE });
   return undefined;
 }
 
@@ -174,9 +187,15 @@ function parsePagination(
   const limit = options.maxPageSize ?? Infinity;
   const malformed = (hasPage && page === undefined) || (hasPageSize && requested === undefined);
   if (!malformed) {
-    if (asked === undefined && hasPage) issues.push({ parameter: 'pageSize', detail: 'required with page' });
+    if (asked === undefined && hasPage) {
+      issues.push({ parameter: 'pageSize', detail: 'required with page', code: CRITERIA_ISSUE_CODE.PAGE_SIZE_REQUIRED });
+    }
     if (asked !== undefined && asked > limit) {
-      issues.push({ parameter: 'pageSize', detail: `must be at most ${limit}` });
+      issues.push({
+        parameter: 'pageSize',
+        detail: `must be at most ${limit}`,
+        code: CRITERIA_ISSUE_CODE.PAGE_SIZE_ABOVE_LIMIT,
+      });
     }
   }
   const pageSize = [asked, options.defaultPageSize].find((size) => size !== undefined && size <= limit);
