@@ -9,7 +9,7 @@ sources:
   - vitest.config.ts
   - eslint.config.js
   - .github/workflows/ci.yml
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 

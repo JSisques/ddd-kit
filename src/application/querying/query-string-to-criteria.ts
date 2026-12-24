@@ -1,6 +1,5 @@
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import type { FilterFieldRegistry } from '../../domain/querying/filter-field-registry/filter-field-registry.js';
-import { InvalidFilterFieldException } from '../../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
 import { FILTER_OPERATOR, type FilterOperator } from '../../domain/querying/filter/filter-operator.constants.js';
 import type { FilterListValue, FilterSingleValue } from '../../domain/querying/filter/filter-value.js';
@@ -8,6 +7,7 @@ import type { IPagination } from '../../domain/querying/pagination/pagination.js
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { convertFilterText } from './convert-filter-text.js';
 import { CRITERIA_ISSUE_CODE, type CriteriaIssueCode } from './criteria-issue-code.constants.js';
+import { filterRegistryProblem, sortRegistryProblem } from './registry-problem.js';
 
 /** How the text of a filter value is converted. Fields not listed stay strings. */
 export type FilterFieldType = 'string' | 'number' | 'boolean' | 'date';
@@ -46,17 +46,6 @@ interface IFilterGroup {
   readonly operator: FilterOperator;
   readonly values: string[];
 }
-
-/** Runs the registry rule on one filter or sort, and returns its message instead of throwing. */
-const registryIssue = (fields: FilterFieldRegistry, criteria: Criteria): string | undefined => {
-  try {
-    fields.assertAllowed(criteria);
-    return undefined;
-  } catch (error) {
-    if (error instanceof InvalidFilterFieldException) return error.message;
-    throw error;
-  }
-};
 
 /**
  * Reads a `Criteria` from a query string written as ADR-0008 describes:
@@ -100,12 +89,9 @@ export function queryStringToCriteria(
       issues.push(filter);
       return [];
     }
-    const detail = registryIssue(options.fields, new Criteria({ filters: [filter] }));
-    if (detail === undefined) return [filter];
-    const code = options.fields.has(filter.field)
-      ? CRITERIA_ISSUE_CODE.OPERATOR_NOT_ALLOWED
-      : CRITERIA_ISSUE_CODE.UNKNOWN_FIELD;
-    issues.push({ parameter: group.parameter, detail, code });
+    const problem = filterRegistryProblem(options.fields, filter);
+    if (problem === undefined) return [filter];
+    issues.push({ parameter: group.parameter, ...problem });
     return [];
   });
 
@@ -150,10 +136,9 @@ function parseSorts(params: URLSearchParams, fields: FilterFieldRegistry, issues
     return [];
   }
   const valid = sorts as ISort[];
-  const detail = registryIssue(fields, new Criteria({ sorts: valid }));
-  if (detail === undefined) return valid;
-  // The registry has no operators for a sort: only an unknown field fails.
-  issues.push({ parameter: 'sort', detail, code: CRITERIA_ISSUE_CODE.UNKNOWN_FIELD });
+  const problem = sortRegistryProblem(fields, valid);
+  if (problem === undefined) return valid;
+  issues.push({ parameter: 'sort', ...problem });
   return [];
 }
 

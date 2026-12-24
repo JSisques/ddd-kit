@@ -1,5 +1,6 @@
 import { convertFilterText, type CriteriaProblem } from '../../application/querying/convert-filter-text.js';
 import { CRITERIA_ISSUE_CODE } from '../../application/querying/criteria-issue-code.constants.js';
+import { filterRegistryProblem, sortRegistryProblem } from '../../application/querying/registry-problem.js';
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
 import { FILTER_OPERATOR } from '../../domain/querying/filter/filter-operator.constants.js';
@@ -9,7 +10,7 @@ import { SORT_DIRECTION, type SortDirection } from '../../domain/querying/sort/s
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
 import type { FilterFieldType, IParseCriteriaOptions } from '../querying/parse-criteria.js';
-import { toPagination, type GraphQLPaginationOptions, type IGraphQLPaginationInput } from './pagination-input.js';
+import { toPagination, type IGraphQLPaginationInput } from './pagination-input.js';
 
 /** A filter argument of a GraphQL query: the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008. */
 export interface IGraphQLFilterInput {
@@ -34,8 +35,8 @@ export interface IGraphQLCriteriaInput {
   readonly pagination?: IGraphQLPaginationInput | null | undefined;
 }
 
-/** The options of `parseCriteria` that apply to typed arguments. */
-export type GraphQLCriteriaOptions = GraphQLPaginationOptions & Pick<IParseCriteriaOptions, 'fieldTypes'>;
+/** The options of `parseCriteria`, with the same meaning. `fields` is required, so no query skips the check. */
+export type GraphQLCriteriaOptions = IParseCriteriaOptions;
 
 const isListItem = (value: unknown): boolean => typeof value === 'string' || typeof value === 'number';
 
@@ -86,11 +87,11 @@ const convertValue = (value: FilterValue, type: FilterFieldType): { value: Filte
  * checked against the kit's closed sets, values against `FilterValue`, and pagination follows the
  * `parseCriteria` rules for `page` and `pageSize`, with its optional `defaultPageSize` and
  * `maxPageSize`. A schema without a date scalar sends dates as text, which match no `Date`: list those
- * fields in `fieldTypes` and their text is converted as `parseCriteria` does. Throws `InvalidRequestException` with one issue per wrong argument. Which fields a
- * context allows stays the `FilterFieldRegistry` rule, but unlike `parseCriteria` this function does
- * not check fields: the caller must run the result through `FilterFieldRegistry.assertAllowed`.
+ * fields in `fieldTypes` and their text is converted as `parseCriteria` does. Every field and operator is
+ * checked with the context's `FilterFieldRegistry`, sorts included. Throws `InvalidRequestException` with
+ * one issue per wrong argument.
  */
-export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLCriteriaOptions = {}): Criteria {
+export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLCriteriaOptions): Criteria {
   const issues: IRequestIssue[] = [];
   // The wire can carry null items where the schema makes them nullable.
   const filterItems: readonly (IGraphQLFilterInput | null)[] = input.filters ?? [];
@@ -120,7 +121,12 @@ export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLCriteri
       return [];
     }
     // `valueIssue` has checked that the operator can take the value, and the conversion keeps a list a list.
-    return [{ field: filter.field, operator: filter.operator, value: converted.value } as IFilter];
+    const typed = { field: filter.field, operator: filter.operator, value: converted.value } as IFilter;
+    const notAllowed = filterRegistryProblem(options.fields, typed);
+    if (notAllowed === undefined) return [typed];
+    const wrong = notAllowed.code === CRITERIA_ISSUE_CODE.UNKNOWN_FIELD ? 'field' : 'operator';
+    issues.push({ parameter: `${parameter}.${wrong}`, ...notAllowed });
+    return [];
   });
   const sorts = sortItems.flatMap((sort, index) => {
     if (sort === null) {
@@ -136,7 +142,10 @@ export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLCriteri
       return [];
     }
     const typed: ISort = { field: sort.field, direction: sort.direction as SortDirection };
-    return [typed];
+    const notAllowed = sortRegistryProblem(options.fields, [typed]);
+    if (notAllowed === undefined) return [typed];
+    issues.push({ parameter: `sorts[${index}].field`, ...notAllowed });
+    return [];
   });
   let pagination: IPagination | null = null;
   try {

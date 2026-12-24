@@ -13,7 +13,7 @@ sources:
   - src/infrastructure/persistence/in-memory-unit-of-work.ts
   - src/infrastructure/repositories/in-memory-write-repository.ts
   - src/transport/idempotency/**
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 

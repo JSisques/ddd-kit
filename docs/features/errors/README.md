@@ -13,7 +13,7 @@ sources:
   - src/transport/mcp/mcp-error.ts
   - src/transport/mcp/server-bridge.ts
   - src/presentation/errors/**
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 
@@ -163,8 +163,8 @@ The kit owns the codes of a wrong filter, sort or page. They are in `CRITERIA_IS
 | `MALFORMED_FILTER` | A filter key that is not `filter[<field>][<operator>]` | Query string |
 | `UNKNOWN_OPERATOR` | An operator the kit does not have | Both |
 | `UNKNOWN_SORT_DIRECTION` | A sort direction other than `asc` and `desc` | GraphQL |
-| `UNKNOWN_FIELD` | A field the `FilterFieldRegistry` does not have, in a filter or in `sort` | Query string |
-| `OPERATOR_NOT_ALLOWED` | An operator the registry does not allow on the field | Query string |
+| `UNKNOWN_FIELD` | A field the `FilterFieldRegistry` does not have, in a filter or in a sort | Both |
+| `OPERATOR_NOT_ALLOWED` | An operator the registry does not allow on the field | Both |
 | `REPEATED_PARAMETER` | `sort`, or a filter other than `in`, given more than once | Query string |
 | `EMPTY_SORT_FIELD` | An empty field in `sort` | Query string |
 | `IN_NOT_ALLOWED` | `in` on a date or boolean field | Both |
@@ -209,6 +209,16 @@ All three edges take the status from an `ErrorStatusRegistry`, keep the exceptio
 
 On MCP, an unknown tool is not a tool result: the server answers the JSON-RPC error `-32602`. What the optional `createContext` of `registerMcpTools` throws is answered like a tool failure, and the tool does not run. `registerMcpTools` defaults to `new ErrorStatusRegistry()`, so pass your own to register the codes of your contexts.
 
+### Logging what the client does not see
+
+None of the mappings logs: the application does, with its own logger or the `ILogger` port ([observability](../observability/README.md)), or the cause of a 500 is lost ([ADR-0031](../../decisions/0031-the-application-logs-the-errors-it-maps.md)).
+
+| Edge | Where the application has the original error |
+|---|---|
+| REST | Where it catches, before `toProblemDetails(error)` |
+| GraphQL | Where it catches, before `toGraphQLError(error)`, or in the `cause` of the result |
+| MCP | In the `onError(error, tool)` it passes to `registerMcpTools`, because the bridge catches the error itself |
+
 ## Client side
 
 `toProblemDetailsError(body, responseStatus)` reads the parsed JSON body: a body with a string `code` becomes a `ProblemDetailsError`; anything else becomes code `UNKNOWN_ERROR` with the response status. It groups the `errors` issues by field: `parameter` wins, else the pointer becomes a dotted path (`#/items/0/sku` -> `items.0.sku`, `#` -> empty, so the issue goes to `formErrors`) (`problem-details-error.ts:fieldOfPointer`). Malformed entries of `errors` are skipped. `fieldErrors` has no prototype, so any field name, `constructor` and `__proto__` included, is an ordinary key; it has no `Object` methods, so read it with `Object.keys`, `Object.entries` or `Object.hasOwn`. `fieldIssues` and `formIssues` group the same problems in the same order, but keep each one whole, with its `code`; `fieldIssues` has no prototype either. A `code` that is not a string is ignored, and a problem without one still has its `detail` to show.
@@ -225,11 +235,10 @@ The contract test `tests/contracts/problem-details.spec.ts` round-trips a thrown
 
 ## See also
 
-[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md), [0029](../../decisions/0029-each-problem-of-an-invalid-request-has-a-code.md)
+[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md), [0029](../../decisions/0029-each-problem-of-an-invalid-request-has-a-code.md), [0031](../../decisions/0031-the-application-logs-the-errors-it-maps.md)
 
 No `data.md` or `states.md`: exceptions are thrown and discarded, they are not persisted and have no lifecycle.
 
 ## Open questions
 
 - Should a context publish a `type` URI per code through `typeFor`, and if so under what convention? `TBD (owner: Javier Plaza Sisqués)`
-- None of the error mappings logs. Who records the hidden detail of a 500, and should that use the `ILogger` port ([observability](../observability/README.md))? `TBD (owner: Javier Plaza Sisqués)`
