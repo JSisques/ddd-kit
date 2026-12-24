@@ -6,7 +6,8 @@ sources:
   - release-please-config.json
   - .release-please-manifest.json
   - package.json
-verified: c821ecc
+  - renovate.json
+verified: e4e83a4
 status: current
 ---
 
@@ -41,7 +42,7 @@ sequenceDiagram
 
 ## Release
 
-1. Every push to `main` runs `.github/workflows/release-please.yml` (`googleapis/release-please-action@v5`). It keeps a release PR open with the next version and the `CHANGELOG.md` entry.
+1. Every push to `main` runs `.github/workflows/release-please.yml` (`googleapis/release-please-action`). It keeps a release PR open with the next version and the `CHANGELOG.md` entry.
 2. Configuration: `release-please-config.json` (`release-type: node`, `bump-minor-pre-major: true`, tags without component, e.g. `v0.1.0`) and `.release-please-manifest.json` (the last released version).
    While the version is `0.x`, a commit marked as breaking (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) bumps the minor version instead of releasing `1.0.0` ([ADR-0010](../decisions/0010-the-kit-defines-how-to-work.md)).
 3. The workflow uses the `RELEASE_PLEASE_TOKEN` secret instead of `GITHUB_TOKEN`, because a release created with `GITHUB_TOKEN` would not trigger `publish.yml`.
@@ -66,9 +67,28 @@ Before merging the release pull request, check that its list covers every change
 ## Publish
 
 1. A published release triggers `.github/workflows/publish.yml`; it can also be run by hand (`workflow_dispatch`) with a `tag` input such as `v0.1.0`.
-2. It checks out that tag, sets up Node 26, installs npm latest (trusted publishing needs npm >= 11.5.1), runs `pnpm install --frozen-lockfile` and `pnpm check`.
+2. It checks out that tag, sets up the exact version of Node.js that the workflow pins, and runs `pnpm install --frozen-lockfile` and `pnpm check`. It publishes with the npm that comes with that Node.js; trusted publishing needs npm >= 11.5.1.
 3. If `name@version` from `package.json` is already on npm, it skips; otherwise it runs `npm publish --access public`. Authentication is OIDC (`id-token: write`); the npm trusted publisher must point to `publish.yml` by that exact file name.
 4. `concurrency: publish` without cancellation: two publish runs never overlap.
+
+## Update the dependencies and the workflow tools
+
+Renovate opens the update pull requests on Mondays before 6am (`renovate.json`). Except for the lock file, it waits three days after each version comes out.
+
+| Update | Who merges it |
+|---|---|
+| Minor and patch versions of the packages, and of pnpm | Renovate, when the checks pass |
+| Refresh of the lock file | Renovate, when the checks pass |
+| Major versions | A person |
+| Anything in `.github/workflows/`: actions and Node.js, minor and patch versions included | A person |
+
+With three update pull requests open, Renovate opens no more of those that wait for a person. The ones it merges itself have no such limit.
+
+CI finds what breaks the tests, not malicious code that passes them. Before merging an update of an action, check what changed between the two commits.
+
+Every action is pinned to a commit, with its full version in a comment (`# v7.0.1`), because the owner of an action can move a tag to other code. Renovate needs the comment to update the commit. Pin new actions the same way.
+
+The `check` job of `ci.yml` uses the same version of Node.js as `publish.yml`, so the pull request finds a version that breaks the install, the tests or the build. Only a release runs `npm publish`. Change both together.
 
 ## Verify
 
@@ -79,7 +99,7 @@ Before merging the release pull request, check that its list covers every change
 
 Nothing in the repository automates a rollback.
 
-- A failed `publish` run before `npm publish` leaves npm untouched: fix it and rerun with `workflow_dispatch` and the same tag. A rerun of an already published version skips safely.
+- A failed `publish` run before `npm publish` leaves npm untouched: fix it and rerun with `workflow_dispatch` and the same tag. If the fault is in `publish.yml`, merge the fix into `main` and run the workflow from `main`: rerunning the failed run uses the old file. A rerun of an already published version skips safely.
 - A broken published version: release a patch, then deprecate the broken version with a message that names the one to use. Applications that already installed it keep working.
 
   ```sh

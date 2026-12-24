@@ -5,7 +5,7 @@ sources:
   - package.json
   - .github/workflows/**
   - renovate.json
-verified: c821ecc
+verified: e4e83a4
 status: current
 ---
 
@@ -42,7 +42,7 @@ flowchart LR
 | `uuid` | The only runtime dependency | npm dependency `^14.0.3` | `package.json:dependencies`, `src/domain/value-objects/uuid/generate-uuid-v7.ts` |
 | `graphql` | Needed only by `@jsisques/ddd-kit/graphql` | Optional peer dependency `^16.9.0 \|\| ^17.0.0` | `package.json:peerDependencies` |
 | `@modelcontextprotocol/sdk` | Needed only by `@jsisques/ddd-kit/mcp` | Optional peer dependency `^1.32.3` | `package.json:peerDependencies` |
-| Renovate | Keeps dependencies and the lock file up to date, Mondays before 6am, with auto-merge on | Update PRs in GitHub | `renovate.json` |
+| Renovate | Keeps dependencies and the lock file up to date, Mondays before 6am. It merges the minor and patch updates and the lock file; a person merges the rest | Update PRs in GitHub | `renovate.json` |
 
 The package is ESM only (`"type": "module"`), declares `"sideEffects": false` and supports Node `^20.19.0 || ^22.13.0 || >=24` (`package.json`).
 
