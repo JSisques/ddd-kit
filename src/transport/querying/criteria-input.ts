@@ -10,11 +10,11 @@ import type { IPagination } from '../../domain/querying/pagination/pagination.js
 import { SORT_DIRECTION, type SortDirection } from '../../domain/querying/sort/sort-direction.constants.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
-import type { FilterFieldType, IParseCriteriaOptions } from '../querying/parse-criteria.js';
-import { toPagination, type IGraphQLPaginationInput } from './pagination-input.js';
+import { toPagination, type ICriteriaPaginationInput } from './pagination-input.js';
+import type { FilterFieldType, IParseCriteriaOptions } from './parse-criteria.js';
 
-/** A filter argument of a GraphQL query: the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008. */
-export interface IGraphQLFilterInput {
+/** A filter sent as an object: the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008. */
+export interface ICriteriaFilterInput {
   readonly field: string;
   /** One of `FILTER_OPERATOR`. Checked at runtime, because arguments arrive from the wire. */
   readonly operator: string;
@@ -22,22 +22,19 @@ export interface IGraphQLFilterInput {
   readonly value: FilterValue;
 }
 
-/** A sort argument of a GraphQL query. */
-export interface IGraphQLSortInput {
+/** A sort sent as an object. */
+export interface ICriteriaSortInput {
   readonly field: string;
   /** One of `SORT_DIRECTION`. Checked at runtime, because arguments arrive from the wire. */
   readonly direction: string;
 }
 
-/** The arguments a GraphQL query takes to describe a query: filters, sorts and pagination. An explicit `null` counts as not given. */
-export interface IGraphQLCriteriaInput {
-  readonly filters?: readonly IGraphQLFilterInput[] | null | undefined;
-  readonly sorts?: readonly IGraphQLSortInput[] | null | undefined;
-  readonly pagination?: IGraphQLPaginationInput | null | undefined;
+/** The structured arguments that describe a query, as a GraphQL query or an MCP tool takes them: filters, sorts and pagination. An explicit `null` counts as not given. */
+export interface ICriteriaInput {
+  readonly filters?: readonly ICriteriaFilterInput[] | null | undefined;
+  readonly sorts?: readonly ICriteriaSortInput[] | null | undefined;
+  readonly pagination?: ICriteriaPaginationInput | null | undefined;
 }
-
-/** The options of `parseCriteria`, with the same meaning. `fields` and the page size limits are required, so no query skips them. */
-export type GraphQLCriteriaOptions = IParseCriteriaOptions;
 
 const isListItem = (value: unknown): boolean => typeof value === 'string' || typeof value === 'number';
 
@@ -83,20 +80,22 @@ const convertValue = (value: FilterValue, type: FilterFieldType): { value: Filte
 };
 
 /**
- * Builds a `Criteria` from the arguments of a GraphQL query. Filters carry the typed shape of the
+ * Builds a `Criteria` from structured arguments: filters, sorts and pagination as objects. GraphQL
+ * resolvers and MCP tools use it; for a query string, use `parseCriteria`. Filters carry the typed shape of the
  * `filter[<field>][<operator>]=<value>` parameters `parseCriteria` reads; operators and directions are
  * checked against the kit's closed sets, values against `FilterValue`, and pagination follows the
  * `parseCriteria` rules for `page` and `pageSize`, with its `defaultPageSize` and
- * `maxPageSize`. A schema without a date scalar sends dates as text, which match no `Date`: declare those
+ * `maxPageSize`. The options are those of `parseCriteria`, with the same meaning. JSON, and a GraphQL
+ * schema without a date scalar, send dates as text, which match no `Date`: declare those
  * fields by their type in the registry and their text is converted as `parseCriteria` does. Every field and operator is
  * checked with the context's `FilterFieldRegistry`, sorts included. Throws `InvalidRequestException` with
  * one issue per wrong argument.
  */
-export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLCriteriaOptions): Criteria {
+export function toCriteria(input: ICriteriaInput, options: IParseCriteriaOptions): Criteria {
   const issues: IRequestIssue[] = [];
   // The wire can carry null items where the schema makes them nullable.
-  const filterItems: readonly (IGraphQLFilterInput | null)[] = input.filters ?? [];
-  const sortItems: readonly (IGraphQLSortInput | null)[] = input.sorts ?? [];
+  const filterItems: readonly (ICriteriaFilterInput | null)[] = input.filters ?? [];
+  const sortItems: readonly (ICriteriaSortInput | null)[] = input.sorts ?? [];
   const filters = filterItems.flatMap((filter, index) => {
     const parameter = `filters[${index}]`;
     if (filter === null) {

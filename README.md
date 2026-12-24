@@ -153,7 +153,7 @@ The backend side of HTTP, framework-free: it builds bodies and reads input, and 
 | Auth | `IAuthenticator`, `IAuthorizer`, `IPrincipal`, `toAuthContext`, `UnauthenticatedException`, which answers 401, `ForbiddenException`, which answers 403 |
 | Context | `executionContextFromHeaders`, which reads `x-correlation-id` and `traceparent` into the execution context; the user and tenant stay null until the auth ports fill them |
 | Validation | `validateInput`, for any [Standard Schema](https://standardschema.dev/) (Zod, Valibot, ArkType...) |
-| Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` and requires `defaultPageSize` and `maxPageSize` ([ADR-0033](docs/decisions/0033-the-server-must-set-its-page-size-limits.md)); `CRITERIA_ISSUE_CODE` and `CriteriaIssueCode`, the codes of the problems it reports |
+| Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` and requires `defaultPageSize` and `maxPageSize` ([ADR-0033](docs/decisions/0033-the-server-must-set-its-page-size-limits.md)); `toCriteria` and `toPagination`, which do the same for structured arguments; `CRITERIA_ISSUE_CODE` and `CriteriaIssueCode`, the codes of the problems it reports |
 | Idempotency | `dispatchIdempotently`, which reads the `Idempotency-Key` header and, through the inbox, answers a key repeated by the same operation, user and tenant with the original result, or rejects it when the payload changed (`IdempotencyKeyReusedException`) |
 | Health | `toLivenessResponse`, `toReadinessResponse`, which turn a health report into a 200 or 503 response; liveness carries the status only, readiness every indicator |
 
@@ -186,7 +186,9 @@ await validateInput(valibotSchema, request.body, { codeOf: (issue) => issue.type
 const criteria = parseCriteria(queryString, { fields, defaultPageSize: 20, maxPageSize: 100 });
 ```
 
-The problems `parseCriteria` and the GraphQL inputs find in filters, sorts and pagination always have a `code` of the kit. `CRITERIA_ISSUE_CODE` has them all ([list](docs/features/errors/README.md#codes-of-the-problems)).
+Use `parseCriteria` for a query string, and `toCriteria` when filters, sorts and pagination arrive as objects, as in [MCP](#mcp) and [GraphQL](#graphql). Both take the same options.
+
+The problems `parseCriteria` and `toCriteria` find in filters, sorts and pagination always have a `code` of the kit. `CRITERIA_ISSUE_CODE` has them all ([list](docs/features/errors/README.md#codes-of-the-problems)).
 
 The pieces fit together like this: build the context from the headers, authenticate the token, check the permission, and spread the principal over the context passed to the bus.
 
@@ -268,6 +270,23 @@ const statuses = new ErrorStatusRegistry({ OUT_OF_STOCK: 409 }); // the codes of
 registerMcpTools(registry, server, statuses);
 ```
 
+A tool that lists takes its filters, sorts and pagination as objects, and `toCriteria` turns them into a `Criteria`. JSON sends dates as text, so declare those fields as `date`:
+
+```ts
+import { FilterFieldRegistry, type PaginatedResult } from '@jsisques/ddd-kit';
+import { toCriteria, validateInput } from '@jsisques/ddd-kit/transport';
+
+const fields = new FilterFieldRegistry({ createdAt: 'date', status: 'string' });
+
+registry.register<PaginatedResult<OrderReadModel>>({
+  name: 'find-orders',
+  description: 'Lists orders',
+  // { filters: [{ field: 'createdAt', operator: 'gt', value: '2026-01-31' }], pagination: { page: 2 } }
+  createMessage: async (input) =>
+    new FindOrders(toCriteria(await validateInput(findOrdersSchema, input), { fields, defaultPageSize: 20, maxPageSize: 100 })),
+});
+```
+
 A tool that fails answers a result with `isError: true` whose text is the JSON of `{ code, status, message }`. The status comes from the `ErrorStatusRegistry`, which is optional and defaults to the kit's own codes: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. Below 500 an `InvalidRequestException` adds its issues as `errors`, the member `toProblemDetails` uses, so the model knows which argument to correct. An unregistered code counts as 500. An unknown tool is a request error, `-32602`.
 
 To run a call as the client that made it, give `registerMcpTools` a fourth argument that builds the execution context from the data of the request (`authInfo`, `sessionId`, `requestInfo`...). It may be async, and the bus handles the message with it, so handlers read the `userId` and `tenantId`:
@@ -296,7 +315,7 @@ registerMcpTools(registry, server, statuses, undefined, (error, tool) => logger.
 
 `@jsisques/ddd-kit/graphql` turns the arguments of a GraphQL query into the kit's `Criteria`: filters with the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008, sorts and 1-based pagination. An explicit `null` argument counts as not given: `{ page: null }` is the same as `{}`. It also maps anything thrown to a `GraphQLError` whose `code` and `status` extensions come from the transport status registry, the GraphQL counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. The `issues` of an `InvalidRequestException` travel in the `errors` extension, as `toProblemDetails` sends them, so the client knows which argument is wrong; `toProblemDetailsErrorFromGraphQL` reads them back in the front end. An error graphql-js already wrapped, as a hook such as `formatError` receives it, is mapped by its original error and keeps its path and locations. What a custom scalar throws while reading a variable or a literal is an `INVALID_REQUEST` with a generic message, unless it is a kit exception or a `GraphQLError`. A `GraphQLError` with no original error is returned as it is: graphql-js raised it, it was already mapped, or a resolver threw it on purpose, and then its message reaches the client. The mapped error keeps what it was mapped from as the standard `cause` property, so the server can log the real cause; it is not serialized to the client, and `originalError` stays `undefined`, because GraphQL Yoga and Envelop would mask the error otherwise.
 
-`toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`. A date sent as text matches no `Date`, so without a date scalar declare the field by its type in the registry: `new FilterFieldRegistry({ createdAt: 'date' })` ([ADR-0032](docs/decisions/0032-a-filter-field-declares-its-type-in-the-registry.md)).
+`toCriteria` and `toPagination` are the ones of `@jsisques/ddd-kit/transport`, exported here too. `toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`. A date sent as text matches no `Date`, so without a date scalar declare the field by its type in the registry: `new FilterFieldRegistry({ createdAt: 'date' })` ([ADR-0032](docs/decisions/0032-a-filter-field-declares-its-type-in-the-registry.md)).
 
 `toCriteria` takes the options of `parseCriteria` as a second argument. `fields` is required: it is the `FilterFieldRegistry` that says which fields and operators the query may use, and any other is one more issue ([ADR-0030](docs/decisions/0030-graphql-criteria-need-a-field-registry.md)). `toPagination` takes only the page size options: `defaultPageSize` paginates every query, and `maxPageSize` rejects a larger `pageSize`. Both are required, as in `parseCriteria` ([ADR-0033](docs/decisions/0033-the-server-must-set-its-page-size-limits.md)).
 

@@ -6,11 +6,11 @@ sources:
   - src/infrastructure/querying/apply-criteria.ts
   - src/transport/querying/parse-criteria.ts
   - src/application/querying/**
-  - src/transport/graphql/criteria-input.ts
-  - src/transport/graphql/pagination-input.ts
+  - src/transport/querying/criteria-input.ts
+  - src/transport/querying/pagination-input.ts
   - src/presentation/querying/**
   - src/infrastructure/repositories/in-memory-read-repository.ts
-verified: a171d69
+verified: e6acdea
 status: current
 ---
 
@@ -207,10 +207,10 @@ must be encoded as `%2B`.
 | `date` | ISO 8601: `YYYY-MM-DD` (UTC), or a date and time with `Z` or `±HH:MM`, seconds and fraction optional; the day must exist. Six-digit signed years, as `toISOString` writes them, are accepted | `Date`; otherwise an issue `"<text>" is not a date` |
 | `in` on a field | only `string` and `number` fields | `boolean` and `date` fields give the issue `in only accepts string or number fields` |
 
-### GraphQL arguments
+### Structured arguments
 
-`toCriteria(input, options)` (`src/transport/graphql/criteria-input.ts`) takes `filters`, `sorts` and
-`pagination`, each optional, and as options (`GraphQLCriteriaOptions`, the same as `parseCriteria`) the required `fields`, `defaultPageSize` and
+`toCriteria(input, options)` (`src/transport/querying/criteria-input.ts`) takes `filters`, `sorts` and
+`pagination`, each optional, and as options (`IParseCriteriaOptions`, the same as `parseCriteria`) the required `fields`, `defaultPageSize` and
 `maxPageSize`, and the optional `fieldTypes`; an explicit `null` counts as not given. It reports every problem in one
 `InvalidRequestException`, with parameters such as `filters[0].value` or `pagination.pageSize`.
 
@@ -223,8 +223,8 @@ must be encoded as `%2B`.
 | `field` | must be in the `FilterFieldRegistry` given as `fields`, and a filter's operator allowed on it; the issue is on `filters[0].field`, `filters[0].operator` or `sorts[0].field` |
 | `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize` and `maxPageSize` work as above, and an integer above `Number.MAX_SAFE_INTEGER` is an issue `too large` |
 
-The type of a field is found as in `parseCriteria`, and converts only values that arrive as text. A field without a type stays what the
-application's GraphQL scalars produced, so a date sent as text needs either a date scalar or the type `date`.
+The type of a field is found as in `parseCriteria`, and converts only values that arrive as text. A field without a type stays what
+arrived, so a date sent as text, as JSON always does, needs the type `date` or, in GraphQL, a date scalar.
 As in the query string, `in` on a `boolean` or `date` field is an issue, whatever the values are.
 
 ## Money rules

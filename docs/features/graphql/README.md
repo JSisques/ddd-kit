@@ -3,6 +3,8 @@ title: GraphQL — overview
 owner: Javier Plaza Sisqués
 sources:
   - src/transport/graphql/**
+  - src/transport/querying/criteria-input.ts
+  - src/transport/querying/pagination-input.ts
   - package.json
   - tests/architecture/graphql.spec.ts
   - tests/contracts/graphql-error.spec.ts
@@ -10,7 +12,7 @@ sources:
   - src/application/querying/field-type-of.ts
   - src/application/querying/registry-problem.ts
   - src/application/querying/criteria-issue-code.constants.ts
-verified: a171d69
+verified: e6acdea
 status: current
 ---
 
@@ -42,9 +44,11 @@ imports `graphql` or this subpath, and the folder imports only `graphql`, Node b
 flowchart TB
     resolver["Application resolver or error hook"]
     subgraph gql["transport/graphql (subpath)"]
+        err["toGraphQLError"]
+    end
+    subgraph trans["transport, exported again by the subpath"]
         crit["toCriteria"]
         pag["toPagination"]
-        err["toGraphQLError"]
     end
     criteria["Criteria (domain)"]
     registry["ErrorStatusRegistry (transport)"]
@@ -61,10 +65,12 @@ flowchart TB
 
 | Component | Responsibility | Code |
 |---|---|---|
-| `toCriteria` | Builds a `Criteria` from query arguments, checked against a required `FilterFieldRegistry` and required page size limits ([querying](../querying/README.md)) | `src/transport/graphql/criteria-input.ts:toCriteria` |
-| `IGraphQLCriteriaInput` | Shape of those arguments, with `IGraphQLFilterInput` and `IGraphQLSortInput` | `src/transport/graphql/criteria-input.ts` |
-| `toPagination` | Turns pagination arguments into `IPagination`, within the required limits ([querying](../querying/README.md)) | `src/transport/graphql/pagination-input.ts:toPagination` |
+| `toCriteria` | Builds a `Criteria` from query arguments, checked against a required `FilterFieldRegistry` and required page size limits ([querying](../querying/README.md)) | `src/transport/querying/criteria-input.ts:toCriteria` |
+| `IGraphQLCriteriaInput` | Shape of those arguments, with `IGraphQLFilterInput`, `IGraphQLSortInput` and `IGraphQLPaginationInput`; aliases of `ICriteriaInput` and its parts | `src/transport/graphql/index.ts` |
+| `toPagination` | Turns pagination arguments into `IPagination`, within the required limits ([querying](../querying/README.md)) | `src/transport/querying/pagination-input.ts:toPagination` |
 | `toGraphQLError` | Maps a thrown value to a `GraphQLError`; the caller must pass an `ErrorStatusRegistry` ([errors](../errors/README.md)) | `src/transport/graphql/graphql-error.ts:toGraphQLError` |
+
+`toCriteria` and `toPagination` are the functions of `@jsisques/ddd-kit/transport`, which do not need `graphql`.
 
 The TypeScript input interfaces do not define a GraphQL schema: the application declares its own input types.
 

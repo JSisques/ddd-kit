@@ -2,18 +2,15 @@ import type { CriteriaProblem } from '../../application/querying/convert-filter-
 import { CRITERIA_ISSUE_CODE } from '../../application/querying/criteria-issue-code.constants.js';
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
-import type { IParseCriteriaOptions } from '../querying/parse-criteria.js';
+import type { IParseCriteriaOptions } from './parse-criteria.js';
 
-/** Pagination arguments of a GraphQL query, in the kit's 1-based page model. An explicit `null` counts as not given. */
-export interface IGraphQLPaginationInput {
+/** Pagination sent as an object, in the kit's 1-based page model. An explicit `null` counts as not given. */
+export interface ICriteriaPaginationInput {
   /** 1-based page number. Defaults to 1. */
   readonly page?: number | null | undefined;
   /** Defaults to `defaultPageSize`. */
   readonly pageSize?: number | null | undefined;
 }
-
-/** The page size options of `parseCriteria`. Both are required, so every query is paginated and has a limit. */
-export type GraphQLPaginationOptions = Pick<IParseCriteriaOptions, 'defaultPageSize' | 'maxPageSize'>;
 
 /** What is wrong with a page or a page size, or `undefined`. `Criteria` accepts only safe integers. */
 const problemOf = (value: number, max = Infinity): CriteriaProblem | undefined => {
@@ -26,13 +23,16 @@ const problemOf = (value: number, max = Infinity): CriteriaProblem | undefined =
 };
 
 /**
- * Turns the pagination arguments of a GraphQL query into the kit's `IPagination`, with the rules
+ * Turns structured pagination arguments, such as those of a GraphQL query or an MCP tool, into the kit's `IPagination`, with the rules
  * `parseCriteria` applies to `page` and `pageSize`: `page` is 1-based and defaults to 1, `pageSize`
- * defaults to `defaultPageSize`, and `maxPageSize` caps it. graphql-js omits omitted arguments, but
- * clients may send an explicit `null`, which counts as not given.
+ * defaults to `defaultPageSize`, and `maxPageSize` caps it. Both options are
+ * required, so every query is paginated and has a limit. An explicit `null` counts as not given.
  * Throws `InvalidRequestException` with one issue per wrong argument.
  */
-export function toPagination(input: IGraphQLPaginationInput, options: GraphQLPaginationOptions): IPagination {
+export function toPagination(
+  input: ICriteriaPaginationInput,
+  options: Pick<IParseCriteriaOptions, 'defaultPageSize' | 'maxPageSize'>,
+): IPagination {
   const page = input.page ?? 1;
   const pageSize = input.pageSize ?? options.defaultPageSize;
   const issues: IRequestIssue[] = [];

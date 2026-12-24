@@ -162,7 +162,7 @@ The kit owns the codes of a wrong filter, sort or page. They are in `CRITERIA_IS
 |---|---|---|
 | `MALFORMED_FILTER` | A filter key that is not `filter[<field>][<operator>]` | Query string |
 | `UNKNOWN_OPERATOR` | An operator the kit does not have | Both |
-| `UNKNOWN_SORT_DIRECTION` | A sort direction other than `asc` and `desc` | GraphQL |
+| `UNKNOWN_SORT_DIRECTION` | A sort direction other than `asc` and `desc` | Structured arguments |
 | `UNKNOWN_FIELD` | A field the `FilterFieldRegistry` does not have, in a filter or in a sort | Both |
 | `OPERATOR_NOT_ALLOWED` | An operator the registry does not allow on the field | Both |
 | `REPEATED_PARAMETER` | `sort`, or a filter other than `in`, given more than once | Query string |
@@ -171,12 +171,12 @@ The kit owns the codes of a wrong filter, sort or page. They are in `CRITERIA_IS
 | `NOT_A_NUMBER` | A filter value that is not a finite number | Both |
 | `NOT_A_BOOLEAN` | A filter value that is not `true` or `false` | Both |
 | `NOT_A_DATE` | A filter value that is not a valid date | Both |
-| `MUST_NOT_BE_NULL` | A `null` filter or sort in the list | GraphQL |
-| `VALUE_REQUIRED` | A filter without a value | GraphQL |
-| `LIST_REQUIRED` | `in` with a single value | GraphQL |
-| `LIST_NOT_ALLOWED` | A list with an operator other than `in` | GraphQL |
-| `INVALID_LIST_ITEM` | An item of `in` that is not a string or a number | GraphQL |
-| `INVALID_VALUE` | A value that is not a string, number, boolean, date or `null` | GraphQL |
+| `MUST_NOT_BE_NULL` | A `null` filter or sort in the list | Structured arguments |
+| `VALUE_REQUIRED` | A filter without a value | Structured arguments |
+| `LIST_REQUIRED` | `in` with a single value | Structured arguments |
+| `LIST_NOT_ALLOWED` | A list with an operator other than `in` | Structured arguments |
+| `INVALID_LIST_ITEM` | An item of `in` that is not a string or a number | Structured arguments |
+| `INVALID_VALUE` | A value that is not a string, number, boolean, date or `null` | Structured arguments |
 | `NOT_A_POSITIVE_INTEGER` | `page` or `pageSize` is not a positive integer | Both |
 | `NUMBER_TOO_LARGE` | `page` or `pageSize` is above the largest safe integer | Both |
 | `PAGE_SIZE_REQUIRED` | `page` without `pageSize`, and no default. Only `queryStringToCriteria` reports it: on the server the default is required | Query string |
@@ -230,7 +230,7 @@ The contract test `tests/contracts/problem-details.spec.ts` round-trips a thrown
 ## Depends on / used by
 
 - Uses: the Standard Schema types copied in `src/application/validation/standard-schema.ts`; the optional peers `graphql` and `@modelcontextprotocol/sdk`, only in their subpaths.
-- Used by: query parsing and GraphQL inputs, which raise `InvalidRequestException` ([querying](../querying/README.md)).
+- Used by: query parsing and structured criteria inputs, which raise `InvalidRequestException` ([querying](../querying/README.md)).
 - Used by: every bounded context (value objects, handlers, and the HTTP framework glue of each application, which sends the body).
 
 ## See also
