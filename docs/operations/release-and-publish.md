@@ -82,9 +82,13 @@ Renovate opens the update pull requests on Mondays before 6am (`renovate.json`).
 | Major versions | A person |
 | Anything in `.github/workflows/`: actions and Node.js, minor and patch versions included | A person |
 
+With three update pull requests open, Renovate opens no more of those that wait for a person. The ones it merges itself have no such limit.
+
 CI finds what breaks the tests, not malicious code that passes them. Before merging an update of an action, check what changed between the two commits.
 
 Every action is pinned to a commit, with its full version in a comment (`# v7.0.1`), because the owner of an action can move a tag to other code. Renovate needs the comment to update the commit. Pin new actions the same way.
+
+The `check` job of `ci.yml` uses the same version of Node.js as `publish.yml`, so the pull request finds a version that breaks the install, the tests or the build. Only a release runs `npm publish`. Change both together.
 
 ## Verify
 
@@ -95,7 +99,7 @@ Every action is pinned to a commit, with its full version in a comment (`# v7.0.
 
 Nothing in the repository automates a rollback.
 
-- A failed `publish` run before `npm publish` leaves npm untouched: fix it and rerun with `workflow_dispatch` and the same tag. A rerun of an already published version skips safely.
+- A failed `publish` run before `npm publish` leaves npm untouched: fix it and rerun with `workflow_dispatch` and the same tag. If the fault is in `publish.yml`, merge the fix into `main` and run the workflow from `main`: rerunning the failed run uses the old file. A rerun of an already published version skips safely.
 - A broken published version: release a patch, then deprecate the broken version with a message that names the one to use. Applications that already installed it keep working.
 
   ```sh
