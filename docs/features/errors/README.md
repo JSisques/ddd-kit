@@ -13,7 +13,7 @@ sources:
   - src/transport/mcp/mcp-error.ts
   - src/transport/mcp/server-bridge.ts
   - src/presentation/errors/**
-verified: c821ecc
+verified: a171d69
 status: current
 ---
 
@@ -179,7 +179,7 @@ The kit owns the codes of a wrong filter, sort or page. They are in `CRITERIA_IS
 | `INVALID_VALUE` | A value that is not a string, number, boolean, date or `null` | GraphQL |
 | `NOT_A_POSITIVE_INTEGER` | `page` or `pageSize` is not a positive integer | Both |
 | `NUMBER_TOO_LARGE` | `page` or `pageSize` is above the largest safe integer | Both |
-| `PAGE_SIZE_REQUIRED` | `page` without `pageSize`, and no default | Both |
+| `PAGE_SIZE_REQUIRED` | `page` without `pageSize`, and no default. Only `queryStringToCriteria` reports it: on the server the default is required | Query string |
 | `PAGE_SIZE_ABOVE_LIMIT` | `pageSize` is above `maxPageSize` | Both |
 
 Use them as translation keys. With `Record<CriteriaIssueCode, string>`, TypeScript tells you which ones are missing:

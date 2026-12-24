@@ -12,8 +12,8 @@ describe('GraphQL error contract', () => {
     let caught: unknown;
     try {
       toCriteria(
-        { filters: [{ field: 'age', operator: 'like', value: 18 }], pagination: { page: 2 } },
-        { fields: new FilterFieldRegistry({ age: ['eq'] }) },
+        { filters: [{ field: 'age', operator: 'like', value: 18 }], pagination: { pageSize: 101 } },
+        { fields: new FilterFieldRegistry({ age: ['eq'] }), defaultPageSize: 20, maxPageSize: 100 },
       );
     } catch (error) {
       caught = error;
@@ -24,14 +24,14 @@ describe('GraphQL error contract', () => {
     expect(error).toMatchObject({ code: 'INVALID_REQUEST', status: 400, detail: 'The request is not valid: 2 problems' });
     expect(error.fieldErrors).toEqual({
       'filters[0].operator': ['unknown operator "like"'],
-      'pagination.pageSize': ['required with page'],
+      'pagination.pageSize': ['must be at most 100'],
     });
     expect(error.fieldIssues).toEqual({
       'filters[0].operator': [
         { parameter: 'filters[0].operator', detail: 'unknown operator "like"', code: CRITERIA_ISSUE_CODE.UNKNOWN_OPERATOR },
       ],
       'pagination.pageSize': [
-        { parameter: 'pagination.pageSize', detail: 'required with page', code: CRITERIA_ISSUE_CODE.PAGE_SIZE_REQUIRED },
+        { parameter: 'pagination.pageSize', detail: 'must be at most 100', code: CRITERIA_ISSUE_CODE.PAGE_SIZE_ABOVE_LIMIT },
       ],
     });
   });

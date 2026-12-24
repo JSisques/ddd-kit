@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { FilterFieldRegistry } from '../../domain/querying/filter-field-registry/filter-field-registry.js';
 import { InvalidRequestException } from '../errors/invalid-request.exception.js';
@@ -12,7 +12,10 @@ const fields = new FilterFieldRegistry({
   createdAt: ['lt', 'gte'],
 });
 
+const limits = { defaultPageSize: 20, maxPageSize: 100 };
+
 const options: IParseCriteriaOptions = {
+  ...limits,
   fields,
   fieldTypes: { total: 'number', paid: 'boolean', createdAt: 'date' },
 };
@@ -28,12 +31,20 @@ function issuesOf(query: string, overrides: Partial<IParseCriteriaOptions> = {})
 }
 
 describe('parseCriteria', () => {
-  it('returns an empty criteria for an empty query', () => {
+  it('does not compile without both page size limits', () => {
+    type Options = Parameters<typeof parseCriteria>[1];
+
+    expectTypeOf<{ fields: FilterFieldRegistry; defaultPageSize: number; maxPageSize: number }>().toExtend<Options>();
+    expectTypeOf<{ fields: FilterFieldRegistry; maxPageSize: number }>().not.toExtend<Options>();
+    expectTypeOf<{ fields: FilterFieldRegistry; defaultPageSize: number }>().not.toExtend<Options>();
+  });
+
+  it('returns the first page with no filters or sorts for an empty query', () => {
     const criteria = parseCriteria('', options);
 
     expect(criteria.filters).toEqual([]);
     expect(criteria.sorts).toEqual([]);
-    expect(criteria.pagination).toBeNull();
+    expect(criteria.pagination).toEqual({ page: 1, pageSize: 20 });
   });
 
   it('reads filters, sorts and pagination, with or without a leading ?', () => {
@@ -128,13 +139,18 @@ describe('parseCriteria', () => {
     expect(issuesOf('sort=name,,-')).toEqual([{ parameter: 'sort', detail: 'empty field in "name,,-"', code: 'EMPTY_SORT_FIELD' }]);
   });
 
-  it('requires a page size when a page is given and there is no default', () => {
-    expect(issuesOf('page=2')).toEqual([{ parameter: 'pageSize', detail: 'required with page', code: 'PAGE_SIZE_REQUIRED' }]);
-  });
-
   it('caps the page size', () => {
     expect(issuesOf('pageSize=500', { maxPageSize: 100 })).toEqual([
       { parameter: 'pageSize', detail: 'must be at most 100', code: 'PAGE_SIZE_ABOVE_LIMIT' },
+    ]);
+  });
+
+  it('accepts any safe page size when the maximum is Infinity', () => {
+    const unlimited = { ...options, maxPageSize: Infinity };
+
+    expect(parseCriteria('pageSize=9007199254740991', unlimited).pagination).toEqual({ page: 1, pageSize: Number.MAX_SAFE_INTEGER });
+    expect(issuesOf('pageSize=9007199254740992', unlimited)).toEqual([
+      { parameter: 'pageSize', detail: 'too large', code: 'NUMBER_TOO_LARGE' },
     ]);
   });
 
@@ -142,8 +158,6 @@ describe('parseCriteria', () => {
     ['a digit string that overflows to Infinity', '9'.repeat(309)],
     ['the first unsafe integer', '9007199254740992'],
   ])('rejects %s as page or pageSize', (_case, huge) => {
-    const limits = { defaultPageSize: 20, maxPageSize: 100 };
-
     expect(issuesOf(`pageSize=${huge}`, limits)).toEqual([{ parameter: 'pageSize', detail: 'too large', code: 'NUMBER_TOO_LARGE' }]);
     expect(issuesOf(`page=${huge}&pageSize=10`, limits)).toEqual([{ parameter: 'page', detail: 'too large', code: 'NUMBER_TOO_LARGE' }]);
   });
@@ -156,7 +170,7 @@ describe('parseCriteria', () => {
   });
 
   describe('date filters', () => {
-    const options = { fields: new FilterFieldRegistry({ at: ['eq'] }), fieldTypes: { at: 'date' as const } };
+    const options = { ...limits, fields: new FilterFieldRegistry({ at: ['eq'] }), fieldTypes: { at: 'date' as const } };
     const parse = (text: string) => parseCriteria(`filter[at][eq]=${encodeURIComponent(text)}`, options);
 
     it.each([
@@ -201,7 +215,7 @@ describe('parseCriteria', () => {
   });
 
   describe('number filters', () => {
-    const options = { fields: new FilterFieldRegistry({ n: ['eq'] }), fieldTypes: { n: 'number' as const } };
+    const options = { ...limits, fields: new FilterFieldRegistry({ n: ['eq'] }), fieldTypes: { n: 'number' as const } };
     const parse = (text: string) => parseCriteria(`filter[n][eq]=${encodeURIComponent(text)}`, options);
 
     it.each([0, 12, -3, 10.5, -0.25, 1e21, -1e-7, 1.5e300, Number.MAX_VALUE, Number.MIN_VALUE])(
@@ -225,7 +239,7 @@ describe('parseCriteria', () => {
     it('converts by the type of the registry, and by fieldTypes the fields declared only with operators', () => {
       const query = 'filter[updatedAt][gt]=2026-01-02&filter[total][gt]=9&filter[paid][eq]=true&filter[count][eq]=3';
 
-      const { filters } = parseCriteria(query, { fields: typed, fieldTypes: { total: 'string', count: 'number' } });
+      const { filters } = parseCriteria(query, { ...limits, fields: typed, fieldTypes: { total: 'string', count: 'number' } });
 
       expect(filters.map(({ value }) => value)).toEqual([new Date('2026-01-02'), 9, true, 3]);
     });

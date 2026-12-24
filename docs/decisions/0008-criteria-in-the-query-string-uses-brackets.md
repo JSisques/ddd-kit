@@ -29,7 +29,7 @@ Settled in [#9](https://github.com/JSisques/ddd-kit/issues/9) (2026-12-14):
 | Repeated keys | A filter other than `in`, or `sort`, given more than once is a 400 |
 | Repeated filters | Two filters on one field with the same operator, `in` included, cannot be written; `presentation` throws `TypeError`, since two `in` lists would be read as their union ([#235](https://github.com/JSisques/ddd-kit/issues/235)) |
 | Other unwritable criteria | `presentation` also throws `TypeError` for what `transport` would always reject or read differently: an empty filter field or one with `]`, a non-finite number, an invalid date, a sort field that is empty, has a comma or starts with `-` when ascending, and a `page` or `pageSize` that is not a positive safe integer ([#236](https://github.com/JSisques/ddd-kit/issues/236)) |
-| Pagination defaults | `pageSize` alone means page 1; `page` alone needs the optional `defaultPageSize`; with `defaultPageSize`, every request is paginated; an optional `maxPageSize` caps it |
+| Pagination defaults | `pageSize` alone means page 1; `page` alone uses `defaultPageSize`; with `defaultPageSize`, every request is paginated; `maxPageSize` caps it. Both are required on the server and optional in `queryStringToCriteria` ([ADR-0033](0033-the-server-must-set-its-page-size-limits.md)) |
 | Input | The raw query string or `URLSearchParams`, never an object a framework already parsed with its own bracket rules |
 | Errors | One `InvalidRequestException` issue per wrong parameter, with the parameter name, so every problem is reported at once |
 

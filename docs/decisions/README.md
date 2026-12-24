@@ -36,3 +36,4 @@ Each file records one decision: what was decided, why, and what it costs.
 | [0030](0030-graphql-criteria-need-a-field-registry.md) | The GraphQL criteria input needs a field registry | Accepted |
 | [0031](0031-the-application-logs-the-errors-it-maps.md) | The application logs the errors the kit maps | Accepted |
 | [0032](0032-a-filter-field-declares-its-type-in-the-registry.md) | A filter field declares its type in the registry | Accepted |
+| [0033](0033-the-server-must-set-its-page-size-limits.md) | The server must set its page size limits | Accepted |

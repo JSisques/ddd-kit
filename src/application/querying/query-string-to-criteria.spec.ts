@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import { FilterFieldRegistry } from '../../domain/querying/filter-field-registry/filter-field-registry.js';
-import { queryStringToCriteria, type IParseCriteriaOptions } from './query-string-to-criteria.js';
+import { queryStringToCriteria, type IQueryStringToCriteriaOptions } from './query-string-to-criteria.js';
 
-const options: IParseCriteriaOptions = {
+const options: IQueryStringToCriteriaOptions = {
   fields: new FilterFieldRegistry({ name: ['eq', 'contains'], total: ['gte', 'in'] }),
   fieldTypes: { total: 'number' },
 };

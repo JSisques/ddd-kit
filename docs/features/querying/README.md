@@ -13,7 +13,7 @@ sources:
   - src/presentation/querying/**
   - tests/contracts/criteria-query-string.spec.ts
   - tests/architecture/layers.spec.ts
-verified: 2f6b8e1
+verified: a171d69
 status: current
 ---
 
@@ -29,7 +29,7 @@ evaluator is framework-free ([ADR-0004](../../decisions/0004-in-memory-repositor
 Main use cases:
 
 - A read model list: `readRepository.findByCriteria(criteria)` returns a `PaginatedResult`.
-- An HTTP list endpoint: `parseCriteria(queryString, { fields })` turns `?filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` into a `Criteria`.
+- An HTTP list endpoint: `parseCriteria(queryString, { fields, defaultPageSize: 20, maxPageSize: 100 })` turns `?filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` into a `Criteria`.
 - A GraphQL resolver: `toCriteria(args, options)` builds the same `Criteria` from typed arguments ([GraphQL subpath](../graphql/README.md)).
 - A frontend list: `criteriaToQueryString(criteria)` builds that URL, `toPageViewModel(page)` adds the fields the pagination controls need.
 - A list that keeps its state in its own URL: `queryStringToCriteria(location.search, { fields })` reads the `Criteria` back after a reload, a shared link or a step back in the history.
@@ -94,9 +94,9 @@ flowchart TB
 | `applyCriteria` | Filters (AND), sorts in order, then paginates an array, as a database would | `src/infrastructure/querying/apply-criteria.ts:applyCriteria` |
 | `InMemoryReadRepository` | `put`, `remove`, `findById`, `findByCriteria`; delegates to `applyCriteria`, with a configurable `readField` | `src/infrastructure/repositories/in-memory-read-repository.ts:InMemoryReadRepository` |
 | `queryStringToCriteria` | The one parser of the format: reads a `Criteria` from a raw query string or `URLSearchParams`, converts values by the type of each field, checks the registry. Returns `{ criteria, issues }` and leaves out wrong parameters. Exported from `presentation`, not from `application` | `src/application/querying/query-string-to-criteria.ts:queryStringToCriteria` |
-| `parseCriteria` | `queryStringToCriteria` for a server: throws when there is any issue | `src/transport/querying/parse-criteria.ts:parseCriteria` |
+| `parseCriteria` | `queryStringToCriteria` for a server: requires `defaultPageSize` and `maxPageSize`, and throws when there is any issue | `src/transport/querying/parse-criteria.ts:parseCriteria` |
 | `toCriteria` | Builds a `Criteria` from GraphQL arguments (`IGraphQLCriteriaInput`, `IGraphQLFilterInput`, `IGraphQLSortInput`) and checks the registry, with the options of `parseCriteria` | `src/transport/graphql/criteria-input.ts:toCriteria` |
-| `toPagination` | Turns `IGraphQLPaginationInput` into `IPagination` or `null`; used by `toCriteria` | `src/transport/graphql/pagination-input.ts:toPagination` |
+| `toPagination` | Turns `IGraphQLPaginationInput` into `IPagination`, with the required `defaultPageSize` and `maxPageSize`; used by `toCriteria` | `src/transport/graphql/pagination-input.ts:toPagination` |
 | `criteriaToQueryString` | Writes a `Criteria` as a query string without the leading `?` | `src/presentation/querying/criteria-to-query-string.ts:criteriaToQueryString` |
 | `toPageViewModel` | Adds `totalPages`, `hasPrevious`, `hasNext` to a page that arrived as JSON | `src/presentation/querying/page-view-model.ts:toPageViewModel` |
 
@@ -135,7 +135,8 @@ repository),
 [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md) (pagination view model),
 [0021](../../decisions/0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) (GraphQL subpath),
 [0030](../../decisions/0030-graphql-criteria-need-a-field-registry.md) (required field registry in GraphQL),
-[0032](../../decisions/0032-a-filter-field-declares-its-type-in-the-registry.md) (type of a field in the registry)
+[0032](../../decisions/0032-a-filter-field-declares-its-type-in-the-registry.md) (type of a field in the registry),
+[0033](../../decisions/0033-the-server-must-set-its-page-size-limits.md) (required page size limits on the server)
 
 No `states.md`: a `Criteria`, a `Filter` and a `PaginatedResult` are frozen values with no lifecycle. The
 querying feature has no persisted data of its own, so its `data.md` documents the type model instead of an
