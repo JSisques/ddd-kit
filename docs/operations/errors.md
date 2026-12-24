@@ -105,7 +105,7 @@ All extend `ApplicationException`.
 
 | Class | CODE | Cause | Raised in | HTTP |
 |---|---|---|---|---|
-| `InvalidRequestException` | `INVALID_REQUEST` | a request is not valid; carries every `IRequestIssue` (`detail`, `pointer`, `parameter`) | `validation/validate-input.ts`, `querying/parse-criteria.ts`, `graphql/criteria-input.ts`, `graphql/pagination-input.ts` (under `src/transport/`) | 400 |
+| `InvalidRequestException` | `INVALID_REQUEST` | a request is not valid; carries every `IRequestIssue` (`detail`, `pointer`, `parameter`, `code`) | `validation/validate-input.ts`, `querying/parse-criteria.ts`, `graphql/criteria-input.ts`, `graphql/pagination-input.ts` (under `src/transport/`) | 400 |
 | `UnauthenticatedException` | `UNAUTHENTICATED` | no token, or a malformed, invalid or expired one; the reason stays in `cause` and is never sent | the application's `IAuthenticator`, or the code that reads the token | 401 |
 | `ForbiddenException` | `FORBIDDEN` | the user does not hold the permission; its message does not name it, and the reason stays in `cause` | the application, when `IAuthorizer.can` resolves false | 403 |
 | `IdempotencyKeyReusedException` | `IDEMPOTENCY_KEY_REUSED` | an `Idempotency-Key` already processed arrives with another payload | `idempotency/idempotent-dispatch.ts` (under `src/transport/`) | 422 |
@@ -121,7 +121,7 @@ A context's own unregistered code also answers 500 with its detail hidden and th
 
 ## Presentation (`@jsisques/ddd-kit/presentation`)
 
-`ProblemDetailsError` is the client-side error, not an exception with a `CODE`: it carries the server's `code`, plus `fieldErrors` and `formErrors` for forms. `toProblemDetailsError` builds it from a REST body and `toProblemDetailsErrorFromGraphQL` from a GraphQL one (`src/presentation/errors/`).
+`ProblemDetailsError` is the client-side error, not an exception with a `CODE`: it carries the server's `code`, plus `fieldErrors` and `formErrors` for forms, and `fieldIssues` and `formIssues` with the `code` of each problem ([which codes](../features/errors/README.md#codes-of-the-problems)). `toProblemDetailsError` builds it from a REST body and `toProblemDetailsErrorFromGraphQL` from a GraphQL one (`src/presentation/errors/`).
 
 ## Contract tests
 

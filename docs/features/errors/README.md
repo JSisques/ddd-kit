@@ -80,18 +80,18 @@ flowchart TB
 | `ApplicationException<TCode>` | Same shape for application failures (a missing handler, a forbidden use case) | `src/application/exceptions/application.exception.ts` |
 | `ErrorStatusRegistry` | Maps an exception `code` to an HTTP status (400-599). Starts with the kit's codes; a context adds or overrides | `src/transport/errors/error-status-registry.ts` |
 | Infrastructure exceptions | `ApplicationException` subclasses for bus wiring, unit of work, circuit breaker and timeout; see the [error catalog](../../operations/errors.md) | `src/infrastructure/buses/`, `persistence/`, `resilience/` |
-| `InvalidRequestException` | An `ApplicationException` carrying every problem of a request as `issues` (`detail`, `pointer`, `parameter`) | `src/transport/errors/invalid-request.exception.ts` |
+| `InvalidRequestException` | An `ApplicationException` carrying every problem of a request as `issues` (`detail`, `pointer`, `parameter`, `code`) | `src/transport/errors/invalid-request.exception.ts` |
 | `UnauthenticatedException` | An `ApplicationException` for a missing or rejected token, answered as 401. Its message is fixed; the reason stays in `cause` | `src/transport/auth/unauthenticated.exception.ts` |
 | `ForbiddenException` | An `ApplicationException` for a denied permission, answered as 403. Its message is fixed; the reason stays in `cause` | `src/transport/auth/forbidden.exception.ts` |
 | `IdempotencyKeyReusedException` | An `ApplicationException` for an `Idempotency-Key` sent again with another payload, answered as 422 ([messaging](../messaging/README.md)) | `src/transport/idempotency/idempotency-key-reused.exception.ts` |
-| `validateInput` | Runs any [Standard Schema](https://standardschema.dev/) v1 schema (sync or async); on issues, throws `InvalidRequestException` with a JSON Pointer per field | `src/transport/validation/validate-input.ts` |
+| `validateInput` | Runs any [Standard Schema](https://standardschema.dev/) v1 schema (sync or async); on issues, throws `InvalidRequestException` with a JSON Pointer per field and, when known, a `code` | `src/transport/validation/validate-input.ts` |
 | `toProblemDetails` | Builds the RFC 9457 body (`IProblemDetails`) from anything thrown | `src/transport/errors/problem-details.ts` |
 | `PROBLEM_JSON_MEDIA_TYPE` | `application/problem+json`, the media type to send | `src/transport/errors/problem-json-media-type.constants.ts` |
 | `toGraphQLError` | The GraphQL counterpart of `toProblemDetails` | `src/transport/graphql/graphql-error.ts` |
 | `toMcpErrorResult` | The MCP counterpart, used by `registerMcpTools`; internal, not exported by the subpath | `src/transport/mcp/mcp-error.ts`, `server-bridge.ts` |
 | `toProblemDetailsErrorFromGraphQL` | Reads a parsed GraphQL error body into the same `ProblemDetailsError` | `src/presentation/errors/graphql-response-error.ts` |
 | `toProblemDetailsError` | Reads a parsed error body into a `ProblemDetailsError`; anything without a string `code` becomes `UNKNOWN_ERROR` | `src/presentation/errors/problem-details-error.ts` |
-| `ProblemDetailsError` | An `Error` with `code`, `issues`, `fieldErrors` (per field, for forms) and `formErrors` | `src/presentation/errors/problem-details-error.ts` |
+| `ProblemDetailsError` | An `Error` with `code`, `issues`, `fieldErrors` (per field, for forms) and `formErrors`, plus `fieldIssues` and `formIssues` with the whole problems | `src/presentation/errors/problem-details-error.ts` |
 
 ## The static CODE pattern
 
@@ -132,6 +132,29 @@ export class InvalidUuidException extends DomainException<typeof InvalidUuidExce
 
 `validateInput(schema, input)` awaits `schema['~standard'].validate(input)` and returns the typed output (`StandardOutput<TSchema>`), or throws `InvalidRequestException` with one issue per schema issue: `pointer` is `#` when the issue has no path, otherwise `#/` plus each key RFC 6901-escaped (`~0`, `~1`) and percent-encoded, with a lone surrogate replaced by U+FFFD (`src/transport/validation/validate-input.ts:toRequestIssue`). The schema types are a copy of the [Standard Schema](https://standardschema.dev/) v1 spec, so the kit has no runtime dependency on a validator (`src/application/validation/standard-schema.ts`). Domain rules are still checked later by the value objects ([ADR-0007](../../decisions/0007-input-is-validated-through-standard-schema.md)).
 
+### Codes of the problems
+
+Each problem in `errors` can have a `code` that says which rule failed, so a client can translate it ([ADR-0029](../../decisions/0029-each-problem-of-an-invalid-request-has-a-code.md)). It is optional and always a string. It is not the `code` of the response, which stays `INVALID_REQUEST`. Which codes a client can expect depends on who found the problem:
+
+| Problem found by | `code` |
+|---|---|
+| `validateInput` with Zod | The one of the Zod issue, such as `invalid_type` or `too_small` |
+| `validateInput` with ArkType | The one of the ArkType error, such as `required` or `minLength` |
+| `validateInput` with Valibot | None, unless `codeOf: (issue) => issue.type` is given; then `min_length`, for example |
+| `validateInput` with `codeOf` | The string `codeOf` returns; none when it returns anything else |
+| `parseCriteria`, `toCriteria`, `toPagination` | None |
+| An `InvalidRequestException` the application throws | The one it gives |
+
+Without `codeOf` the codes belong to the schema library and can change with it. Map them to codes of your own when clients you do not control depend on them:
+
+```ts
+const codes: Record<string, string> = { too_small: 'TOO_SHORT', invalid_type: 'WRONG_TYPE' };
+
+await validateInput(schema, request.body, { codeOf: (issue) => codes[String(issue.code)] });
+```
+
+The values of the rule, such as a minimum length, are not sent: only `detail` has them.
+
 ## GraphQL and MCP
 
 All three edges take the status from an `ErrorStatusRegistry`, keep the exception message below 500, send `An unexpected error occurred.` from 500 on, and report anything that is not a kit exception as `INTERNAL_ERROR` with 500. The subpaths and their optional peers are described in [graphql](../graphql/README.md) and [mcp](../mcp/README.md).
@@ -152,9 +175,9 @@ On MCP, an unknown tool is not a tool result: the server answers the JSON-RPC er
 
 ## Client side
 
-`toProblemDetailsError(body, responseStatus)` reads the parsed JSON body: a body with a string `code` becomes a `ProblemDetailsError`; anything else becomes code `UNKNOWN_ERROR` with the response status. It groups the `errors` issues by field: `parameter` wins, else the pointer becomes a dotted path (`#/items/0/sku` -> `items.0.sku`, `#` -> empty, so the issue goes to `formErrors`) (`problem-details-error.ts:fieldOfPointer`). Malformed entries of `errors` are skipped. `fieldErrors` has no prototype, so any field name, `constructor` and `__proto__` included, is an ordinary key; it has no `Object` methods, so read it with `Object.keys`, `Object.entries` or `Object.hasOwn`.
+`toProblemDetailsError(body, responseStatus)` reads the parsed JSON body: a body with a string `code` becomes a `ProblemDetailsError`; anything else becomes code `UNKNOWN_ERROR` with the response status. It groups the `errors` issues by field: `parameter` wins, else the pointer becomes a dotted path (`#/items/0/sku` -> `items.0.sku`, `#` -> empty, so the issue goes to `formErrors`) (`problem-details-error.ts:fieldOfPointer`). Malformed entries of `errors` are skipped. `fieldErrors` has no prototype, so any field name, `constructor` and `__proto__` included, is an ordinary key; it has no `Object` methods, so read it with `Object.keys`, `Object.entries` or `Object.hasOwn`. `fieldIssues` and `formIssues` group the same problems in the same order, but keep each one whole, with its `code`; `fieldIssues` has no prototype either. A `code` that is not a string is ignored, and a problem without one still has its `detail` to show.
 
-`toProblemDetailsErrorFromGraphQL(body, responseStatus)` takes `code`, `status` and `detail` from the first error of the `errors` array, with `title` `Error` and `type` `about:blank`. Its `issues` are `extensions.errors` followed by the remaining GraphQL errors, whose response `path` becomes the field. Without a string `extensions.code` on the first error the result is `UNKNOWN_ERROR` (`graphql-response-error.ts`; contract test `tests/contracts/graphql-error.spec.ts`).
+`toProblemDetailsErrorFromGraphQL(body, responseStatus)` takes `code`, `status` and `detail` from the first error of the `errors` array, with `title` `Error` and `type` `about:blank`. Its `issues` are `extensions.errors` followed by the remaining GraphQL errors, whose response `path` becomes the field; those have no `code`. Without a string `extensions.code` on the first error the result is `UNKNOWN_ERROR` (`graphql-response-error.ts`; contract test `tests/contracts/graphql-error.spec.ts`).
 
 The contract test `tests/contracts/problem-details.spec.ts` round-trips a thrown exception through JSON and back, since `transport` and `presentation` cannot import each other.
 
@@ -166,7 +189,7 @@ The contract test `tests/contracts/problem-details.spec.ts` round-trips a thrown
 
 ## See also
 
-[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md)
+[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md), [0029](../../decisions/0029-each-problem-of-an-invalid-request-has-a-code.md)
 
 No `data.md` or `states.md`: exceptions are thrown and discarded, they are not persisted and have no lifecycle.
 

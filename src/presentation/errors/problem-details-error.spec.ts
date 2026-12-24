@@ -95,6 +95,30 @@ describe('toProblemDetailsError', () => {
     expect(error.formErrors).toEqual(['no target']);
   });
 
+  it('groups whole issues by field, so a client can read the code of each one', () => {
+    const tooBig = { pointer: '#/age', detail: 'must be below 150', code: 'too_big' };
+    const withoutCode = { pointer: '#/age', detail: 'must be an integer' };
+    const wholeBody = { pointer: '#', detail: 'must be an object', code: 'invalid_type' };
+    const error = toProblemDetailsError(
+      { status: 400, code: 'INVALID_REQUEST', errors: [tooBig, withoutCode, wholeBody] },
+      400,
+    );
+
+    expect(Object.entries(error.fieldIssues)).toStrictEqual([['age', [tooBig, withoutCode]]]);
+    expect(error.formIssues).toStrictEqual([wholeBody]);
+    expect(error.fieldErrors.age).toEqual(['must be below 150', 'must be an integer']);
+    expect(error.formErrors).toEqual(['must be an object']);
+  });
+
+  it('ignores the code of a problem when it is not a string', () => {
+    const error = toProblemDetailsError(
+      { status: 400, code: 'INVALID_REQUEST', errors: [{ pointer: '#/age', detail: 'bad', code: 42 }] },
+      400,
+    );
+
+    expect(error.issues).toStrictEqual([{ pointer: '#/age', detail: 'bad' }]);
+  });
+
   it('groups fields named like members of an object', () => {
     const error = toProblemDetailsError(
       {

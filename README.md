@@ -171,6 +171,12 @@ try {
 }
 ```
 
+Each problem of an invalid request can carry a `code`, so a frontend translates it instead of showing the text of the server. `validateInput` takes it from the `code` of the schema issue, as Zod and ArkType return it; for a library that names it otherwise, or to send codes of your own, pass `codeOf` ([ADR-0029](docs/decisions/0029-each-problem-of-an-invalid-request-has-a-code.md)):
+
+```ts
+await validateInput(valibotSchema, request.body, { codeOf: (issue) => issue.type });
+```
+
 The pieces fit together like this: build the context from the headers, authenticate the token, check the permission, and spread the principal over the context passed to the bus.
 
 ```ts
@@ -212,10 +218,17 @@ The frontend side, with no UI framework.
 
 | Area | Exports |
 | --- | --- |
-| Errors | `toProblemDetailsError`, `ProblemDetailsError` (`code`, `fieldErrors`, `formErrors`), `toProblemDetailsErrorFromGraphQL`, `UNKNOWN_ERROR_CODE` |
+| Errors | `toProblemDetailsError`, `ProblemDetailsError` (`code`, `fieldErrors`, `formErrors`, and `fieldIssues`, `formIssues` with the `code` of each problem), `toProblemDetailsErrorFromGraphQL`, `UNKNOWN_ERROR_CODE` |
 | Headers | `withClientHeaders`, which adds `x-correlation-id` and, when given, `Idempotency-Key` to the headers of a request ([ADR-0020](docs/decisions/0020-transport-and-presentation-edges.md)) |
 | Querying | `criteriaToQueryString` and its inverse `queryStringToCriteria`, which returns the valid `Criteria` and the issues of the wrong parameters; `toPageViewModel` (`totalPages`, `hasPrevious`, `hasNext`) |
 | State | `RequestState` (`idle`, `loading`, `success`, `error`), `REQUEST_STATE`, which builds each one |
+
+`fieldIssues` has the same fields as `fieldErrors`, with the whole problem instead of its text:
+
+```ts
+const error = toProblemDetailsError(await response.json(), response.status);
+const messages = error.fieldIssues.name?.map(({ code, detail }) => (code && translations[code]) ?? detail);
+```
 
 ## MCP
 

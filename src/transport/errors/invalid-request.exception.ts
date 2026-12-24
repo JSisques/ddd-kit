@@ -3,11 +3,13 @@ import { ApplicationException } from '../../application/exceptions/application.e
 /**
  * One problem with a request. `pointer` is a JSON Pointer into the body as a URI fragment (`#/items/0/sku`);
  * `parameter` names a query parameter. An issue about the whole body has the pointer `#`.
+ * `code` says which rule failed, so a client can translate the problem without reading `detail`.
  */
 export interface IRequestIssue {
   readonly detail: string;
   readonly pointer?: string;
   readonly parameter?: string;
+  readonly code?: string;
 }
 
 /** The request body or query string is not valid. Carries every problem found, not only the first. */

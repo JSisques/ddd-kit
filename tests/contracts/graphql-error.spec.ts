@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { toProblemDetailsErrorFromGraphQL } from '../../src/presentation/index.js';
 import { toCriteria, toGraphQLError } from '../../src/transport/graphql/index.js';
-import { ErrorStatusRegistry } from '../../src/transport/index.js';
+import { ErrorStatusRegistry, InvalidRequestException } from '../../src/transport/index.js';
 
 // The graphql subpath writes GraphQL errors and presentation reads them; they cannot import each
 // other, so this contract test keeps both sides in step, through JSON as over HTTP.
@@ -22,5 +22,14 @@ describe('GraphQL error contract', () => {
       'filters[0].operator': ['unknown operator "like"'],
       'pagination.pageSize': ['required with page'],
     });
+  });
+
+  it('reads back the code of each problem', () => {
+    const thrown = new InvalidRequestException([{ pointer: '#/age', detail: 'too big', code: 'too_big' }]);
+    const body: unknown = JSON.parse(JSON.stringify({ errors: [toGraphQLError(thrown, new ErrorStatusRegistry())] }));
+
+    expect(toProblemDetailsErrorFromGraphQL(body, 200).fieldIssues.age).toEqual([
+      { pointer: '#/age', detail: 'too big', code: 'too_big' },
+    ]);
   });
 });
