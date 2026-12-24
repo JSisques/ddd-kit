@@ -10,7 +10,7 @@ sources:
   - src/transport/graphql/pagination-input.ts
   - src/presentation/querying/**
   - src/infrastructure/repositories/in-memory-read-repository.ts
-verified: c821ecc
+verified: 2f6b8e1
 status: current
 ---
 
@@ -49,6 +49,7 @@ classDiagram
     }
     class FilterFieldRegistry {
         +has(field) boolean
+        +typeOf(field) FilterFieldType or undefined
         +assertAllowed(criteria) void
     }
     class InvalidFilterFieldException
@@ -98,7 +99,7 @@ change it. A `Date` is copied, but JavaScript cannot freeze it.
 | `Criteria.pagination` | `IPagination \| null` | `null` means "no pagination": everything on one page | — | `Criteria.paginate`, `parseCriteria`, `toCriteria` |
 | `IFilter.field` | `string` | Field of the read model; dotted paths such as `author.name` are read through the default `readDottedPath` | must be in the `FilterFieldRegistry` when it comes from the wire | caller, `parseCriteria` or `toCriteria` |
 | `IFilter.operator` | `FilterOperator` | How the value is compared | see **Operators** below | caller, `parseCriteria` or `toCriteria` |
-| `IFilter.value` | `FilterValue` | `string \| number \| boolean \| Date \| null \| readonly (string \| number)[]` | an array only with `in`; only `eq` and `neq` can use `null` | caller, `parseCriteria` or `toCriteria` (both convert text by `fieldTypes`) |
+| `IFilter.value` | `FilterValue` | `string \| number \| boolean \| Date \| null \| readonly (string \| number)[]` | an array only with `in`; only `eq` and `neq` can use `null` | caller, `parseCriteria` or `toCriteria` (both convert text by the type of the field) |
 | `ISort.field` | `string` | Field to sort on, dotted paths allowed | must be in the `FilterFieldRegistry` when it comes from the wire | caller, `parseCriteria` or `toCriteria` |
 | `ISort.direction` | `SortDirection` | `'asc'` or `'desc'` (`SORT_DIRECTION`) | only those two | caller, `parseCriteria` (`-` prefix means `desc`) or `toCriteria` |
 | `IPagination.page` | `number` | 1-based page number | positive integer; `1` when only `pageSize` is given | caller, `parseCriteria` or `toPagination` |
@@ -125,6 +126,32 @@ change it. A `Date` is copied, but JavaScript cannot freeze it.
 
 Two dates compare by their epoch milliseconds (`normalize`). A date never matches a number, not even the number of
 its own time.
+
+### Field declarations
+
+`FilterFieldRegistry` takes each field in one of three forms, which can be mixed
+([ADR-0032](../../decisions/0032-a-filter-field-declares-its-type-in-the-registry.md)):
+
+```ts
+new FilterFieldRegistry({
+  createdAt: 'date', // by type: every default operator of the type
+  authorId: { type: 'string', operators: ['eq', 'in'] }, // by type, with fewer operators
+  status: ['eq', 'in'], // only operators: the type comes from `fieldTypes`, or is `string`
+});
+```
+
+The default operators are `FILTER_OPERATORS_BY_TYPE` (`src/domain/querying/filter/filter-operators-by-type.constants.ts`):
+
+| Type | Default operators | Why not the rest |
+|---|---|---|
+| `string` | `eq`, `neq`, `in`, `contains` | The order of texts depends on the collation. `gt`, `gte`, `lt` and `lte` can still be listed in `operators` |
+| `number` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in` | `contains` only matches strings |
+| `boolean` | `eq`, `neq` | A boolean has no order, and `in` only takes strings and numbers |
+| `date` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte` | `in` only takes strings and numbers, and `contains` only matches strings |
+
+Listing an operator the type cannot use, or an unknown type, does not compile. Narrow a field when a default is
+wrong for its column, such as `contains` on a `uuid` or on a big column without an index. A map of fields declared
+apart needs `as const`, so TypeScript keeps `'date'` and does not widen it to `string`.
 
 ### Sort rules
 
@@ -165,8 +192,8 @@ The kit ships **no default page size and no default cap**: both are per context,
 
 ### Filter value types in the query string
 
-`FilterFieldType = 'string' | 'number' | 'boolean' | 'date'`, given per field through `fieldTypes`
-(`src/application/querying/query-string-to-criteria.ts`). Fields not listed stay strings. In a URL, the `+` of an offset
+The `FilterFieldType` of a field is the one it declares in the registry, else its entry in `fieldTypes`, else `string`
+(`src/application/querying/field-type-of.ts`). In a URL, the `+` of an offset
 must be encoded as `%2B`.
 
 | Type | Accepted text | Conversion |
@@ -193,9 +220,9 @@ must be encoded as `%2B`.
 | `field` | must be in the `FilterFieldRegistry` given as `fields`, and a filter's operator allowed on it; the issue is on `filters[0].field`, `filters[0].operator` or `sorts[0].field` |
 | `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize`, `maxPageSize` and "`page` needs a size" work as above, and an integer above `Number.MAX_SAFE_INTEGER` is an issue `too large` |
 
-`fieldTypes` works as in `parseCriteria`, and only on values that arrive as text. A field not listed stays what the
-application's GraphQL scalars produced, so a date sent as text needs either a date scalar or an entry in `fieldTypes`.
-As in the query string, `in` on a field listed as `boolean` or `date` is an issue, whatever the values are.
+The type of a field is found as in `parseCriteria`, and converts only values that arrive as text. A field without a type stays what the
+application's GraphQL scalars produced, so a date sent as text needs either a date scalar or the type `date`.
+As in the query string, `in` on a `boolean` or `date` field is an issue, whatever the values are.
 
 ## Money rules
 
@@ -209,7 +236,8 @@ Not applicable: nothing is persisted. `InMemoryReadRepository` keeps a `Map` tha
 ## See also
 
 [Overview](README.md) · [Flows](flows.md) · [Glossary](../../glossary.md) ·
-[ADR-0008](../../decisions/0008-criteria-in-the-query-string-uses-brackets.md)
+[ADR-0008](../../decisions/0008-criteria-in-the-query-string-uses-brackets.md) ·
+[ADR-0032](../../decisions/0032-a-filter-field-declares-its-type-in-the-registry.md)
 
 ## Open questions
 

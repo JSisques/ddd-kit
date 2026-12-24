@@ -7,7 +7,7 @@ sources:
   - src/infrastructure/**
   - src/transport/**
   - src/presentation/**
-verified: c821ecc
+verified: 2f6b8e1
 status: current
 ---
 
@@ -38,7 +38,7 @@ Terms as the kit uses them. Other documents link here instead of redefining them
 |---|---|---|---|
 | Criteria | Immutable description of a search: filters, sorts and pagination | Query (a message) | `src/domain/querying/criteria/criteria.ts:Criteria` |
 | Filter | One condition: field, operator (`FILTER_OPERATOR`) and value | Filter field registry | `src/domain/querying/filter/filter.ts` |
-| Filter field registry | Per-context whitelist of the fields a request can filter and sort by, and the operators each one allows | Filter | `src/domain/querying/filter-field-registry/filter-field-registry.ts:FilterFieldRegistry` |
+| Filter field registry | Per-context whitelist of the fields a request can filter and sort by. Each field is declared by its type, which gives its operators and how its text is converted, or only by its operators ([ADR-0032](decisions/0032-a-filter-field-declares-its-type-in-the-registry.md)) | Filter | `src/domain/querying/filter-field-registry/filter-field-registry.ts:FilterFieldRegistry` |
 | Sort | Field plus direction (`SORT_DIRECTION`) | — | `src/domain/querying/sort/sort.ts` |
 | Pagination | 1-based `page` and `pageSize` | Page view model | `src/domain/querying/pagination/pagination.ts` |
 | Paginated result | One page of items plus the total count | Page view model (frontend shape) | `src/domain/querying/paginated-result.ts:PaginatedResult` |

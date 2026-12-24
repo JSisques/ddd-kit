@@ -86,4 +86,34 @@ describe('queryStringToCriteria', () => {
 
     expect(criteria.pagination).toEqual({ page: 1, pageSize: 25 });
   });
+
+  describe('fields declared by their type', () => {
+    const typed = new FilterFieldRegistry({ updatedAt: 'date', total: 'number', paid: 'boolean', count: ['eq'] });
+
+    it('converts by the type of the registry, and by fieldTypes the fields declared only with operators', () => {
+      const query = 'filter[updatedAt][gt]=2026-01-02&filter[total][gt]=9&filter[paid][eq]=true&filter[count][eq]=3';
+
+      const { criteria, issues } = queryStringToCriteria(query, { fields: typed, fieldTypes: { count: 'number' } });
+
+      expect(issues).toEqual([]);
+      expect(criteria.filters.map(({ value }) => value)).toEqual([new Date('2026-01-02'), 9, true, 3]);
+    });
+
+    it('uses the type of the registry when fieldTypes gives another', () => {
+      const { criteria } = queryStringToCriteria('filter[total][gt]=9', { fields: typed, fieldTypes: { total: 'string' } });
+
+      expect(criteria.filters.map(({ value }) => value)).toEqual([9]);
+    });
+
+    it.each([
+      ['filter[updatedAt][gt]', 'yesterday', 'NOT_A_DATE'],
+      ['filter[total][gt]', 'x', 'NOT_A_NUMBER'],
+      ['filter[paid][eq]', 'yes', 'NOT_A_BOOLEAN'],
+    ])('reports %s=%s', (parameter, text, code) => {
+      const { criteria, issues } = queryStringToCriteria(`${parameter}=${text}`, { fields: typed });
+
+      expect(criteria.filters).toEqual([]);
+      expect(issues).toEqual([expect.objectContaining({ parameter, code })]);
+    });
+  });
 });

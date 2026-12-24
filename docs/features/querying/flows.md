@@ -12,7 +12,7 @@ sources:
   - src/presentation/querying/**
   - tests/contracts/criteria-query-string.spec.ts
   - tests/architecture/layers.spec.ts
-verified: c821ecc
+verified: 2f6b8e1
 status: current
 ---
 
@@ -41,9 +41,9 @@ sequenceDiagram
     FE->>W: Criteria (contains 'ana', sort -createdAt)
     W-->>FE: "filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20"
     FE->>API: GET /books with the query string
-    API->>P: parseCriteria(rawQuery, { fields, fieldTypes })
+    API->>P: parseCriteria(rawQuery, { fields })
     P->>P: URLSearchParams, group the filter[field][operator] keys
-    P->>P: convert each value by fieldTypes
+    P->>P: convert each value by the type of its field
     P->>R: assertAllowed(new Criteria({ filters: [filter] }))
     R-->>P: ok (else throws InvalidFilterFieldException)
     P-->>API: Criteria
@@ -90,12 +90,12 @@ Invalid input on this side raises a native `TypeError`, not a kit exception:
 
 ## Reading the frontend's own URL
 
-`queryStringToCriteria(query, { fields, fieldTypes })`, from `@jsisques/ddd-kit/presentation`, is the inverse of
+`queryStringToCriteria(query, { fields })`, from `@jsisques/ddd-kit/presentation`, is the inverse of
 `criteriaToQueryString`. It takes the options of `parseCriteria` and returns `{ criteria, issues }`. It does not throw
 for a wrong parameter, because an old or hand-edited link should still open the screen:
 
 ```ts
-const { criteria, issues } = queryStringToCriteria(location.search, { fields, fieldTypes, defaultPageSize: 20 });
+const { criteria, issues } = queryStringToCriteria(location.search, { fields, defaultPageSize: 20 });
 ```
 
 - A wrong filter is left out whole, also when only one value of an `in` list is wrong.
@@ -145,7 +145,7 @@ flowchart TB
     op -->|no| i2["issue: unknown operator"]
     op -->|yes| rep{"repeated key without in, or in on boolean or date?"}
     rep -->|yes| i3["issue"]
-    rep -->|no| type{"values convert by fieldTypes ?"}
+    rep -->|no| type{"values convert to the type of the field ?"}
     type -->|no| i4["issue: not a number, true or false, or a date"]
     type -->|yes| reg{"registry allows field and operator?"}
     reg -->|no| i5["issue: Invalid filter field"]

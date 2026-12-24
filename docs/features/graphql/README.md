@@ -7,9 +7,10 @@ sources:
   - tests/architecture/graphql.spec.ts
   - tests/contracts/graphql-error.spec.ts
   - src/application/querying/convert-filter-text.ts
+  - src/application/querying/field-type-of.ts
   - src/application/querying/registry-problem.ts
   - src/application/querying/criteria-issue-code.constants.ts
-verified: c821ecc
+verified: 2f6b8e1
 status: current
 ---
 

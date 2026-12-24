@@ -13,7 +13,7 @@ sources:
   - src/presentation/querying/**
   - tests/contracts/criteria-query-string.spec.ts
   - tests/architecture/layers.spec.ts
-verified: c821ecc
+verified: 2f6b8e1
 status: current
 ---
 
@@ -83,16 +83,17 @@ flowchart TB
 | `Criteria` | Immutable description of a query: `filters`, `sorts`, `pagination`; `addFilter`, `addSort`, `paginate` each return a new instance | `src/domain/querying/criteria/criteria.ts:Criteria` |
 | `IFilter` | One predicate: `field`, `operator`, `value`. A union of `IListFilter` (`in`, with a list) and `ISingleValueFilter` (the other operators, with one value) | `src/domain/querying/filter/filter.ts:IFilter` |
 | `FilterOperator` / `FILTER_OPERATOR` | The eight operators, runtime list and type from one source | `src/domain/querying/filter/filter-operator.constants.ts` |
+| `FilterFieldType` / `FILTER_OPERATORS_BY_TYPE` | The four types of a field and the default operators of each | `src/domain/querying/filter/filter-operators-by-type.constants.ts` |
 | `FilterValue` | What a filter can carry, `FilterSingleValue` or `FilterListValue`; deliberately no `any` or `unknown` | `src/domain/querying/filter/filter-value.ts:FilterValue` |
 | `ISort` / `SortDirection` | One sort key and its direction (`SORT_DIRECTION`) | `src/domain/querying/sort/sort.ts`, `src/domain/querying/sort/sort-direction.constants.ts` |
 | `IPagination` | `page` (1-based) and `pageSize` | `src/domain/querying/pagination/pagination.ts:IPagination` |
-| `FilterFieldRegistry` | Whitelist of filterable and sortable fields with the operators each accepts; `assertAllowed(criteria)` | `src/domain/querying/filter-field-registry/filter-field-registry.ts:FilterFieldRegistry` |
+| `FilterFieldRegistry` | Whitelist of filterable and sortable fields with the operators each accepts, declared by type or by operators ([data model](data.md#field-declarations)); `assertAllowed(criteria)`, `typeOf(field)` | `src/domain/querying/filter-field-registry/filter-field-registry.ts:FilterFieldRegistry` |
 | `InvalidFilterFieldException` | Code `INVALID_FILTER_FIELD`: unknown field or disallowed operator | `src/domain/querying/filter-field-registry/invalid-filter-field.exception.ts` |
 | `PaginatedResult<T>` | One page: `items`, `total`, `page`, `pageSize`, and the getter `totalPages` | `src/domain/querying/paginated-result.ts:PaginatedResult` |
 | `IReadRepository` | Read port: `findById`, `findByCriteria`; returns read models, never aggregates | `src/domain/repositories/read.repository.ts:IReadRepository` |
 | `applyCriteria` | Filters (AND), sorts in order, then paginates an array, as a database would | `src/infrastructure/querying/apply-criteria.ts:applyCriteria` |
 | `InMemoryReadRepository` | `put`, `remove`, `findById`, `findByCriteria`; delegates to `applyCriteria`, with a configurable `readField` | `src/infrastructure/repositories/in-memory-read-repository.ts:InMemoryReadRepository` |
-| `queryStringToCriteria` | The one parser of the format: reads a `Criteria` from a raw query string or `URLSearchParams`, converts values by `fieldTypes`, checks the registry. Returns `{ criteria, issues }` and leaves out wrong parameters. Exported from `presentation`, not from `application` | `src/application/querying/query-string-to-criteria.ts:queryStringToCriteria` |
+| `queryStringToCriteria` | The one parser of the format: reads a `Criteria` from a raw query string or `URLSearchParams`, converts values by the type of each field, checks the registry. Returns `{ criteria, issues }` and leaves out wrong parameters. Exported from `presentation`, not from `application` | `src/application/querying/query-string-to-criteria.ts:queryStringToCriteria` |
 | `parseCriteria` | `queryStringToCriteria` for a server: throws when there is any issue | `src/transport/querying/parse-criteria.ts:parseCriteria` |
 | `toCriteria` | Builds a `Criteria` from GraphQL arguments (`IGraphQLCriteriaInput`, `IGraphQLFilterInput`, `IGraphQLSortInput`) and checks the registry, with the options of `parseCriteria` | `src/transport/graphql/criteria-input.ts:toCriteria` |
 | `toPagination` | Turns `IGraphQLPaginationInput` into `IPagination` or `null`; used by `toCriteria` | `src/transport/graphql/pagination-input.ts:toPagination` |
@@ -133,7 +134,8 @@ repository),
 [0008](../../decisions/0008-criteria-in-the-query-string-uses-brackets.md) (bracket format),
 [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md) (pagination view model),
 [0021](../../decisions/0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) (GraphQL subpath),
-[0030](../../decisions/0030-graphql-criteria-need-a-field-registry.md) (required field registry in GraphQL)
+[0030](../../decisions/0030-graphql-criteria-need-a-field-registry.md) (required field registry in GraphQL),
+[0032](../../decisions/0032-a-filter-field-declares-its-type-in-the-registry.md) (type of a field in the registry)
 
 No `states.md`: a `Criteria`, a `Filter` and a `PaginatedResult` are frozen values with no lifecycle. The
 querying feature has no persisted data of its own, so its `data.md` documents the type model instead of an
