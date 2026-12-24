@@ -6,7 +6,10 @@ sources:
   - package.json
   - tests/architecture/graphql.spec.ts
   - tests/contracts/graphql-error.spec.ts
-verified: 0d96693
+  - src/application/querying/convert-filter-text.ts
+  - src/application/querying/registry-problem.ts
+  - src/application/querying/criteria-issue-code.constants.ts
+verified: c821ecc
 status: current
 ---
 
@@ -57,7 +60,7 @@ flowchart TB
 
 | Component | Responsibility | Code |
 |---|---|---|
-| `toCriteria` | Builds a `Criteria` from query arguments ([querying](../querying/README.md)) | `src/transport/graphql/criteria-input.ts:toCriteria` |
+| `toCriteria` | Builds a `Criteria` from query arguments, checked against a required `FilterFieldRegistry` ([querying](../querying/README.md)) | `src/transport/graphql/criteria-input.ts:toCriteria` |
 | `IGraphQLCriteriaInput` | Shape of those arguments, with `IGraphQLFilterInput` and `IGraphQLSortInput` | `src/transport/graphql/criteria-input.ts` |
 | `toPagination` | Turns pagination arguments into `IPagination` ([querying](../querying/README.md)) | `src/transport/graphql/pagination-input.ts:toPagination` |
 | `toGraphQLError` | Maps a thrown value to a `GraphQLError`; the caller must pass an `ErrorStatusRegistry` ([errors](../errors/README.md)) | `src/transport/graphql/graphql-error.ts:toGraphQLError` |
@@ -66,8 +69,9 @@ The TypeScript input interfaces do not define a GraphQL schema: the application 
 
 ## Depends on / used by
 
-- Uses: `graphql`, `Criteria` and its parts from `domain`, the kit's exception base classes, and
-  `ErrorStatusRegistry`, `InvalidRequestException` and the text conversion of `parseCriteria` from `transport`.
+- Uses: `graphql`, `Criteria` and its parts from `domain`, the kit's exception base classes,
+  `ErrorStatusRegistry` and `InvalidRequestException` from `transport`, and, from `application`, the text conversion
+  and the registry check that `parseCriteria` also uses and the [codes of the problems](../errors/README.md#codes-of-the-problems).
 - Used by: the application's GraphQL layer. On the client side, `presentation` reads the errors back without
   importing this subpath ([errors](../errors/README.md)); `tests/contracts/graphql-error.spec.ts` keeps the two
   sides in step.
@@ -76,4 +80,5 @@ The TypeScript input interfaces do not define a GraphQL schema: the application 
 
 [Querying](../querying/README.md) · [Errors](../errors/README.md) · [MCP](../mcp/README.md) · ADRs:
 [0020](../../decisions/0020-transport-and-presentation-edges.md) (edges),
-[0021](../../decisions/0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) (subpaths and optional peers)
+[0021](../../decisions/0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) (subpaths and optional peers),
+[0030](../../decisions/0030-graphql-criteria-need-a-field-registry.md) (required field registry)

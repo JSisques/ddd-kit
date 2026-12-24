@@ -24,7 +24,7 @@ sources:
   - src/transport/graphql/criteria-input.ts
   - src/transport/graphql/pagination-input.ts
   - src/presentation/errors/**
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 
@@ -75,7 +75,7 @@ All extend the abstract `DomainException`, which has no code of its own.
 | `InvalidUrlException` | `INVALID_URL` | empty, not `http://` or `https://`, or not a well-formed URL | `src/domain/value-objects/url/url.value-object.ts` | 400 |
 | `InvalidUuidException` | `INVALID_UUID` | not a well-formed UUID, wrong version, or a bad `version` option | `src/domain/value-objects/uuid/uuid.value-object.ts` | 400 |
 | `InvalidVectorException` | `INVALID_VECTOR` | not a non-empty array of finite numbers, wrong number of dimensions, vectors of different dimensions, or a zero vector where not allowed | `src/domain/value-objects/vector/vector.value-object.ts` | 400 |
-| `InvalidFilterFieldException` | `INVALID_FILTER_FIELD` | `FilterFieldRegistry` does not know the field, or the operator is not allowed on it. `parseCriteria` reports this as `INVALID_REQUEST` | `src/domain/querying/filter-field-registry/filter-field-registry.ts` | 400 |
+| `InvalidFilterFieldException` | `INVALID_FILTER_FIELD` | `FilterFieldRegistry` does not know the field, or the operator is not allowed on it. `parseCriteria` and `toCriteria` report this as `INVALID_REQUEST` | `src/domain/querying/filter-field-registry/filter-field-registry.ts` | 400 |
 | `VersionConflictException` | `VERSION_CONFLICT` | optimistic locking: the stored version is not the one the caller has; carries `storedVersion`, `attemptedVersion` | `src/infrastructure/repositories/in-memory-write-repository.ts`, `persistence/in-memory-event-store.ts` | 409 |
 
 ## Application (`@jsisques/ddd-kit/application`)

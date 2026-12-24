@@ -13,7 +13,7 @@ sources:
   - src/presentation/querying/**
   - tests/contracts/criteria-query-string.spec.ts
   - tests/architecture/layers.spec.ts
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 
@@ -72,6 +72,7 @@ flowchart TB
     rd -.-> imrr
     imrr --> ac
     resolver["GraphQL resolver"] --> tc --> tp
+    tc -->|"check fields"| ffr
     tc -->|Criteria| rd
     ac --> pr
     pr -->|JSON| pwm -->|IPageViewModel| ui
@@ -93,7 +94,7 @@ flowchart TB
 | `InMemoryReadRepository` | `put`, `remove`, `findById`, `findByCriteria`; delegates to `applyCriteria`, with a configurable `readField` | `src/infrastructure/repositories/in-memory-read-repository.ts:InMemoryReadRepository` |
 | `queryStringToCriteria` | The one parser of the format: reads a `Criteria` from a raw query string or `URLSearchParams`, converts values by `fieldTypes`, checks the registry. Returns `{ criteria, issues }` and leaves out wrong parameters. Exported from `presentation`, not from `application` | `src/application/querying/query-string-to-criteria.ts:queryStringToCriteria` |
 | `parseCriteria` | `queryStringToCriteria` for a server: throws when there is any issue | `src/transport/querying/parse-criteria.ts:parseCriteria` |
-| `toCriteria` | Builds a `Criteria` from GraphQL arguments (`IGraphQLCriteriaInput`, `IGraphQLFilterInput`, `IGraphQLSortInput`); does **not** check fields against a registry | `src/transport/graphql/criteria-input.ts:toCriteria` |
+| `toCriteria` | Builds a `Criteria` from GraphQL arguments (`IGraphQLCriteriaInput`, `IGraphQLFilterInput`, `IGraphQLSortInput`) and checks the registry, with the options of `parseCriteria` | `src/transport/graphql/criteria-input.ts:toCriteria` |
 | `toPagination` | Turns `IGraphQLPaginationInput` into `IPagination` or `null`; used by `toCriteria` | `src/transport/graphql/pagination-input.ts:toPagination` |
 | `criteriaToQueryString` | Writes a `Criteria` as a query string without the leading `?` | `src/presentation/querying/criteria-to-query-string.ts:criteriaToQueryString` |
 | `toPageViewModel` | Adds `totalPages`, `hasPrevious`, `hasNext` to a page that arrived as JSON | `src/presentation/querying/page-view-model.ts:toPageViewModel` |
@@ -107,7 +108,7 @@ step. `tests/architecture/layers.spec.ts` enforces that no adapter imports anoth
 
 | Failure | Thrown by | Exception |
 |---|---|---|
-| Unknown field or disallowed operator (filter or sort) | `FilterFieldRegistry.assertAllowed` | `InvalidFilterFieldException` (`INVALID_FILTER_FIELD`) |
+| Unknown field or disallowed operator (filter or sort), when the application calls the registry itself | `FilterFieldRegistry.assertAllowed` | `InvalidFilterFieldException` (`INVALID_FILTER_FIELD`) |
 | Bad query string or GraphQL argument | `parseCriteria`, `toCriteria`, `toPagination` | `InvalidRequestException` (`INVALID_REQUEST`), one issue per problem |
 | Bad query string in the browser | nothing is thrown | `queryStringToCriteria` returns one issue per problem next to the valid part |
 | A page or a page size that is not a positive integer, in a criteria built in code | `new Criteria`, `Criteria.paginate` | native `RangeError` |
@@ -131,7 +132,8 @@ step. `tests/architecture/layers.spec.ts` enforces that no adapter imports anoth
 repository),
 [0008](../../decisions/0008-criteria-in-the-query-string-uses-brackets.md) (bracket format),
 [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md) (pagination view model),
-[0021](../../decisions/0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) (GraphQL subpath)
+[0021](../../decisions/0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) (GraphQL subpath),
+[0030](../../decisions/0030-graphql-criteria-need-a-field-registry.md) (required field registry in GraphQL)
 
 No `states.md`: a `Criteria`, a `Filter` and a `PaginatedResult` are frozen values with no lifecycle. The
 querying feature has no persisted data of its own, so its `data.md` documents the type model instead of an
@@ -141,5 +143,3 @@ entity/relationship diagram.
 
 - Where does a real `IReadRepository` come from (SQL, a document store, a projection) and who owns the
   `FieldReader` mapping it uses? `TBD (owner: Javier Plaza Sisqués)`
-- Should `toCriteria` check fields against a `FilterFieldRegistry`, as `parseCriteria` does? Today a resolver
-  that forgets `assertAllowed` accepts any field. `TBD (owner: Javier Plaza Sisqués)`

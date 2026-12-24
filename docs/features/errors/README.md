@@ -13,7 +13,7 @@ sources:
   - src/transport/mcp/mcp-error.ts
   - src/transport/mcp/server-bridge.ts
   - src/presentation/errors/**
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 
@@ -163,8 +163,8 @@ The kit owns the codes of a wrong filter, sort or page. They are in `CRITERIA_IS
 | `MALFORMED_FILTER` | A filter key that is not `filter[<field>][<operator>]` | Query string |
 | `UNKNOWN_OPERATOR` | An operator the kit does not have | Both |
 | `UNKNOWN_SORT_DIRECTION` | A sort direction other than `asc` and `desc` | GraphQL |
-| `UNKNOWN_FIELD` | A field the `FilterFieldRegistry` does not have, in a filter or in `sort` | Query string |
-| `OPERATOR_NOT_ALLOWED` | An operator the registry does not allow on the field | Query string |
+| `UNKNOWN_FIELD` | A field the `FilterFieldRegistry` does not have, in a filter or in a sort | Both |
+| `OPERATOR_NOT_ALLOWED` | An operator the registry does not allow on the field | Both |
 | `REPEATED_PARAMETER` | `sort`, or a filter other than `in`, given more than once | Query string |
 | `EMPTY_SORT_FIELD` | An empty field in `sort` | Query string |
 | `IN_NOT_ALLOWED` | `in` on a date or boolean field | Both |
@@ -232,4 +232,3 @@ No `data.md` or `states.md`: exceptions are thrown and discarded, they are not p
 ## Open questions
 
 - Should a context publish a `type` URI per code through `typeFor`, and if so under what convention? `TBD (owner: Javier Plaza Sisqués)`
-- None of the error mappings logs. Who records the hidden detail of a 500, and should that use the `ILogger` port ([observability](../observability/README.md))? `TBD (owner: Javier Plaza Sisqués)`

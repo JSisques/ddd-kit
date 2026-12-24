@@ -12,7 +12,7 @@ sources:
   - src/presentation/querying/**
   - tests/contracts/criteria-query-string.spec.ts
   - tests/architecture/layers.spec.ts
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 
@@ -180,14 +180,14 @@ sequenceDiagram
     participant R as FilterFieldRegistry
     participant RR as IReadRepository
     Res->>TC: filters, sorts, pagination
+    TC->>R: check each filter and sort
+    R-->>TC: allowed or not
     TC->>TP: pagination
     TP-->>TC: IPagination, null or InvalidRequestException
     alt any wrong argument
         TC-->>Res: throws InvalidRequestException
     else all arguments valid
-        TC-->>Res: Criteria, fields unchecked
-        Res->>R: assertAllowed(criteria)
-        R-->>Res: ok, or throws InvalidFilterFieldException
+        TC-->>Res: Criteria
         Res->>RR: findByCriteria(criteria)
     end
 ```

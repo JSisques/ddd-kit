@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
+import { FilterFieldRegistry } from '../../domain/querying/filter-field-registry/filter-field-registry.js';
+import { FILTER_OPERATOR } from '../../domain/querying/filter/filter-operator.constants.js';
 import { InvalidRequestException } from '../errors/invalid-request.exception.js';
-import { toCriteria, type IGraphQLCriteriaInput } from './criteria-input.js';
+import { toCriteria as build, type GraphQLCriteriaOptions, type IGraphQLCriteriaInput } from './criteria-input.js';
+
+const allowed = ['status', 'age', 'tag', 'createdAt', 'name', 'total', 'paid', 'note'];
+const fields = new FilterFieldRegistry(Object.fromEntries(allowed.map((field) => [field, FILTER_OPERATOR])));
+
+/** `toCriteria` with every field above allowed, for the tests that are not about the registry. */
+const toCriteria = (input: IGraphQLCriteriaInput, options: Partial<GraphQLCriteriaOptions> = {}) =>
+  build(input, { fields, ...options });
 
 describe('toCriteria', () => {
   it('builds an empty Criteria from empty arguments', () => {
@@ -177,6 +186,40 @@ describe('toCriteria', () => {
     expect(caught).toBeInstanceOf(InvalidRequestException);
     expect((caught as InvalidRequestException).issues).toEqual([
       { parameter: 'pagination.pageSize', detail: 'must be at most 100', code: 'PAGE_SIZE_ABOVE_LIMIT' },
+    ]);
+  });
+
+  it('rejects the fields and operators the registry does not allow, in one exception', () => {
+    let caught: unknown;
+    try {
+      build(
+        {
+          filters: [
+            { field: 'status', operator: 'eq', value: 'active' },
+            { field: 'passwordHash', operator: 'eq', value: 'x' },
+            { field: 'status', operator: 'contains', value: 'act' },
+          ],
+          sorts: [
+            { field: 'status', direction: 'asc' },
+            { field: 'passwordHash', direction: 'desc' },
+          ],
+          pagination: { page: 0, pageSize: 2 },
+        },
+        { fields: new FilterFieldRegistry({ status: ['eq'] }) },
+      );
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(InvalidRequestException);
+    expect((caught as InvalidRequestException).issues).toEqual([
+      { parameter: 'filters[1].field', detail: 'Invalid filter field: unknown field "passwordHash"', code: 'UNKNOWN_FIELD' },
+      {
+        parameter: 'filters[2].operator',
+        detail: 'Invalid filter field: operator "contains" is not allowed on "status"',
+        code: 'OPERATOR_NOT_ALLOWED',
+      },
+      { parameter: 'sorts[1].field', detail: 'Invalid filter field: unknown field "passwordHash"', code: 'UNKNOWN_FIELD' },
+      { parameter: 'pagination.page', detail: '"0" is not a positive integer', code: 'NOT_A_POSITIVE_INTEGER' },
     ]);
   });
 

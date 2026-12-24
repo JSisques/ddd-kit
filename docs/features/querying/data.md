@@ -10,7 +10,7 @@ sources:
   - src/transport/graphql/pagination-input.ts
   - src/presentation/querying/**
   - src/infrastructure/repositories/in-memory-read-repository.ts
-verified: 0d96693
+verified: c821ecc
 status: current
 ---
 
@@ -180,7 +180,7 @@ must be encoded as `%2B`.
 ### GraphQL arguments
 
 `toCriteria(input, options)` (`src/transport/graphql/criteria-input.ts`) takes `filters`, `sorts` and
-`pagination`, each optional, and as options (`GraphQLCriteriaOptions`) `fieldTypes`, `defaultPageSize` and
+`pagination`, each optional, and as options (`GraphQLCriteriaOptions`, the same as `parseCriteria`) the required `fields`, `fieldTypes`, `defaultPageSize` and
 `maxPageSize`; an explicit `null` counts as not given. It reports every problem in one
 `InvalidRequestException`, with parameters such as `filters[0].value` or `pagination.pageSize`.
 
@@ -190,7 +190,7 @@ must be encoded as `%2B`.
 | `filters[].operator` | one of `FILTER_OPERATOR` |
 | `filters[].value` | required, and an explicit `null` is a value; `in` needs a list of strings and numbers; other operators take a string, number, boolean, `Date` or `null`. A number that is not finite and an invalid `Date` are rejected |
 | `sorts[].direction` | `asc` or `desc` |
-| `field` | not checked: call `FilterFieldRegistry.assertAllowed` on the result |
+| `field` | must be in the `FilterFieldRegistry` given as `fields`, and a filter's operator allowed on it; the issue is on `filters[0].field`, `filters[0].operator` or `sorts[0].field` |
 | `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize`, `maxPageSize` and "`page` needs a size" work as above, and an integer above `Number.MAX_SAFE_INTEGER` is an issue `too large` |
 
 `fieldTypes` works as in `parseCriteria`, and only on values that arrive as text. A field not listed stays what the

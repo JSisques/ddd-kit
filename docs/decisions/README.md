@@ -33,3 +33,4 @@ Each file records one decision: what was decided, why, and what it costs.
 | [0027](0027-a-url-value-object-holds-a-valid-http-url.md) | A URL value object holds a valid http or https URL | Accepted |
 | [0028](0028-the-logger-port-has-a-debug-level.md) | The logger port has a debug level | Accepted |
 | [0029](0029-each-problem-of-an-invalid-request-has-a-code.md) | Each problem of an invalid request can carry a code | Accepted |
+| [0030](0030-graphql-criteria-need-a-field-registry.md) | The GraphQL criteria input needs a field registry | Accepted |

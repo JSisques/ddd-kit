@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { FilterFieldRegistry } from '../../src/domain/index.js';
 import { CRITERIA_ISSUE_CODE, toProblemDetailsErrorFromGraphQL } from '../../src/presentation/index.js';
 import { toCriteria, toGraphQLError } from '../../src/transport/graphql/index.js';
 import { ErrorStatusRegistry, InvalidRequestException } from '../../src/transport/index.js';
@@ -10,7 +11,10 @@ describe('GraphQL error contract', () => {
   it('reads back which arguments of a request are not valid', () => {
     let caught: unknown;
     try {
-      toCriteria({ filters: [{ field: 'age', operator: 'like', value: 18 }], pagination: { page: 2 } });
+      toCriteria(
+        { filters: [{ field: 'age', operator: 'like', value: 18 }], pagination: { page: 2 } },
+        { fields: new FilterFieldRegistry({ age: ['eq'] }) },
+      );
     } catch (error) {
       caught = error;
     }

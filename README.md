@@ -167,6 +167,7 @@ try {
   // ...
 } catch (error) {
   const problem = toProblemDetails(error, { registry: statuses, instance: request.path });
+  if (problem.status >= 500) logger.log('error', 'request failed', { error }); // the client does not see the cause
   reply.status(problem.status).type(PROBLEM_JSON_MEDIA_TYPE).send(problem);
 }
 ```
@@ -283,26 +284,24 @@ The kit does not verify the token: the SDK's auth layer (or your app) has to do 
 
 `toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`. A date sent as text matches no `Date`, so without a date scalar list the field in `fieldTypes`, the option of `parseCriteria`: `{ fieldTypes: { createdAt: 'date' } }`.
 
-`toCriteria` and `toPagination` take the page size options of `parseCriteria` as a second argument: `defaultPageSize` paginates every query, and `maxPageSize` rejects a larger `pageSize`. Both are optional, and without `maxPageSize` the page size has no limit.
+`toCriteria` takes the options of `parseCriteria` as a second argument. `fields` is required: it is the `FilterFieldRegistry` that says which fields and operators the query may use, and any other is one more issue ([ADR-0030](docs/decisions/0030-graphql-criteria-need-a-field-registry.md)). `toPagination` takes only the page size options: `defaultPageSize` paginates every query, and `maxPageSize` rejects a larger `pageSize`. Both are optional, and without `maxPageSize` the page size has no limit.
 
-`toCriteria` does not check which fields are allowed: that stays the caller's `FilterFieldRegistry` rule, run on the result. `graphql` is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
+`graphql` is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
 
 ```ts
 import { FilterFieldRegistry } from '@jsisques/ddd-kit';
 import { toCriteria, toGraphQLError } from '@jsisques/ddd-kit/graphql';
 import { ErrorStatusRegistry } from '@jsisques/ddd-kit/transport';
 
+const fields = new FilterFieldRegistry({ status: ['eq', 'in'], createdAt: ['eq'] });
 const criteria = toCriteria(
   {
     filters: [{ field: 'status', operator: 'eq', value: 'active' }],
     sorts: [{ field: 'createdAt', direction: 'desc' }],
     pagination: { page: 1, pageSize: 20 },
   },
-  { defaultPageSize: 20, maxPageSize: 100 },
-);
-
-const fields = new FilterFieldRegistry({ status: ['eq', 'in'], createdAt: ['eq'] });
-fields.assertAllowed(criteria); // throws InvalidFilterFieldException on an unknown field or operator
+  { fields, defaultPageSize: 20, maxPageSize: 100 },
+); // throws InvalidRequestException on an unknown field or operator
 
 // toGraphQLError takes the error a resolver caught or the one a hook such as formatError receives.
 const registry = new ErrorStatusRegistry();
