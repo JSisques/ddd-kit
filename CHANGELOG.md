@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0](https://github.com/JSisques/ddd-kit/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### Features
+
+* **domain:** declare a filter field by its type ([#463](https://github.com/JSisques/ddd-kit/issues/463)) ([a171d69](https://github.com/JSisques/ddd-kit/commit/a171d69a112e8dfc951ed922bcf39d4edcf38bae))
+* **transport:** export toCriteria for any structured input ([#468](https://github.com/JSisques/ddd-kit/issues/468)) ([ac090e9](https://github.com/JSisques/ddd-kit/commit/ac090e956858305db99d471d803b6ce23ccb2168))
+* **transport:** require the page size limits on the server ([#467](https://github.com/JSisques/ddd-kit/issues/467)) ([e6acdea](https://github.com/JSisques/ddd-kit/commit/e6acdea4404373d91de44800c9f4d58b2ca2cc52))
+
 ## [0.6.0](https://github.com/JSisques/ddd-kit/compare/v0.5.0...v0.6.0) (2026-12-24)
 
 
