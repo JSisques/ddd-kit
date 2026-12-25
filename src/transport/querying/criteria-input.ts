@@ -1,4 +1,4 @@
-import { convertFilterText, type CriteriaProblem } from '../../application/querying/convert-filter-text.js';
+import { convertFilterText, isYearInRange, type CriteriaProblem } from '../../application/querying/convert-filter-text.js';
 import { CRITERIA_ISSUE_CODE } from '../../application/querying/criteria-issue-code.constants.js';
 import { fieldTypeOf } from '../../application/querying/field-type-of.js';
 import { filterRegistryProblem, sortRegistryProblem } from '../../application/querying/registry-problem.js';
@@ -64,6 +64,9 @@ const convertItem = (value: unknown, type: FilterFieldType): { value: unknown } 
   }
   if (value instanceof Date && Number.isNaN(value.getTime())) {
     return { issue: { detail: 'not a valid date', code: CRITERIA_ISSUE_CODE.NOT_A_DATE } };
+  }
+  if (value instanceof Date && !isYearInRange(value)) {
+    return { issue: { detail: 'not between the years 0001 and 9999', code: CRITERIA_ISSUE_CODE.NOT_A_DATE } };
   }
   return { value };
 };

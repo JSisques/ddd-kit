@@ -39,7 +39,7 @@ describe('Criteria query string contract', () => {
     expect(queryStringToCriteria(query, options)).toEqual({ criteria, issues: [] });
   });
 
-  const fields = new FilterFieldRegistry({ '': ['eq'], 'a]': ['eq'], 'a,b': ['eq'], '-a': ['eq'], status: ['neq'], n: ['eq'] });
+  const fields = new FilterFieldRegistry({ '': ['eq'], 'a]': ['eq'], 'a,b': ['eq'], '-a': ['eq'], status: ['neq'], n: ['eq'], d: 'date', s: 'string' });
   const parse = (query: string) => parseCriteria(query, { ...limits, fields, fieldTypes: { n: 'number' } });
 
   it.each([
@@ -54,6 +54,17 @@ describe('Criteria query string contract', () => {
     ['a filter field with ]', new Criteria().addFilter({ field: 'a]', operator: 'eq', value: 'x' }), 'filter[a%5D][eq]=x'],
     ['NaN', new Criteria().addFilter({ field: 'n', operator: 'eq', value: Number.NaN }), 'filter[n][eq]=NaN'],
     ['Infinity', new Criteria().addFilter({ field: 'n', operator: 'in', value: [1, Infinity] }), 'filter[n][eq]=Infinity'],
+    ['a NUL character', new Criteria().addFilter({ field: 's', operator: 'in', value: ['a', '\0'] }), 'filter[s][in]=%00'],
+    [
+      'a date before the year 0001',
+      new Criteria().addFilter({ field: 'd', operator: 'eq', value: new Date('0000-12-31') }),
+      'filter[d][eq]=0000-12-31T00:00:00.000Z',
+    ],
+    [
+      'a date after the year 9999',
+      new Criteria().addFilter({ field: 'd', operator: 'eq', value: new Date('+010000-01-01') }),
+      'filter[d][eq]=%2B010000-01-01T00:00:00.000Z',
+    ],
     ['an empty sort field', new Criteria().addSort({ field: '', direction: 'asc' }), 'sort='],
     ['an empty descending sort field', new Criteria().addSort({ field: '', direction: 'desc' }), 'sort=-'],
   ])('refuses to write %s, which the server always rejects', (_case, criteria, query) => {
@@ -111,6 +122,8 @@ describe('Criteria query string contract', () => {
     ['filter[n][eq]=NaN', { filters: [{ field: 'n', operator: 'eq', value: Number.NaN }] }, 'NOT_A_NUMBER'],
     ['filter[b][eq]=x', { filters: [{ field: 'b', operator: 'eq', value: 'x' }] }, 'NOT_A_BOOLEAN'],
     ['filter[d][eq]=x', { filters: [{ field: 'd', operator: 'eq', value: 'x' }] }, 'NOT_A_DATE'],
+    ['filter[d][eq]=0000-01-01', { filters: [{ field: 'd', operator: 'eq', value: '0000-01-01' }] }, 'NOT_A_DATE'],
+    ['filter[s][eq]=%00', { filters: [{ field: 's', operator: 'eq', value: '\0' }] }, 'NUL_NOT_ALLOWED'],
     ['filter[d][in]=x', { filters: [{ field: 'd', operator: 'in', value: ['x'] }] }, 'IN_NOT_ALLOWED'],
     ['filter[x][eq]=1', { filters: [{ field: 'x', operator: 'eq', value: '1' }] }, 'UNKNOWN_FIELD'],
     ['filter[n][gt]=1', { filters: [{ field: 'n', operator: 'gt', value: '1' }] }, 'OPERATOR_NOT_ALLOWED'],
@@ -121,7 +134,7 @@ describe('Criteria query string contract', () => {
   ])('gives %s the code its GraphQL arguments get', (query, input, code) => {
     const options: IParseCriteriaOptions = {
       ...limits,
-      fields: new FilterFieldRegistry({ n: ['eq'], b: ['eq'], d: ['eq', 'in'] }),
+      fields: new FilterFieldRegistry({ n: ['eq'], b: ['eq'], d: ['eq', 'in'], s: ['eq'] }),
       fieldTypes: { n: 'number', b: 'boolean', d: 'date' },
     };
 

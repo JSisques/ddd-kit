@@ -170,7 +170,8 @@ The kit owns the codes of a wrong filter, sort or page. They are in `CRITERIA_IS
 | `IN_NOT_ALLOWED` | `in` on a date or boolean field | Both |
 | `NOT_A_NUMBER` | A filter value that is not a finite number | Both |
 | `NOT_A_BOOLEAN` | A filter value that is not `true` or `false` | Both |
-| `NOT_A_DATE` | A filter value that is not a valid date | Both |
+| `NOT_A_DATE` | A filter value that is not a valid date, or is outside the years 0001 to 9999 | Both |
+| `NUL_NOT_ALLOWED` | A filter text with a NUL character | Both |
 | `MUST_NOT_BE_NULL` | A `null` filter or sort in the list | Structured arguments |
 | `VALUE_REQUIRED` | A filter without a value | Structured arguments |
 | `LIST_REQUIRED` | `in` with a single value | Structured arguments |

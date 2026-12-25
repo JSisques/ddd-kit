@@ -98,4 +98,13 @@ describe('criteriaToQueryString', () => {
 
     expect(criteriaToQueryString(criteria)).toBe('filter[total][gte]=1&filter[total][lte]=2');
   });
+
+  it.each([
+    ['a\0', 'a NUL character cannot be written in a query string'],
+    [new Date('0000-12-31'), 'a date outside the years 0001 to 9999 cannot be written in a query string'],
+  ])('says why it cannot write %j', (value, reason) => {
+    const criteria = new Criteria().addFilter({ field: 'x', operator: 'eq', value });
+
+    expect(() => criteriaToQueryString(criteria)).toThrow(new TypeError(`Filter on "x": ${reason}`));
+  });
 });

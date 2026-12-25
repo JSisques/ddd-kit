@@ -201,10 +201,10 @@ must be encoded as `%2B`.
 
 | Type | Accepted text | Conversion |
 |---|---|---|
-| `string` | anything | as it is |
+| `string` | anything without a NUL character | as it is; a NUL character is an issue `must not have a NUL character`, because PostgreSQL does not store it |
 | `number` | a finite decimal number, exponent notation included (`-10.5`, `1e+21`) | `Number`; anything else, such as `0x10`, `+5`, `.5` or `Infinity`, is an issue `"<text>" is not a number` |
 | `boolean` | exactly `true` or `false` | `true`/`false`; anything else is an issue |
-| `date` | ISO 8601: `YYYY-MM-DD` (UTC), or a date and time with `Z` or `±HH:MM`, seconds and fraction optional; the day must exist. Six-digit signed years, as `toISOString` writes them, are accepted | `Date`; otherwise an issue `"<text>" is not a date` |
+| `date` | ISO 8601: `YYYY-MM-DD` (UTC), or a date and time with `Z` or `±HH:MM`, seconds and fraction optional; the day must exist, and the date must be, in UTC, in the years 0001 to 9999. A six-digit signed year in that range, such as `+002026`, is accepted | `Date`; otherwise an issue `"<text>" is not a date`, or `"<text>" is not between the years 0001 and 9999` |
 | `in` on a field | only `string` and `number` fields | `boolean` and `date` fields give the issue `in only accepts string or number fields` |
 
 ### Structured arguments
@@ -218,7 +218,7 @@ must be encoded as `%2B`.
 |---|---|
 | list item | must not be `null` |
 | `filters[].operator` | one of `FILTER_OPERATOR` |
-| `filters[].value` | required, and an explicit `null` is a value; `in` needs a list of strings and numbers; other operators take a string, number, boolean, `Date` or `null`. A number that is not finite and an invalid `Date` are rejected |
+| `filters[].value` | required, and an explicit `null` is a value; `in` needs a list of strings and numbers; other operators take a string, number, boolean, `Date` or `null`. A number that is not finite, an invalid `Date`, a `Date` outside the years 0001 to 9999 and a text with a NUL character are rejected, also inside the list of `in` |
 | `sorts[].direction` | `asc` or `desc` |
 | `field` | must be in the `FilterFieldRegistry` given as `fields`, and a filter's operator allowed on it; the issue is on `filters[0].field`, `filters[0].operator` or `sorts[0].field` |
 | `pagination` | `toPagination`: `page` and `pageSize` must be positive integers; `defaultPageSize` and `maxPageSize` work as above, and an integer above `Number.MAX_SAFE_INTEGER` is an issue `too large` |

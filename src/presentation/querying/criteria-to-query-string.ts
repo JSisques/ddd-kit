@@ -1,3 +1,4 @@
+import { hasNul, isYearInRange } from '../../application/querying/convert-filter-text.js';
 import type { Criteria } from '../../domain/querying/criteria/criteria.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
@@ -24,6 +25,12 @@ const writeValue = (field: string, value: string | number | boolean | Date): str
   if (value instanceof Date && Number.isNaN(value.getTime())) {
     throw new TypeError(`Filter on "${field}": an invalid date cannot be written in a query string`);
   }
+  if (value instanceof Date && !isYearInRange(value)) {
+    throw new TypeError(`Filter on "${field}": a date outside the years 0001 to 9999 cannot be written in a query string`);
+  }
+  if (typeof value === 'string' && hasNul(value)) {
+    throw new TypeError(`Filter on "${field}": a NUL character cannot be written in a query string`);
+  }
   return encode(value instanceof Date ? value.toISOString() : String(value));
 };
 
@@ -48,7 +55,8 @@ const writeSort = ({ field, direction }: ISort): string => {
  * `filter[<field>][<operator>]=<value>` (repeated for each value of `in`), `sort=-createdAt,name`,
  * `page` and `pageSize`. Dates are written as ISO 8601. Throws `TypeError` for a criteria the format
  * cannot express: a null value, an empty `in` list, a field filtered twice with the same operator, a
- * non-finite number, an invalid date or a field name the server cannot read back.
+ * non-finite number, an invalid date or one outside the years 0001 to 9999, a text with a NUL character,
+ * or a field name the server cannot read back.
  */
 export function criteriaToQueryString(criteria: Criteria): string {
   const keys = new Set<string>();
