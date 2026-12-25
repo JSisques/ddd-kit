@@ -181,8 +181,9 @@ describe('parseCriteria', () => {
       ['2026-01-02T03:04:05.123456Z', '2026-01-02T03:04:05.123Z'],
       ['2026-01-02T00:30:00+02:00', '2026-01-01T22:30:00.000Z'],
       ['2026-01-02T23:00-05:30', '2026-01-03T04:30:00.000Z'],
-      ['+010000-01-01T00:00:00.000Z', '+010000-01-01T00:00:00.000Z'],
-      ['-000001-12-31T23:59:59.999Z', '-000001-12-31T23:59:59.999Z'],
+      ['0001-01-01', '0001-01-01T00:00:00.000Z'],
+      ['9999-12-31', '9999-12-31T00:00:00.000Z'],
+      ['9999-12-31T23:59:59.999Z', '9999-12-31T23:59:59.999Z'],
     ])('reads %s', (text, iso) => {
       expect(parse(text).filters[0]?.value).toEqual(new Date(iso));
     });
@@ -211,6 +212,37 @@ describe('parseCriteria', () => {
       '',
     ])('rejects "%s"', (text) => {
       expect(() => parse(text)).toThrow(InvalidRequestException);
+    });
+
+    it.each([
+      '0000-01-01',
+      '0000-12-31T23:59:59.999Z',
+      '-000001-01-01',
+      '+010000-01-01',
+      '+275760-01-01',
+      // The offset takes them out of the range in UTC, which is what the `Date` holds.
+      '0001-01-01T00:00+01:00',
+      '9999-12-31T23:59-01:00',
+    ])('rejects %s, outside the years 0001 to 9999', (text) => {
+      expect(issuesOf(`filter[at][eq]=${encodeURIComponent(text)}`, options)).toEqual([
+        { parameter: 'filter[at][eq]', detail: `"${text}" is not between the years 0001 and 9999`, code: 'NOT_A_DATE' },
+      ]);
+    });
+  });
+
+  describe('string filters', () => {
+    it.each([
+      ['filter[name][eq]=%00', 'filter[name][eq]'],
+      ['filter[name][contains]=a%00b', 'filter[name][contains]'],
+      ['filter[status][in]=open&filter[status][in]=a%00', 'filter[status][in]'],
+    ])('rejects the NUL character of %s', (query, parameter) => {
+      expect(issuesOf(query)).toEqual([
+        { parameter, detail: 'must not have a NUL character', code: 'NUL_NOT_ALLOWED' },
+      ]);
+    });
+
+    it.each(['', '\u0001\n\t', '\\0', '%00', 'ñ 😀'])('keeps the text %j', (text) => {
+      expect(parseCriteria(`filter[name][eq]=${encodeURIComponent(text)}`, options).filters[0]?.value).toBe(text);
     });
   });
 

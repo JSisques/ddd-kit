@@ -23,8 +23,10 @@ export const CRITERIA_ISSUE_CODE = {
   NOT_A_NUMBER: 'NOT_A_NUMBER',
   /** The value of a filter is not `true` or `false`. */
   NOT_A_BOOLEAN: 'NOT_A_BOOLEAN',
-  /** The value of a filter is not a valid date. */
+  /** The value of a filter is not a valid date, or it is outside the years 0001 to 9999. */
   NOT_A_DATE: 'NOT_A_DATE',
+  /** The text of a filter has a NUL character. */
+  NUL_NOT_ALLOWED: 'NUL_NOT_ALLOWED',
   /** A filter or a sort of the list is `null`. */
   MUST_NOT_BE_NULL: 'MUST_NOT_BE_NULL',
   /** A filter has no value. */

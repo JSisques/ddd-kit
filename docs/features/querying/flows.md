@@ -84,6 +84,8 @@ Invalid input on this side raises a native `TypeError`, not a kit exception:
 | two filters with the same field and operator, `in` included | `Filter on "<field>": "<operator>" is used more than once, which a query string cannot express` |
 | a `NaN` or infinite number | `Filter on "<field>": <value> cannot be written in a query string` |
 | an invalid `Date` | `Filter on "<field>": an invalid date cannot be written in a query string` |
+| a `Date` outside the years 0001 to 9999 | `Filter on "<field>": a date outside the years 0001 to 9999 cannot be written in a query string` |
+| a text with a NUL character | `Filter on "<field>": a NUL character cannot be written in a query string` |
 
 > Inferred: these are programming errors in the caller, not user input, so the kit throws instead of defining an
 > exception code. `transport` has no matching reader for `null` either, which is why ADR-0008 says `null`
@@ -148,7 +150,7 @@ flowchart TB
     op -->|yes| rep{"repeated key without in, or in on boolean or date?"}
     rep -->|yes| i3["issue"]
     rep -->|no| type{"values convert to the type of the field ?"}
-    type -->|no| i4["issue: not a number, true or false, or a date"]
+    type -->|no| i4["issue: not a number, true or false, or a date, or has a NUL character"]
     type -->|yes| reg{"registry allows field and operator?"}
     reg -->|no| i5["issue: Invalid filter field"]
     reg -->|yes| keep["keep the filter"]

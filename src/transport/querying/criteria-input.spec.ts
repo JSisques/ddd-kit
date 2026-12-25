@@ -266,6 +266,13 @@ describe('toCriteria', () => {
 
     it.each([
       [{ field: 'createdAt', operator: 'gte', value: 'soon' }, '"soon" is not a date', 'NOT_A_DATE'],
+      [
+        { field: 'createdAt', operator: 'gte', value: '0000-01-01' },
+        '"0000-01-01" is not between the years 0001 and 9999',
+        'NOT_A_DATE',
+      ],
+      [{ field: 'name', operator: 'eq', value: 'a\0b' }, 'must not have a NUL character', 'NUL_NOT_ALLOWED'],
+      [{ field: 'note', operator: 'in', value: ['a', '\0'] }, 'must not have a NUL character', 'NUL_NOT_ALLOWED'],
       [{ field: 'total', operator: 'in', value: ['1', 'x'] }, '"x" is not a number', 'NOT_A_NUMBER'],
       [{ field: 'paid', operator: 'eq', value: 'yes' }, '"yes" is not true or false', 'NOT_A_BOOLEAN'],
       [{ field: 'createdAt', operator: 'in', value: ['2026-01-01'] }, 'in only accepts string or number fields', 'IN_NOT_ALLOWED'],
@@ -300,6 +307,18 @@ describe('toCriteria', () => {
 
     it.each([
       { operator: 'gte', value: new Date(Number.NaN), detail: 'not a valid date', code: 'NOT_A_DATE' },
+      {
+        operator: 'gte',
+        value: new Date('0000-12-31T23:59:59.999Z'),
+        detail: 'not between the years 0001 and 9999',
+        code: 'NOT_A_DATE',
+      },
+      {
+        operator: 'gte',
+        value: new Date('+010000-01-01T00:00:00.000Z'),
+        detail: 'not between the years 0001 and 9999',
+        code: 'NOT_A_DATE',
+      },
       { operator: 'gte', value: Number.NaN, detail: 'not a finite number', code: 'NOT_A_NUMBER' },
       { operator: 'gte', value: Number.POSITIVE_INFINITY, detail: 'not a finite number', code: 'NOT_A_NUMBER' },
       { operator: 'in', value: [1, Number.NaN], detail: 'not a finite number', code: 'NOT_A_NUMBER' },
@@ -326,7 +345,15 @@ describe('toCriteria', () => {
       ]);
     });
 
-    it.each([null, '', 0, false, new Date(0)])('keeps the valid value %j', (value) => {
+    it.each([
+      null,
+      '',
+      0,
+      false,
+      new Date(0),
+      new Date('0001-01-01T00:00:00.000Z'),
+      new Date('9999-12-31T23:59:59.999Z'),
+    ])('keeps the valid value %j', (value) => {
       const filter = { field: 'status', operator: 'neq', value };
       expect(toCriteria({ filters: [filter] }).filters).toEqual([filter]);
     });

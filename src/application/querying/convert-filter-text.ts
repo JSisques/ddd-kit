@@ -7,9 +7,15 @@ export type CriteriaProblem = Omit<ICriteriaIssue, 'parameter'>;
 
 type Converted = { value: string | number | boolean | Date } | { issue: CriteriaProblem };
 
-// ISO 8601: a date, or a date and time with an offset. Six-digit signed years are what `toISOString` writes.
+// ISO 8601: a date, or a date and time with an offset. A year can have a sign and six digits; `isYearInRange` limits it.
 const ISO_DATE =
   /^((?:\d{4}|[+-]\d{6})-(?:0[1-9]|1[0-2])-(\d{2}))(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/;
+
+/** Whether the text has a NUL character, which PostgreSQL does not store. */
+export const hasNul = (text: string): boolean => text.includes('\0');
+
+/** Whether a valid date is, in UTC, in the years 0001 to 9999: the ones ISO 8601 writes with four digits and PostgreSQL reads. */
+export const isYearInRange = (date: Date): boolean => date.getUTCFullYear() >= 1 && date.getUTCFullYear() <= 9999;
 
 // What `String` writes for a finite number, exponent notation included; `Number` alone also reads hex and blanks.
 const DECIMAL = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
@@ -35,8 +41,16 @@ export const convertFilterText = (text: string, type: FilterFieldType): Converte
   }
   if (type === 'date') {
     const value = toDate(text);
-    if (value !== undefined) return { value };
-    return { issue: { detail: `"${text}" is not a date`, code: CRITERIA_ISSUE_CODE.NOT_A_DATE } };
+    if (value === undefined) {
+      return { issue: { detail: `"${text}" is not a date`, code: CRITERIA_ISSUE_CODE.NOT_A_DATE } };
+    }
+    if (isYearInRange(value)) return { value };
+    return {
+      issue: { detail: `"${text}" is not between the years 0001 and 9999`, code: CRITERIA_ISSUE_CODE.NOT_A_DATE },
+    };
+  }
+  if (hasNul(text)) {
+    return { issue: { detail: 'must not have a NUL character', code: CRITERIA_ISSUE_CODE.NUL_NOT_ALLOWED } };
   }
   return { value: text };
 };
