@@ -80,8 +80,8 @@ The primitives of a value object can be scalars, `null`, and arrays and records 
 | Cache | `ICache` (`get`, `set` with a time to live, `delete`) ([ADR-0017](docs/decisions/0017-resilience-retries-circuit-breaker-timeout-cache-and-health.md)) |
 | Health | `IHealthIndicator` (`check`, with an `AbortSignal` to pass to the client), `HealthAggregator`, which combines the indicators into one report and aborts a check that exceeds its time limit |
 | Observability | `ILogger` (`log`), `IMetrics` (`increment`, `observe`) ([ADR-0018](docs/decisions/0018-observability-goes-through-logger-and-metrics-ports.md)) |
-| Validation | `IStandardSchemaV1` and its result types, copied from [Standard Schema](https://standardschema.dev/) so the kit depends on no validator |
-| Exceptions | `ApplicationException`, with the same `static readonly CODE` pattern as `DomainException` |
+| Validation | `convertFields` and `convertItems`, which build the value objects of a command and say which fields are wrong ([ADR-0034](docs/decisions/0034-a-command-says-which-fields-of-its-input-are-wrong.md)); `IStandardSchemaV1` and its result types, copied from [Standard Schema](https://standardschema.dev/) so the kit depends on no validator |
+| Exceptions | `ApplicationException`, with the same `static readonly CODE` pattern as `DomainException`; `InvalidRequestException`, with every problem of a request |
 
 A command or query declares what its handler returns, so the bus returns that type. Handlers return their value and fail by throwing ([ADR-0003](docs/decisions/0003-handlers-fail-with-typed-exceptions.md)).
 
@@ -94,6 +94,53 @@ class PlaceOrder extends Command<string> {
 
 const orderId = await commandBus.dispatch(new PlaceOrder('book')); // string
 ```
+
+When the fields of a command are value objects, build them with `convertFields`, so the client knows which ones were rejected:
+
+```ts
+interface ICreateNoteInput {
+  title: string;
+  author: { email: string };
+  tags: string[];
+  summary?: string;
+}
+
+class CreateNote extends Command {
+  readonly title: NoteTitle;
+  readonly authorEmail: EmailValueObject;
+  readonly tags: readonly NoteTag[];
+  readonly summary: NoteSummary | undefined;
+
+  constructor(input: ICreateNoteInput) {
+    super();
+    const fields = convertFields(input, {
+      title: (title) => new NoteTitle(title),
+      author: (author) => convertFields(author, { email: (email) => new EmailValueObject(email) }),
+      tags: (tags) => convertItems(tags, (tag) => new NoteTag(tag)),
+      summary: (summary) => (summary === undefined ? undefined : new NoteSummary(summary)),
+    });
+    this.title = fields.title;
+    this.authorEmail = fields.author.email;
+    this.tags = fields.tags;
+    this.summary = fields.summary;
+  }
+}
+```
+
+An empty title and a wrong second tag throw one `InvalidRequestException`, which REST, GraphQL and MCP answer as they do with a schema:
+
+```json
+{
+  "status": 400,
+  "code": "INVALID_REQUEST",
+  "errors": [
+    { "pointer": "#/title", "code": "INVALID_STRING", "detail": "Invalid string: length must be at least 1" },
+    { "pointer": "#/tags/1", "code": "INVALID_STRING", "detail": "Invalid string: length must be at least 1" }
+  ]
+}
+```
+
+The pointers use the names of the input, so give it the names of the request. The fields of the command can have others, as `authorEmail` does. Only a `DomainException` becomes a problem: any other error is thrown as it is. `convertFields` does not check the shape of the input: use `validateInput` for that before building the command.
 
 ## Infrastructure
 

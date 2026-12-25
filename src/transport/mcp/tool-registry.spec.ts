@@ -7,7 +7,7 @@ import type { QueryResult } from '../../application/queries/query.js';
 import { Query } from '../../application/queries/query.js';
 import type { IExecutionContext } from '../../application/execution-context/execution-context.js';
 import type { IQueryBus } from '../../application/queries/query-bus.js';
-import { InvalidRequestException } from '../errors/invalid-request.exception.js';
+import { InvalidRequestException } from '../../application/exceptions/invalid-request.exception.js';
 import type { IStandardSchemaV1 } from '../../application/validation/standard-schema.js';
 import { validateInput } from '../validation/validate-input.js';
 import type { IMcpTool } from './tool-registry.js';

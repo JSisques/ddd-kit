@@ -1,7 +1,7 @@
 import { ApplicationException } from '../../application/exceptions/application.exception.js';
 import { DomainException } from '../../domain/value-objects/domain.exception.js';
 import type { ErrorStatusRegistry } from './error-status-registry.js';
-import { InvalidRequestException, type IRequestIssue } from './invalid-request.exception.js';
+import { InvalidRequestException, type IRequestIssue } from '../../application/exceptions/invalid-request.exception.js';
 import { INTERNAL_ERROR_CODE } from './internal-error-code.constants.js';
 
 const HIDDEN_DETAIL = 'An unexpected error occurred.';

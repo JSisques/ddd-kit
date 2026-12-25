@@ -28,7 +28,7 @@ import { InvalidVectorException } from '../../domain/value-objects/vector/invali
 import { ForbiddenException } from '../auth/forbidden.exception.js';
 import { UnauthenticatedException } from '../auth/unauthenticated.exception.js';
 import { ErrorStatusRegistry } from './error-status-registry.js';
-import { InvalidRequestException } from './invalid-request.exception.js';
+import { InvalidRequestException } from '../../application/exceptions/invalid-request.exception.js';
 import { PROBLEM_JSON_MEDIA_TYPE } from './problem-json-media-type.constants.js';
 import { toProblemDetails } from './problem-details.js';
 

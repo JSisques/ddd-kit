@@ -7,7 +7,7 @@ export * from './auth/principal.js';
 export * from './auth/unauthenticated.exception.js';
 export * from './errors/error-status-registry.js';
 export * from './errors/internal-error-code.constants.js';
-export * from './errors/invalid-request.exception.js';
+export * from '../application/exceptions/invalid-request.exception.js';
 export * from './errors/problem-details.js';
 export * from './errors/problem-json-media-type.constants.js';
 export * from './health/health-response.js';

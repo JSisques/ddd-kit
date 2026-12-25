@@ -1,4 +1,4 @@
-import { ApplicationException } from '../../application/exceptions/application.exception.js';
+import { ApplicationException } from './application.exception.js';
 
 /**
  * One problem with a request. `pointer` is a JSON Pointer into the body as a URI fragment (`#/items/0/sku`);

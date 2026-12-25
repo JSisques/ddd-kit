@@ -28,7 +28,7 @@ import { InvalidVectorException } from '../../domain/value-objects/vector/invali
 import { ForbiddenException } from '../auth/forbidden.exception.js';
 import { UnauthenticatedException } from '../auth/unauthenticated.exception.js';
 import { IdempotencyKeyReusedException } from '../idempotency/idempotency-key-reused.exception.js';
-import { InvalidRequestException } from './invalid-request.exception.js';
+import { InvalidRequestException } from '../../application/exceptions/invalid-request.exception.js';
 
 const UNREGISTERED_STATUS = 500;
 

@@ -12,7 +12,7 @@ function errorCodesUnderPlainStrict(code: string): number[] {
     target: ts.ScriptTarget.ES2023,
     module: ts.ModuleKind.NodeNext,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    lib: ['lib.es2023.d.ts'],
+    lib: ['lib.es2023.d.ts', 'lib.es2024.string.d.ts'],
     types: ['node'],
     strict: true,
     skipLibCheck: true,

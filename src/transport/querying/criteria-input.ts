@@ -9,7 +9,7 @@ import type { FilterValue } from '../../domain/querying/filter/filter-value.js';
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
 import { SORT_DIRECTION, type SortDirection } from '../../domain/querying/sort/sort-direction.constants.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
-import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
+import { InvalidRequestException, type IRequestIssue } from '../../application/exceptions/invalid-request.exception.js';
 import { toPagination, type ICriteriaPaginationInput } from './pagination-input.js';
 import type { FilterFieldType, IParseCriteriaOptions } from './parse-criteria.js';
 

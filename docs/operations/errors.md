@@ -18,6 +18,7 @@ sources:
   - src/infrastructure/messaging/duplicate-drop-middleware.ts
   - src/transport/idempotency/**
   - src/transport/errors/**
+  - src/application/validation/convert-fields.ts
   - src/transport/validation/validate-input.ts
   - src/application/querying/**
   - src/transport/querying/parse-criteria.ts
@@ -80,12 +81,13 @@ All extend the abstract `DomainException`, which has no code of its own.
 
 ## Application (`@jsisques/ddd-kit/application`)
 
-Ships the abstract `ApplicationException` and two concrete subclasses; the others live in `infrastructure` and `transport`.
+Ships the abstract `ApplicationException` and three concrete subclasses; the others live in `infrastructure` and `transport`.
 
 | Class | CODE | Cause | Raised in | HTTP |
 |---|---|---|---|---|
 | `MessageRejectedException` | `MESSAGE_REJECTED` | an integration event that can never be published; the original failure stays in `cause` | the application's `IMessagePublisher` | 500 |
 | `MessageInProgressException` | `MESSAGE_IN_PROGRESS` | a duplicate arrived while the first run of the same message or `Idempotency-Key` is still going | `src/infrastructure/messaging/duplicate-drop-middleware.ts`, `src/transport/idempotency/idempotent-dispatch.ts` | 409 |
+| `InvalidRequestException` | `INVALID_REQUEST` | a request is not valid; carries every `IRequestIssue` (`detail`, `pointer`, `parameter`, `code`) | `src/application/validation/convert-fields.ts`; `validation/validate-input.ts`, `querying/parse-criteria.ts`, `querying/criteria-input.ts`, `querying/pagination-input.ts` (under `src/transport/`) | 400 |
 
 ## Infrastructure (`@jsisques/ddd-kit/infrastructure`)
 
@@ -101,11 +103,10 @@ All extend `ApplicationException`. `CIRCUIT_OPEN` and `TIMEOUT` are registered b
 
 ## Transport (`@jsisques/ddd-kit/transport`)
 
-All extend `ApplicationException`.
+All extend `ApplicationException`. It also exports `InvalidRequestException`, from `application`.
 
 | Class | CODE | Cause | Raised in | HTTP |
 |---|---|---|---|---|
-| `InvalidRequestException` | `INVALID_REQUEST` | a request is not valid; carries every `IRequestIssue` (`detail`, `pointer`, `parameter`, `code`) | `validation/validate-input.ts`, `querying/parse-criteria.ts`, `querying/criteria-input.ts`, `querying/pagination-input.ts` (under `src/transport/`) | 400 |
 | `UnauthenticatedException` | `UNAUTHENTICATED` | no token, or a malformed, invalid or expired one; the reason stays in `cause` and is never sent | the application's `IAuthenticator`, or the code that reads the token | 401 |
 | `ForbiddenException` | `FORBIDDEN` | the user does not hold the permission; its message does not name it, and the reason stays in `cause` | the application, when `IAuthorizer.can` resolves false | 403 |
 | `IdempotencyKeyReusedException` | `IDEMPOTENCY_KEY_REUSED` | an `Idempotency-Key` already processed arrives with another payload | `idempotency/idempotent-dispatch.ts` (under `src/transport/`) | 422 |

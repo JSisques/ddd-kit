@@ -3,6 +3,7 @@ title: Errors — flows
 owner: Javier Plaza Sisqués
 sources:
   - src/transport/errors/**
+  - src/application/validation/convert-fields.ts
   - src/transport/validation/**
   - src/transport/graphql/graphql-error.ts
   - src/transport/mcp/mcp-error.ts
@@ -10,6 +11,7 @@ sources:
   - src/presentation/errors/**
   - tests/contracts/problem-details.spec.ts
   - tests/contracts/graphql-error.spec.ts
+  - tests/contracts/command-field-errors.spec.ts
 verified: c821ecc
 status: current
 ---
@@ -80,6 +82,32 @@ sequenceDiagram
 ```
 
 Pointers: `#/sku`, `#/items/0/sku` for a nested field or array item; `#` for an issue without a path (the whole body), which the client puts in `formErrors`. Keys are escaped RFC 6901 (`~0`, `~1`) then percent-encoded, and decoded back in `fieldOfPointer` (`src/transport/validation/validate-input.spec.ts`, `src/presentation/errors/problem-details-error.spec.ts`). A query-parameter issue uses `parameter` instead of `pointer` (`IRequestIssue`), as the contract test shows with `pageSize`.
+
+## A command rejects its input
+
+The body has the right shape, but value objects of the command reject some values. Nothing is dispatched, because the command is never built ([ADR-0034](../../decisions/0034-a-command-says-which-fields-of-its-input-are-wrong.md)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant F as Framework glue
+    participant C as Command constructor
+    participant V as convertFields
+    participant O as Value objects
+    F->>C: new CreateNote(input)
+    C->>V: convertFields(input, converters)
+    loop each field
+        V->>O: converter(input[field])
+        O-->>V: value object, or throws DomainException
+    end
+    alt every field is valid
+        V-->>C: converted fields
+    else some DomainException
+        V-->>F: throws InvalidRequestException (one issue per wrong field)
+    end
+```
+
+From there it is the same 400 as a validation failure, over REST, GraphQL and MCP (`tests/contracts/command-field-errors.spec.ts`).
 
 ## Unregistered code answers 500
 
