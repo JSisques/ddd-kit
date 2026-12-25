@@ -1,7 +1,7 @@
 import type { CriteriaProblem } from '../../application/querying/convert-filter-text.js';
 import { CRITERIA_ISSUE_CODE } from '../../application/querying/criteria-issue-code.constants.js';
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
-import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
+import { InvalidRequestException, type IRequestIssue } from '../../application/exceptions/invalid-request.exception.js';
 import type { IParseCriteriaOptions } from './parse-criteria.js';
 
 /** Pagination sent as an object, in the kit's 1-based page model. An explicit `null` counts as not given. */

@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
-import { InvalidRequestException } from '../errors/invalid-request.exception.js';
+import { InvalidRequestException } from '../../application/exceptions/invalid-request.exception.js';
 import { toPagination } from './pagination-input.js';
 
 const limits = { defaultPageSize: 25, maxPageSize: 100 };

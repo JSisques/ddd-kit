@@ -15,7 +15,7 @@ import { ApplicationException } from '../../application/exceptions/application.e
 import { InvalidFilterFieldException } from '../../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { ErrorStatusRegistry } from '../errors/error-status-registry.js';
-import { InvalidRequestException } from '../errors/invalid-request.exception.js';
+import { InvalidRequestException } from '../../application/exceptions/invalid-request.exception.js';
 import { toGraphQLError } from './graphql-error.js';
 
 class OrderNotFoundException extends ApplicationException<typeof OrderNotFoundException.CODE> {

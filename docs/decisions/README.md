@@ -37,3 +37,4 @@ Each file records one decision: what was decided, why, and what it costs.
 | [0031](0031-the-application-logs-the-errors-it-maps.md) | The application logs the errors the kit maps | Accepted |
 | [0032](0032-a-filter-field-declares-its-type-in-the-registry.md) | A filter field declares its type in the registry | Accepted |
 | [0033](0033-the-server-must-set-its-page-size-limits.md) | The server must set its page size limits | Accepted |
+| [0034](0034-a-command-says-which-fields-of-its-input-are-wrong.md) | A command says which fields of its input are wrong | Accepted |

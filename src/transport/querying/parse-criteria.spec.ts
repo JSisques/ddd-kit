@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { FilterFieldRegistry } from '../../domain/querying/filter-field-registry/filter-field-registry.js';
-import { InvalidRequestException } from '../errors/invalid-request.exception.js';
+import { InvalidRequestException } from '../../application/exceptions/invalid-request.exception.js';
 import { parseCriteria, type IParseCriteriaOptions } from './parse-criteria.js';
 
 const fields = new FilterFieldRegistry({

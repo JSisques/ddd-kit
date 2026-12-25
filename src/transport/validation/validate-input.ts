@@ -1,14 +1,6 @@
-import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
+import { InvalidRequestException, type IRequestIssue } from '../../application/exceptions/invalid-request.exception.js';
 import type { IStandardIssue, IStandardSchemaV1, StandardOutput } from '../../application/validation/standard-schema.js';
-
-/**
- * RFC 6901 escaping (`~` and `/`), then percent-encoding for the URI fragment form. A lone surrogate,
- * which a JSON key can carry and `encodeURIComponent` refuses, becomes U+FFFD.
- */
-const pointerToken = (segment: NonNullable<IStandardIssue['path']>[number]): string => {
-  const key = typeof segment === 'object' ? segment.key : segment;
-  return encodeURIComponent(String(key).toWellFormed().replaceAll('~', '~0').replaceAll('/', '~1'));
-};
+import { toPointer } from '../../application/validation/json-pointer.js';
 
 /** An issue as a schema library returns it: the spec only guarantees `message` and `path`, the rest is unknown. */
 export type SchemaIssue = IStandardIssue & Readonly<Record<string, unknown>>;
@@ -25,7 +17,7 @@ const toRequestIssue = (issue: IStandardIssue, codeOf: (issue: SchemaIssue) => u
   const { message, path } = issue;
   const code = codeOf(issue as SchemaIssue);
   return {
-    pointer: path === undefined || path.length === 0 ? '#' : `#/${path.map(pointerToken).join('/')}`,
+    pointer: toPointer((path ?? []).map((segment) => (typeof segment === 'object' ? segment.key : segment))),
     detail: message,
     ...(typeof code === 'string' ? { code } : {}),
   };

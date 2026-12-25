@@ -3,7 +3,7 @@ import {
   type IQueryStringToCriteriaOptions,
 } from '../../application/querying/query-string-to-criteria.js';
 import type { Criteria } from '../../domain/querying/criteria/criteria.js';
-import { InvalidRequestException } from '../errors/invalid-request.exception.js';
+import { InvalidRequestException } from '../../application/exceptions/invalid-request.exception.js';
 
 export type { FilterFieldType } from '../../application/querying/query-string-to-criteria.js';
 

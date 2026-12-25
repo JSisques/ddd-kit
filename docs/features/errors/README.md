@@ -3,7 +3,7 @@ title: Errors — components
 owner: Javier Plaza Sisqués
 sources:
   - src/**/*.exception.ts
-  - src/application/validation/standard-schema.ts
+  - src/application/validation/**
   - src/application/querying/criteria-issue-code.constants.ts
   - src/infrastructure/resilience/circuit-breaker.ts
   - src/infrastructure/resilience/timeout.ts
@@ -25,6 +25,7 @@ Main use cases:
 
 - A value object or a repository fails with a `DomainException` subclass carrying its `CODE`.
 - A bus or a handler fails with an `ApplicationException` subclass.
+- A command converts its input with `convertFields` and fails with every field a value object rejected ([ADR-0034](../../decisions/0034-a-command-says-which-fields-of-its-input-are-wrong.md)).
 - `transport` validates a request with `validateInput` and answers 400 with every failing field.
 - `transport` turns anything thrown into a Problem Details body with `toProblemDetails`.
 - `toGraphQLError` maps anything thrown to a `GraphQLError` with `code` and `status` extensions.
@@ -44,19 +45,21 @@ flowchart TB
         ae["ApplicationException (abstract)"]
         mr["MessageRejectedException,<br/>MessageInProgressException"]
         mr --> ae
+        ire["InvalidRequestException"]
+        cf["convertFields, convertItems"]
+        ire --> ae
+        cf -->|"throws"| ire
     end
     subgraph infra["infrastructure"]
         hs["Handler*, UnitOfWorkNotActive,<br/>CircuitOpen and Timeout exceptions"]
     end
     subgraph transport["transport"]
-        ire["InvalidRequestException"]
         ue["UnauthenticatedException,<br/>ForbiddenException,<br/>IdempotencyKeyReusedException"]
         vi["validateInput + Standard Schema"]
         esr["ErrorStatusRegistry"]
         pd["toProblemDetails,<br/>PROBLEM_JSON_MEDIA_TYPE"]
         gql["toGraphQLError (graphql subpath)"]
         mcp["toMcpErrorResult (mcp subpath)"]
-        ire --> ae
         ue --> ae
         vi -->|"throws"| ire
         pd -->|"statusOf(code)"| esr
@@ -81,7 +84,8 @@ flowchart TB
 | `ApplicationException<TCode>` | Same shape for application failures (a missing handler, a forbidden use case) | `src/application/exceptions/application.exception.ts` |
 | `ErrorStatusRegistry` | Maps an exception `code` to an HTTP status (400-599). Starts with the kit's codes; a context adds or overrides | `src/transport/errors/error-status-registry.ts` |
 | Infrastructure exceptions | `ApplicationException` subclasses for bus wiring, unit of work, circuit breaker and timeout; see the [error catalog](../../operations/errors.md) | `src/infrastructure/buses/`, `persistence/`, `resilience/` |
-| `InvalidRequestException` | An `ApplicationException` carrying every problem of a request as `issues` (`detail`, `pointer`, `parameter`, `code`) | `src/transport/errors/invalid-request.exception.ts` |
+| `InvalidRequestException` | An `ApplicationException` carrying every problem of a request as `issues` (`detail`, `pointer`, `parameter`, `code`). `transport` exports it too | `src/application/exceptions/invalid-request.exception.ts` |
+| `convertFields`, `convertItems` | Convert the fields of the input of a command, or the items of a list, and throw one `InvalidRequestException` with a problem per `DomainException` | `src/application/validation/convert-fields.ts` |
 | `UnauthenticatedException` | An `ApplicationException` for a missing or rejected token, answered as 401. Its message is fixed; the reason stays in `cause` | `src/transport/auth/unauthenticated.exception.ts` |
 | `ForbiddenException` | An `ApplicationException` for a denied permission, answered as 403. Its message is fixed; the reason stays in `cause` | `src/transport/auth/forbidden.exception.ts` |
 | `IdempotencyKeyReusedException` | An `ApplicationException` for an `Idempotency-Key` sent again with another payload, answered as 422 ([messaging](../messaging/README.md)) | `src/transport/idempotency/idempotency-key-reused.exception.ts` |
@@ -131,7 +135,11 @@ export class InvalidUuidException extends DomainException<typeof InvalidUuidExce
 
 ## Validation
 
-`validateInput(schema, input)` awaits `schema['~standard'].validate(input)` and returns the typed output (`StandardOutput<TSchema>`), or throws `InvalidRequestException` with one issue per schema issue: `pointer` is `#` when the issue has no path, otherwise `#/` plus each key RFC 6901-escaped (`~0`, `~1`) and percent-encoded, with a lone surrogate replaced by U+FFFD (`src/transport/validation/validate-input.ts:toRequestIssue`). The schema types are a copy of the [Standard Schema](https://standardschema.dev/) v1 spec, so the kit has no runtime dependency on a validator (`src/application/validation/standard-schema.ts`). Domain rules are still checked later by the value objects ([ADR-0007](../../decisions/0007-input-is-validated-through-standard-schema.md)).
+`validateInput(schema, input)` awaits `schema['~standard'].validate(input)` and returns the typed output (`StandardOutput<TSchema>`), or throws `InvalidRequestException` with one issue per schema issue: `pointer` is `#` when the issue has no path, otherwise `#/` plus each key RFC 6901-escaped (`~0`, `~1`) and percent-encoded, with a lone surrogate replaced by U+FFFD (`src/application/validation/json-pointer.ts:toPointer`). The schema types are a copy of the [Standard Schema](https://standardschema.dev/) v1 spec, so the kit has no runtime dependency on a validator (`src/application/validation/standard-schema.ts`). Domain rules are still checked later by the value objects ([ADR-0007](../../decisions/0007-input-is-validated-through-standard-schema.md)).
+
+`convertFields(input, converters)` reports those domain rules with the same shape. It runs the function of each field, collects what each `DomainException` says, and throws one `InvalidRequestException` when there is any problem. A nested conversion, with `convertFields` or `convertItems`, adds its path: `#/author/email`, `#/tags/1`. An error that is not a `DomainException` is thrown at once, without the problems found before it. A command shows how to use it in the [README](../../../README.md#application).
+
+An exception thrown outside the conversion, such as a business rule in an aggregate, keeps its own `code` and has no `errors`.
 
 ### Codes of the problems
 
@@ -143,6 +151,7 @@ Each problem in `errors` can have a `code` that says which rule failed, so a cli
 | `validateInput` with ArkType | The one of the ArkType error, such as `required` or `minLength` |
 | `validateInput` with Valibot | None, unless `codeOf: (issue) => issue.type` is given; then `min_length`, for example |
 | `validateInput` with `codeOf` | The string `codeOf` returns; none when it returns anything else |
+| `convertFields`, `convertItems` | The one of the `DomainException`, such as `INVALID_STRING` |
 | `parseCriteria`, `toCriteria`, `toPagination` | Always one of the kit, listed below |
 | An `InvalidRequestException` the application throws | The one it gives |
 
@@ -236,7 +245,7 @@ The contract test `tests/contracts/problem-details.spec.ts` round-trips a thrown
 
 ## See also
 
-[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md), [0029](../../decisions/0029-each-problem-of-an-invalid-request-has-a-code.md), [0031](../../decisions/0031-the-application-logs-the-errors-it-maps.md)
+[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md), [0029](../../decisions/0029-each-problem-of-an-invalid-request-has-a-code.md), [0031](../../decisions/0031-the-application-logs-the-errors-it-maps.md), [0034](../../decisions/0034-a-command-says-which-fields-of-its-input-are-wrong.md)
 
 No `data.md` or `states.md`: exceptions are thrown and discarded, they are not persisted and have no lifecycle.
 
