@@ -407,7 +407,7 @@ const t = initTRPC.create({ errorFormatter: trpcErrorFormatter(registry) });
 
 The status of the registry gives the tRPC code (404 is `NOT_FOUND`, a 4xx tRPC has no code for is `BAD_REQUEST`, a 5xx is `SERVICE_UNAVAILABLE`, `GATEWAY_TIMEOUT` or `INTERNAL_SERVER_ERROR`) and is also the HTTP status of the answer. The codes of tRPC are a closed list, so the client gets the kit's in `data.problem`: `{ code, status, errors }`. From 500 on the message is generic. The stack that tRPC adds in development is removed there and wherever the message is replaced, since a stack repeats it. An input its schema rejects is an `INVALID_REQUEST` with one entry in `errors` per issue, as with `validateInput`; any other error of an input parser is an `INVALID_REQUEST` with a generic message.
 
-A parser that is neither a Standard Schema nor a Zod one, such as ArkType (tRPC calls its `assert`, whose error has no `issues`), and a schema that needs `codeOf`, use `.input((raw) => validateInput(schema, raw))`.
+tRPC calls the `assert` of an ArkType schema, whose error has no `issues`, so the client would not know which field is wrong. Use `.input((raw) => validateInput(schema, raw))` there, and with a schema that needs `codeOf`.
 
 A `TRPCError` keeps its code. tRPC wraps what was thrown in one with the same message, so a `TRPCError` thrown on purpose with a `cause` and the code `INTERNAL_SERVER_ERROR` or `BAD_REQUEST` needs its own `message` to keep its code. `toTRPCError(error, registry)` is for code that needs the mapped error itself, such as a middleware or a caller of `createCaller`.
 

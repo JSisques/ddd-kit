@@ -84,6 +84,7 @@ const map = (error: unknown, registry: ErrorStatusRegistry): MappedTRPCError => 
   const { code, cause, message } = error;
   const wraps = (code === 'INTERNAL_SERVER_ERROR' || code === 'BAD_REQUEST') && message === cause?.message;
   if (!wraps) return keep(error, registry);
+  if (cause instanceof TRPCError) return map(cause, registry);
   const known = cause instanceof DomainException || cause instanceof ApplicationException;
   if (code === 'BAD_REQUEST' && !known) return describe(new InvalidRequestException(inputIssues(cause)), registry, cause);
   return describe(cause, registry);

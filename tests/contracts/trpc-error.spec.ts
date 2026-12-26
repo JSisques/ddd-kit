@@ -67,6 +67,11 @@ const router = t.router({
   zodLike: t.procedure.input(zodLike).mutation(() => null),
   validated: t.procedure.input((raw) => validateInput(standardSchema, raw)).mutation(() => null),
   brokenParser: t.procedure.input(brokenParser).mutation(() => null),
+  conflictParser: t.procedure
+    .input((): string => {
+      throw thrown.conflict;
+    })
+    .mutation(() => null),
   badOutput: t.procedure
     .output((value: unknown): string => {
       throw new Error(`password is ${String(value)}`);
@@ -175,18 +180,19 @@ describe('tRPC error contract', () => {
     expect((errors[0]?.cause as Error).message).toBe('password is hunter2');
   });
 
-  it('keeps the code of a TRPCError thrown on purpose', async () => {
-    const { status, body, errors } = await call('conflict');
+  it.each(['conflict', 'conflictParser'] as const)('keeps the code of a TRPCError thrown on purpose: %s', async (path) => {
+    const { status, body, errors } = await call(path);
 
     expect(status).toBe(409);
     expect(body).toEqual(
       wire(
-        'conflict',
+        path,
         { code: 'CONFLICT', number: -32009, status: 409, message: 'already placed' },
         { code: 'CONFLICT', status: 409 },
       ),
     );
-    expect(errors[0]).toBe(thrown.conflict);
+    // tRPC wraps what an input parser throws, also a TRPCError.
+    expect(path === 'conflict' ? errors[0] : errors[0]?.cause).toBe(thrown.conflict);
   });
 
   it.each(['notFound', 'gone', 'teapot', 'invalid', 'foreign', 'unregistered'] as const)(
