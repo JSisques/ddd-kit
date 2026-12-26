@@ -278,7 +278,7 @@ The frontend side, with no UI framework.
 
 | Area | Exports |
 | --- | --- |
-| Errors | `toProblemDetailsError`, `ProblemDetailsError` (`code`, `fieldErrors`, `formErrors`, and `fieldIssues`, `formIssues` with the `code` of each problem), `toProblemDetailsErrorFromGraphQL`, `UNKNOWN_ERROR_CODE` |
+| Errors | `toProblemDetailsError`, `ProblemDetailsError` (`code`, `fieldErrors`, `formErrors`, and `fieldIssues`, `formIssues` with the `code` of each problem), `toProblemDetailsErrorFromGraphQL`, `toProblemDetailsErrorFromTRPC`, `UNKNOWN_ERROR_CODE` |
 | Headers | `withClientHeaders`, which adds `x-correlation-id` and, when given, `Idempotency-Key` to the headers of a request ([ADR-0020](docs/decisions/0020-transport-and-presentation-edges.md)) |
 | Querying | `criteriaToQueryString` and its inverse `queryStringToCriteria`, which returns the valid `Criteria` and the issues of the wrong parameters; `CRITERIA_ISSUE_CODE` and `CriteriaIssueCode`, the codes of those issues; `toPageViewModel` (`totalPages`, `hasPrevious`, `hasNext`) |
 | State | `RequestState` (`idle`, `loading`, `success`, `error`), `REQUEST_STATE`, which builds each one |
@@ -435,6 +435,43 @@ function fail(error: unknown, callback: sendUnaryData<never>): void {
 
 The subpath imports no gRPC package and needs nothing extra.
 
+## tRPC
+
+`@jsisques/ddd-kit/trpc` maps the kit's exceptions to tRPC errors. Give `trpcErrorFormatter` to `initTRPC`, and procedures only have to throw:
+
+```ts
+import { initTRPC } from '@trpc/server';
+import { trpcErrorFormatter } from '@jsisques/ddd-kit/trpc';
+import { ErrorStatusRegistry } from '@jsisques/ddd-kit/transport';
+
+const registry = new ErrorStatusRegistry({ [OrderNotFoundException.CODE]: 404 });
+const t = initTRPC.create({ errorFormatter: trpcErrorFormatter(registry) });
+```
+
+The status of the registry gives the tRPC code (404 is `NOT_FOUND`, a 4xx tRPC has no code for is `BAD_REQUEST`, a 5xx is `SERVICE_UNAVAILABLE`, `GATEWAY_TIMEOUT` or `INTERNAL_SERVER_ERROR`) and is also the HTTP status of the answer. The codes of tRPC are a closed list, so the client gets the kit's in `data.problem`: `{ code, status, errors }`. From 500 on the message is generic. The stack that tRPC adds in development is removed there and wherever the message is replaced, since a stack repeats it. An input its schema rejects is an `INVALID_REQUEST` with one entry in `errors` per issue, as with `validateInput`; any other error of an input parser is an `INVALID_REQUEST` with a generic message.
+
+tRPC calls the `assert` of an ArkType schema, whose error has no `issues`, so the client would not know which field is wrong. Use `.input((raw) => validateInput(schema, raw))` there, and with a schema that needs `codeOf`.
+
+A `TRPCError` keeps its code. tRPC wraps what was thrown in one with the same message, so a `TRPCError` thrown on purpose with a `cause` and the code `INTERNAL_SERVER_ERROR` or `BAD_REQUEST` needs its own `message` to keep its code. `toTRPCError(error, registry)` is for code that needs the mapped error itself, such as a middleware or a caller of `createCaller`.
+
+The kit logs nothing: do it in the `onError` of your tRPC adapter, where `error.cause` is what was thrown.
+
+On the client, `toProblemDetailsErrorFromTRPC` gives the same `ProblemDetailsError` as REST, without importing any tRPC package:
+
+```ts
+import { toProblemDetailsErrorFromTRPC } from '@jsisques/ddd-kit/presentation';
+import { TRPCClientError } from '@trpc/client';
+
+try {
+  await client.order.byId.query(id);
+} catch (error) {
+  if (!(error instanceof TRPCClientError)) throw error;
+  throw toProblemDetailsErrorFromTRPC({ error: error.shape }, error.data?.httpStatus ?? 500);
+}
+```
+
+`@trpc/server` (11.4.0 or later) is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
+
 ## Install
 
 ```sh
@@ -455,8 +492,9 @@ Each layer ships as its own subpath export. The package root re-exports `domain`
 | `@jsisques/ddd-kit/mcp` | MCP tools that dispatch commands and queries through the buses (optional peer: `@modelcontextprotocol/sdk`) | domain, application, the errors of transport |
 | `@jsisques/ddd-kit/graphql` | Criteria and pagination inputs for GraphQL resolvers, and the mapping of exceptions to GraphQL errors (optional peer: `graphql`) | domain, application, transport |
 | `@jsisques/ddd-kit/grpc` | The mapping of exceptions to the status of a gRPC call | domain, application, transport |
+| `@jsisques/ddd-kit/trpc` | The mapping of exceptions to tRPC errors (optional peer: `@trpc/server`) | domain, application, transport |
 
-`tests/architecture/layers.spec.ts` enforces the dependency rule on every relative import; `mcp.spec.ts`, `graphql.spec.ts` and `grpc.spec.ts`, next to it, enforce the one of each subpath.
+`tests/architecture/layers.spec.ts` enforces the dependency rule on every relative import; `mcp.spec.ts`, `graphql.spec.ts`, `grpc.spec.ts` and `trpc.spec.ts`, next to it, enforce the one of each subpath.
 
 ## License
 

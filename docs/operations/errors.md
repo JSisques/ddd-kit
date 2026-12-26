@@ -18,6 +18,7 @@ sources:
   - src/infrastructure/messaging/duplicate-drop-middleware.ts
   - src/transport/idempotency/**
   - src/transport/errors/**
+  - src/application/errors/**
   - src/application/validation/convert-fields.ts
   - src/transport/validation/validate-input.ts
   - src/application/querying/**
@@ -31,7 +32,7 @@ status: current
 
 # Error catalog
 
-Every exception class the kit ships, its `CODE`, where it is raised and the HTTP status of the default `ErrorStatusRegistry` (`src/transport/errors/error-status-registry.ts:KIT_STATUSES`). The registry rules are in [ADR-0006](../decisions/0006-http-status-comes-from-a-per-context-registry.md); how a code reaches the client over REST, GraphQL, MCP and gRPC is in [Errors](../features/errors/README.md).
+Every exception class the kit ships, its `CODE`, where it is raised and the HTTP status of the default `ErrorStatusRegistry` (`src/transport/errors/error-status-registry.ts:KIT_STATUSES`). The registry rules are in [ADR-0006](../decisions/0006-http-status-comes-from-a-per-context-registry.md); how a code reaches the client over REST, GraphQL, MCP, gRPC and tRPC is in [Errors](../features/errors/README.md).
 
 The sections are grouped by the layer (and subpath export) that ships each class. There are 37 codes: 33 registered in `KIT_STATUSES` and 4 that answer 500 because they are not. A context can override any of them.
 
@@ -118,15 +119,15 @@ All extend `ApplicationException`. It also exports `InvalidRequestException`, fr
 | `INTERNAL_ERROR` | 500 | the server caught something that is neither a `DomainException` nor an `ApplicationException`; detail hidden | `src/transport/errors/internal-error-code.constants.ts` |
 | `UNKNOWN_ERROR` | the response status | the client got a body it cannot read as an error | `src/presentation/errors/unknown-error-code.constants.ts` |
 
-A context's own unregistered code also answers 500 with its detail hidden and the code kept (`error-status-registry.ts:UNREGISTERED_STATUS`). `title` is `HTTP <status>` for a status missing from `problem-details.ts:STATUS_TITLES`.
+A context's own unregistered code also answers 500 with its detail hidden and the code kept (`error-status-registry.ts:UNREGISTERED_STATUS`). `title` is `HTTP <status>` for a status missing from `src/application/errors/status-title.ts`.
 
 ## Presentation (`@jsisques/ddd-kit/presentation`)
 
-`ProblemDetailsError` is the client-side error, not an exception with a `CODE`: it carries the server's `code`, plus `fieldErrors` and `formErrors` for forms, and `fieldIssues` and `formIssues` with the `code` of each problem ([which codes](../features/errors/README.md#codes-of-the-problems)). `toProblemDetailsError` builds it from a REST body and `toProblemDetailsErrorFromGraphQL` from a GraphQL one (`src/presentation/errors/`).
+`ProblemDetailsError` is the client-side error, not an exception with a `CODE`: it carries the server's `code`, plus `fieldErrors` and `formErrors` for forms, and `fieldIssues` and `formIssues` with the `code` of each problem ([which codes](../features/errors/README.md#codes-of-the-problems)). `toProblemDetailsError` builds it from a REST body, `toProblemDetailsErrorFromGraphQL` from a GraphQL one and `toProblemDetailsErrorFromTRPC` from a tRPC one (`src/presentation/errors/`).
 
 ## Contract tests
 
-`tests/contracts/problem-details.spec.ts` and `tests/contracts/graphql-error.spec.ts` round-trip errors through JSON between `transport` and `presentation`. `tests/contracts/resilience-statuses.spec.ts` checks the statuses of the resilience exceptions. They do not assert every `KIT_STATUSES` entry.
+`tests/contracts/problem-details.spec.ts`, `tests/contracts/graphql-error.spec.ts` and `tests/contracts/trpc-error.spec.ts` round-trip errors through JSON between `transport` and `presentation`. `tests/contracts/resilience-statuses.spec.ts` checks the statuses of the resilience exceptions. They do not assert every `KIT_STATUSES` entry.
 
 ## Open questions
 

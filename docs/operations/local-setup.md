@@ -56,8 +56,8 @@ The `ci-ok` job passes only when all of these jobs pass, and it is the one the b
 | Folder | Holds |
 |---|---|
 | `src/**/*.spec.ts` | Unit tests next to the code they cover |
-| `tests/architecture/` | The layer dependency rule and the isolation of the `mcp`, `graphql` and `grpc` subpaths, see [layers](../architecture/c4-containers.md#dependency-rule) |
-| `tests/contracts/` | Wire contracts: Problem Details, GraphQL errors, the `Criteria` query string, the result types of messages the HTTP statuses of the resilience errors and the gRPC code of every exception |
+| `tests/architecture/` | The layer dependency rule and the isolation of the `mcp`, `graphql`, `grpc` and `trpc` subpaths, see [layers](../architecture/c4-containers.md#dependency-rule) |
+| `tests/contracts/` | Wire contracts: Problem Details, GraphQL errors, tRPC errors, the `Criteria` query string, the result types of messages, the HTTP statuses of the resilience errors and the gRPC code of every exception |
 
 ## TypeScript
 

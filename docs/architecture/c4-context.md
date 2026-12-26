@@ -21,12 +21,12 @@ flowchart LR
     npm["npm registry<br/>(external)"]
     gh["GitHub<br/>Repository, Actions, releases (external)"]
     uuid["uuid package<br/>(runtime dependency)"]
-    peers["graphql and MCP SDK<br/>(optional peer dependencies)"]
+    peers["graphql, MCP SDK and @trpc/server<br/>(optional peer dependencies)"]
     ren["Renovate<br/>Dependency updates (external)"]
     dev -->|"Writes code that imports the kit"| app
     app -->|"Imports subpath exports"| kit
     kit -->|"Generates UUID v7 with"| uuid
-    kit -->|"Its graphql and mcp subpaths import"| peers
+    kit -->|"Its graphql, mcp and trpc subpaths import"| peers
     app -->|"Installs only the ones it uses"| peers
     ren -->|"Opens and auto-merges update PRs in"| gh
     gh -->|"Publishes releases to"| npm
@@ -42,10 +42,11 @@ flowchart LR
 | `uuid` | The only runtime dependency | npm dependency `^14.0.3` | `package.json:dependencies`, `src/domain/value-objects/uuid/generate-uuid-v7.ts` |
 | `graphql` | Needed only by `@jsisques/ddd-kit/graphql` | Optional peer dependency `^16.9.0 \|\| ^17.0.0` | `package.json:peerDependencies` |
 | `@modelcontextprotocol/sdk` | Needed only by `@jsisques/ddd-kit/mcp` | Optional peer dependency `^1.32.3` | `package.json:peerDependencies` |
+| `@trpc/server` | Needed only by `@jsisques/ddd-kit/trpc` | Optional peer dependency `^11.4.0` | `package.json:peerDependencies` |
 | Renovate | Keeps dependencies and the lock file up to date, Mondays before 6am. It merges the minor and patch updates and the lock file; a person merges the rest | Update PRs in GitHub | `renovate.json` |
 
 The package is ESM only (`"type": "module"`), declares `"sideEffects": false` and supports Node `^20.19.0 || ^22.13.0 || >=24` (`package.json`).
 
-The inside of the kit, its five layers and three protocol subpaths, is in [containers](c4-containers.md).
+The inside of the kit, its five layers and four protocol subpaths, is in [containers](c4-containers.md).
 
 > Inferred: the kit targets both backend (transport) and frontend (presentation) consumers, so a single application usually imports only some of the subpaths.
