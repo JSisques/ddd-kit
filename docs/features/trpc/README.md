@@ -21,7 +21,7 @@ The subpath resolves to `dist/transport/trpc/index.js` (`package.json` `exports`
 `@jsisques/ddd-kit/transport` re-exports it.
 
 `@trpc/server` is an optional peer dependency, `^11.4.0`, so only applications that import this subpath need to
-install it ([ADR-0035](../../decisions/0035-trpc-errors-carry-the-problem-of-the-kit.md)).
+install it ([ADR-0036](../../decisions/0036-trpc-errors-carry-the-problem-of-the-kit.md)).
 
 `tests/architecture/trpc.spec.ts` keeps both boundaries: no source file outside `src/transport/trpc` imports
 `@trpc/server` or this subpath, and the folder imports only `@trpc/server`, Node built-ins, its own files and the
@@ -36,7 +36,7 @@ install it ([ADR-0035](../../decisions/0035-trpc-errors-carry-the-problem-of-the
 | `ITRPCProblem` | `data.problem`: `code`, `status` and, for an invalid request, `errors` | `src/transport/trpc/trpc-error.ts` |
 | `toProblemDetailsErrorFromTRPC` | The client side, exported by `presentation` | `src/presentation/errors/trpc-response-error.ts` |
 
-The mapping rules are in [errors](../errors/README.md#graphql-mcp-and-trpc) and the flow in
+The mapping rules are in [errors](../errors/README.md#graphql-mcp-grpc-and-trpc) and the flow in
 [flows](../errors/flows.md#trpc-procedure).
 
 ## Depends on / used by
@@ -49,4 +49,4 @@ The mapping rules are in [errors](../errors/README.md#graphql-mcp-and-trpc) and 
 
 [Errors](../errors/README.md) · [GraphQL](../graphql/README.md) · [MCP](../mcp/README.md) · ADRs:
 [0021](../../decisions/0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) (subpaths and optional peers),
-[0035](../../decisions/0035-trpc-errors-carry-the-problem-of-the-kit.md) (tRPC errors)
+[0036](../../decisions/0036-trpc-errors-carry-the-problem-of-the-kit.md) (tRPC errors)

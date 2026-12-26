@@ -392,6 +392,49 @@ const cause = new Error('boom'); // whatever the resolver or the hook got
 const error = toGraphQLError(cause, registry); // extensions: { code, status }, plus errors for an InvalidRequestException
 ```
 
+## gRPC
+
+`@jsisques/ddd-kit/grpc` maps anything thrown to the status of a gRPC call, the counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. The gRPC code comes from the status of the `ErrorStatusRegistry`:
+
+| Status | gRPC code |
+| --- | --- |
+| 400, 422 | `INVALID_ARGUMENT` (3) |
+| 401 | `UNAUTHENTICATED` (16) |
+| 403 | `PERMISSION_DENIED` (7) |
+| 404 | `NOT_FOUND` (5) |
+| 409 | `ABORTED` (10) |
+| 429 | `RESOURCE_EXHAUSTED` (8) |
+| any other 4xx | `FAILED_PRECONDITION` (9) |
+| 501 | `UNIMPLEMENTED` (12) |
+| 503 | `UNAVAILABLE` (14) |
+| 504 | `DEADLINE_EXCEEDED` (4) |
+| any other 5xx, and a code that is not registered | `INTERNAL` (13) |
+
+`409` is `ABORTED` because the conflicts of the kit can be tried again. When yours means "it already exists", choose its code with `codes`.
+
+```ts
+import { Metadata, type sendUnaryData } from '@grpc/grpc-js';
+import { GRPC_CODE, GRPC_STATUS_DETAILS_KEY, toGrpcError } from '@jsisques/ddd-kit/grpc';
+import { ErrorStatusRegistry } from '@jsisques/ddd-kit/transport';
+
+const registry = new ErrorStatusRegistry({ NOTE_NOT_FOUND: 404, NOTE_ALREADY_EXISTS: 409 });
+const options = {
+  codes: { NOTE_ALREADY_EXISTS: GRPC_CODE.ALREADY_EXISTS },
+  domain: 'notes.example.com', // who owns the codes
+};
+
+function fail(error: unknown, callback: sendUnaryData<never>): void {
+  const { code, details, statusDetails } = toGrpcError(error, registry, options);
+  const metadata = new Metadata();
+  metadata.set(GRPC_STATUS_DETAILS_KEY, statusDetails);
+  callback({ code, details, metadata });
+}
+```
+
+`statusDetails` follows the [error model of Google](https://google.aip.dev/193), which clients in other languages can read: the code of the exception, such as `NOTE_NOT_FOUND`, is the `reason` of an `ErrorInfo`, and the `issues` of an `InvalidRequestException` are the violations of a `BadRequest` ([ADR-0035](docs/decisions/0035-grpc-errors-follow-the-error-model-of-google.md)). gRPC limits the size of the metadata, so limit in your schema the length of the lists of a request: with too many problems the client would not get this error.
+
+The subpath imports no gRPC package and needs nothing extra.
+
 ## tRPC
 
 `@jsisques/ddd-kit/trpc` maps the kit's exceptions to tRPC errors. Give `trpcErrorFormatter` to `initTRPC`, and procedures only have to throw:
@@ -448,9 +491,10 @@ Each layer ships as its own subpath export. The package root re-exports `domain`
 | `@jsisques/ddd-kit/transport` | Backend: request parsing, auth ports, idempotency, health responses, error mapping | domain, application |
 | `@jsisques/ddd-kit/mcp` | MCP tools that dispatch commands and queries through the buses (optional peer: `@modelcontextprotocol/sdk`) | domain, application, the errors of transport |
 | `@jsisques/ddd-kit/graphql` | Criteria and pagination inputs for GraphQL resolvers, and the mapping of exceptions to GraphQL errors (optional peer: `graphql`) | domain, application, transport |
+| `@jsisques/ddd-kit/grpc` | The mapping of exceptions to the status of a gRPC call | domain, application, transport |
 | `@jsisques/ddd-kit/trpc` | The mapping of exceptions to tRPC errors (optional peer: `@trpc/server`) | domain, application, transport |
 
-`tests/architecture/layers.spec.ts` enforces the dependency rule on every relative import; `mcp.spec.ts`, `graphql.spec.ts` and `trpc.spec.ts`, next to it, enforce the one of each subpath.
+`tests/architecture/layers.spec.ts` enforces the dependency rule on every relative import; `mcp.spec.ts`, `graphql.spec.ts`, `grpc.spec.ts` and `trpc.spec.ts`, next to it, enforce the one of each subpath.
 
 ## License
 

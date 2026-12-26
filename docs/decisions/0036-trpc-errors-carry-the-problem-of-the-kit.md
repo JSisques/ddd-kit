@@ -1,4 +1,4 @@
-# ADR-0035: A tRPC error carries the problem of the kit
+# ADR-0036: A tRPC error carries the problem of the kit
 
 - **Status:** Accepted
 - **Date:** 2026-12-26

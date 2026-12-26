@@ -32,7 +32,7 @@ status: current
 
 # Error catalog
 
-Every exception class the kit ships, its `CODE`, where it is raised and the HTTP status of the default `ErrorStatusRegistry` (`src/transport/errors/error-status-registry.ts:KIT_STATUSES`). The registry rules are in [ADR-0006](../decisions/0006-http-status-comes-from-a-per-context-registry.md); how a code reaches the client over REST, GraphQL, MCP and tRPC is in [Errors](../features/errors/README.md).
+Every exception class the kit ships, its `CODE`, where it is raised and the HTTP status of the default `ErrorStatusRegistry` (`src/transport/errors/error-status-registry.ts:KIT_STATUSES`). The registry rules are in [ADR-0006](../decisions/0006-http-status-comes-from-a-per-context-registry.md); how a code reaches the client over REST, GraphQL, MCP, gRPC and tRPC is in [Errors](../features/errors/README.md).
 
 The sections are grouped by the layer (and subpath export) that ships each class. There are 37 codes: 33 registered in `KIT_STATUSES` and 4 that answer 500 because they are not. A context can override any of them.
 
