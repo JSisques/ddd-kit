@@ -61,6 +61,10 @@
       "types": "./dist/transport/graphql/index.d.ts",
       "default": "./dist/transport/graphql/index.js"
     },
+    "./grpc": {
+      "types": "./dist/transport/grpc/index.d.ts",
+      "default": "./dist/transport/grpc/index.js"
+    },
     "./package.json": "./package.json"
   },
   "peerDependencies": {

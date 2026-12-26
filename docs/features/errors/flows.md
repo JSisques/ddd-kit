@@ -141,7 +141,7 @@ sequenceDiagram
     C->>C: toProblemDetailsErrorFromGraphQL(body, responseStatus)
 ```
 
-The application calls `toGraphQLError` where it catches, for example in a `formatError` hook. Queries rejected by `toCriteria` arrive as `INVALID_REQUEST` with field names such as `pagination.pageSize` (`tests/contracts/graphql-error.spec.ts`). Edge rules are in [Errors](README.md#graphql-and-mcp).
+The application calls `toGraphQLError` where it catches, for example in a `formatError` hook. Queries rejected by `toCriteria` arrive as `INVALID_REQUEST` with field names such as `pagination.pageSize` (`tests/contracts/graphql-error.spec.ts`). Edge rules are in [Errors](README.md#graphql-mcp-and-grpc).
 
 ## MCP tool call
 

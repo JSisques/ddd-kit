@@ -46,6 +46,6 @@ flowchart LR
 
 The package is ESM only (`"type": "module"`), declares `"sideEffects": false` and supports Node `^20.19.0 || ^22.13.0 || >=24` (`package.json`).
 
-The inside of the kit, its five layers and two protocol subpaths, is in [containers](c4-containers.md).
+The inside of the kit, its five layers and three protocol subpaths, is in [containers](c4-containers.md).
 
 > Inferred: the kit targets both backend (transport) and frontend (presentation) consumers, so a single application usually imports only some of the subpaths.
