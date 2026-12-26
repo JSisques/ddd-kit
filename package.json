@@ -61,14 +61,22 @@
       "types": "./dist/transport/graphql/index.d.ts",
       "default": "./dist/transport/graphql/index.js"
     },
+    "./trpc": {
+      "types": "./dist/transport/trpc/index.d.ts",
+      "default": "./dist/transport/trpc/index.js"
+    },
     "./package.json": "./package.json"
   },
   "peerDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@trpc/server": "^11.4.0",
     "graphql": "^16.9.0 || ^17.0.0"
   },
   "peerDependenciesMeta": {
     "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
+    "@trpc/server": {
       "optional": true
     },
     "graphql": {
@@ -86,6 +94,7 @@
   "devDependencies": {
     "@jsisques/eslint-config": "^0.4.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@trpc/server": "^11.37.2",
     "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
     "graphql": "^17.1.0",

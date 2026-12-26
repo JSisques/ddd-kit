@@ -3,27 +3,9 @@ import { DomainException } from '../../domain/value-objects/domain.exception.js'
 import type { ErrorStatusRegistry } from './error-status-registry.js';
 import { InvalidRequestException, type IRequestIssue } from '../../application/exceptions/invalid-request.exception.js';
 import { INTERNAL_ERROR_CODE } from './internal-error-code.constants.js';
+import { statusTitle } from '../../application/errors/status-title.js';
 
 const HIDDEN_DETAIL = 'An unexpected error occurred.';
-
-const STATUS_TITLES: Readonly<Record<number, string>> = {
-  400: 'Bad Request',
-  401: 'Unauthorized',
-  403: 'Forbidden',
-  404: 'Not Found',
-  405: 'Method Not Allowed',
-  409: 'Conflict',
-  410: 'Gone',
-  412: 'Precondition Failed',
-  415: 'Unsupported Media Type',
-  422: 'Unprocessable Content',
-  429: 'Too Many Requests',
-  500: 'Internal Server Error',
-  501: 'Not Implemented',
-  502: 'Bad Gateway',
-  503: 'Service Unavailable',
-  504: 'Gateway Timeout',
-};
 
 /** An RFC 9457 problem details body, with the exception `code` and, for invalid requests, `errors`. */
 export interface IProblemDetails {
@@ -56,7 +38,7 @@ export function toProblemDetails(error: unknown, options: IToProblemDetailsOptio
   const status = known ? options.registry.statusOf(code) : 500;
   return {
     type: options.typeFor?.(code) ?? 'about:blank',
-    title: STATUS_TITLES[status] ?? `HTTP ${status}`,
+    title: statusTitle(status),
     status,
     detail: known && status < 500 ? error.message : HIDDEN_DETAIL,
     ...(options.instance === undefined ? {} : { instance: options.instance }),

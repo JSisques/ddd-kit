@@ -3,6 +3,7 @@ title: Errors — components
 owner: Javier Plaza Sisqués
 sources:
   - src/**/*.exception.ts
+  - src/application/errors/**
   - src/application/validation/**
   - src/application/querying/criteria-issue-code.constants.ts
   - src/infrastructure/resilience/circuit-breaker.ts
@@ -12,6 +13,7 @@ sources:
   - src/transport/graphql/graphql-error.ts
   - src/transport/mcp/mcp-error.ts
   - src/transport/mcp/server-bridge.ts
+  - src/transport/trpc/**
   - src/presentation/errors/**
 verified: a171d69
 status: current
@@ -30,7 +32,8 @@ Main use cases:
 - `transport` turns anything thrown into a Problem Details body with `toProblemDetails`.
 - `toGraphQLError` maps anything thrown to a `GraphQLError` with `code` and `status` extensions.
 - `registerMcpTools` turns the failure of an MCP tool into a result with `isError: true` that follows the same rules ([ADR-0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [ADR-0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md)).
-- A client turns a REST or GraphQL error response into a `ProblemDetailsError`, grouped per field for forms.
+- `trpcErrorFormatter` writes the kit `code`, `status` and `errors` in `data.problem` of a tRPC error ([ADR-0035](../../decisions/0035-trpc-errors-carry-the-problem-of-the-kit.md)).
+- A client turns a REST, GraphQL or tRPC error response into a `ProblemDetailsError`, grouped per field for forms.
 
 ## Components (C4 level 3)
 
@@ -60,11 +63,13 @@ flowchart TB
         pd["toProblemDetails,<br/>PROBLEM_JSON_MEDIA_TYPE"]
         gql["toGraphQLError (graphql subpath)"]
         mcp["toMcpErrorResult (mcp subpath)"]
+        trpc["toTRPCError (trpc subpath)"]
         ue --> ae
         vi -->|"throws"| ire
         pd -->|"statusOf(code)"| esr
         gql -->|"statusOf(code)"| esr
         mcp -->|"statusOf(code)"| esr
+        trpc -->|"statusOf(code)"| esr
     end
     hs --> ae
     subgraph presentation["presentation"]
@@ -73,9 +78,12 @@ flowchart TB
         tpg["toProblemDetailsErrorFromGraphQL"]
         tpe --> pde
         tpg --> pde
+        tpt["toProblemDetailsErrorFromTRPC"]
+        tpt --> pde
     end
     pd -->|"RFC 9457 body"| tpe
     gql -->|"errors[] body"| tpg
+    trpc -->|"data.problem body"| tpt
 ```
 
 | Component | Responsibility | Code |
@@ -94,6 +102,8 @@ flowchart TB
 | `PROBLEM_JSON_MEDIA_TYPE` | `application/problem+json`, the media type to send | `src/transport/errors/problem-json-media-type.constants.ts` |
 | `toGraphQLError` | The GraphQL counterpart of `toProblemDetails` | `src/transport/graphql/graphql-error.ts` |
 | `toMcpErrorResult` | The MCP counterpart, used by `registerMcpTools`; internal, not exported by the subpath | `src/transport/mcp/mcp-error.ts`, `server-bridge.ts` |
+| `toTRPCError`, `trpcErrorFormatter` | The tRPC counterpart | `src/transport/trpc/trpc-error.ts` |
+| `toProblemDetailsErrorFromTRPC` | Reads a parsed tRPC error body into the same `ProblemDetailsError` | `src/presentation/errors/trpc-response-error.ts` |
 | `toProblemDetailsErrorFromGraphQL` | Reads a parsed GraphQL error body into the same `ProblemDetailsError` | `src/presentation/errors/graphql-response-error.ts` |
 | `toProblemDetailsError` | Reads a parsed error body into a `ProblemDetailsError`; anything without a string `code` becomes `UNKNOWN_ERROR` | `src/presentation/errors/problem-details-error.ts` |
 | `ProblemDetailsError` | An `Error` with `code`, `issues`, `fieldErrors` (per field, for forms) and `formErrors`, plus `fieldIssues` and `formIssues` with the whole problems | `src/presentation/errors/problem-details-error.ts` |
@@ -123,7 +133,7 @@ export class InvalidUuidException extends DomainException<typeof InvalidUuidExce
 |---|---|---|
 | `status` | `registry.statusOf(code)` for a `DomainException`/`ApplicationException`; `500` for anything else | `problem-details.ts:toProblemDetails` |
 | `code` | The exception `code`, or `INTERNAL_ERROR` for anything else thrown | `internal-error-code.constants.ts:INTERNAL_ERROR_CODE` |
-| `title` | Status phrase from a fixed table (`Bad Request`, `Conflict`, ...); `HTTP <status>` when the status is not in the table | `problem-details.ts:STATUS_TITLES` |
+| `title` | Status phrase from a fixed table (`Bad Request`, `Conflict`, ...); `HTTP <status>` when the status is not in the table | `src/application/errors/status-title.ts:statusTitle` |
 | `detail` | The exception message below 500; `An unexpected error occurred.` from 500 on, so internals do not leak | `problem-details.ts` |
 | `type` | `typeFor?.(code)` when given, else `about:blank` | `problem-details.ts` |
 | `instance` | Included only when provided, usually the request path | `problem-details.ts` |
@@ -201,14 +211,15 @@ const translations: Record<CriteriaIssueCode, string> = {
 };
 ```
 
-## GraphQL and MCP
+## GraphQL, MCP and tRPC
 
-All three edges take the status from an `ErrorStatusRegistry`, keep the exception message below 500, send `An unexpected error occurred.` from 500 on, and report anything that is not a kit exception as `INTERNAL_ERROR` with 500. The subpaths and their optional peers are described in [graphql](../graphql/README.md) and [mcp](../mcp/README.md).
+All four edges take the status from an `ErrorStatusRegistry`, keep the exception message below 500, send `An unexpected error occurred.` from 500 on, and report anything that is not a kit exception as `INTERNAL_ERROR` with 500. The subpaths and their optional peers are described in [graphql](../graphql/README.md), [mcp](../mcp/README.md) and [trpc](../trpc/README.md).
 
 | Edge | Shape | Invalid request issues | Code |
 |---|---|---|---|
 | GraphQL | `GraphQLError` with `extensions: { code, status }` | `extensions.errors`, below 500 only | `graphql-error.ts:toGraphQLError` |
 | MCP | Tool result with `isError: true`; one text content holding the JSON of `{ code, status, message }` | `errors` in that JSON, below 500 only | `mcp-error.ts:toMcpErrorResult` |
+| tRPC | `TRPCError` whose answer has `data.problem`: `{ code, status }`, with the status also as the HTTP status | `data.problem.errors`, below 500 only | `trpc-error.ts:toTRPCError`, `trpcErrorFormatter` |
 
 `toGraphQLError` also has these rules:
 
@@ -216,6 +227,13 @@ All three edges take the status from an `ErrorStatusRegistry`, keep the exceptio
 - What a custom scalar's `parseValue` or `parseLiteral` throws, for a variable or a literal, is the client's mistake: graphql-js wraps it with document nodes and no `path`. Unless it is a kit exception or a `GraphQLError`, it becomes `INVALID_REQUEST` with a generic message, so the thrown message stays on the server. An error with a `path` (a resolver, `serialize`, `subscribe`), or with no document node, is still a server error.
 - A `GraphQLError` that wraps no other kind of error is returned unchanged. Its message reaches the client, and the kit adds no `code` or `status`.
 - The mapped error keeps the source as a non-enumerable `cause` for server logs, and leaves `originalError` undefined so GraphQL Yoga and Envelop do not mask it.
+
+On tRPC:
+
+- What tRPC wraps (the thrown error of a procedure or of an input parser) is mapped by that error.
+- An input a schema rejects becomes `INVALID_REQUEST` with one problem per issue. Any other error of an input parser becomes `INVALID_REQUEST` with a generic message.
+- Any other `TRPCError` keeps its code, which is also the problem `code` (`INTERNAL_ERROR` for `INTERNAL_SERVER_ERROR`).
+- The stack tRPC adds in development is removed from 500 on and when the message is replaced, since a stack repeats it.
 
 On MCP, an unknown tool is not a tool result: the server answers the JSON-RPC error `-32602`. What the optional `createContext` of `registerMcpTools` throws is answered like a tool failure, and the tool does not run. `registerMcpTools` defaults to `new ErrorStatusRegistry()`, so pass your own to register the codes of your contexts.
 
@@ -228,10 +246,13 @@ None of the mappings logs: the application does, with its own logger or the `ILo
 | REST | Where it catches, before `toProblemDetails(error)` |
 | GraphQL | Where it catches, before `toGraphQLError(error)`, or in the `cause` of the result |
 | MCP | In the `onError(error, tool)` it passes to `registerMcpTools`, because the bridge catches the error itself |
+| tRPC | In the `onError` of the tRPC adapter, as `error.cause` |
 
 ## Client side
 
 `toProblemDetailsError(body, responseStatus)` reads the parsed JSON body: a body with a string `code` becomes a `ProblemDetailsError`; anything else becomes code `UNKNOWN_ERROR` with the response status. It groups the `errors` issues by field: `parameter` wins, else the pointer becomes a dotted path (`#/items/0/sku` -> `items.0.sku`, `#` -> empty, so the issue goes to `formErrors`) (`problem-details-error.ts:fieldOfPointer`). Malformed entries of `errors` are skipped. `fieldErrors` has no prototype, so any field name, `constructor` and `__proto__` included, is an ordinary key; it has no `Object` methods, so read it with `Object.keys`, `Object.entries` or `Object.hasOwn`. `fieldIssues` and `formIssues` group the same problems in the same order, but keep each one whole, with its `code`; `fieldIssues` has no prototype either. A `code` that is not a string is ignored, and a problem without one still has its `detail` to show.
+
+`toProblemDetailsErrorFromTRPC(body, responseStatus)` takes `code`, `status` and `errors` from `error.data.problem`, `detail` from `error.message` and the `title` REST gives that status, so the result equals the REST one. Without a string `data.problem.code`, as in a batch array or the answer of another server, the result is `UNKNOWN_ERROR` (`trpc-response-error.ts`; contract test `tests/contracts/trpc-error.spec.ts`).
 
 `toProblemDetailsErrorFromGraphQL(body, responseStatus)` takes `code`, `status` and `detail` from the first error of the `errors` array, with `title` `Error` and `type` `about:blank`. Its `issues` are `extensions.errors` followed by the remaining GraphQL errors, whose response `path` becomes the field; those have no `code`. Without a string `extensions.code` on the first error the result is `UNKNOWN_ERROR` (`graphql-response-error.ts`; contract test `tests/contracts/graphql-error.spec.ts`).
 
@@ -239,13 +260,13 @@ The contract test `tests/contracts/problem-details.spec.ts` round-trips a thrown
 
 ## Depends on / used by
 
-- Uses: the Standard Schema types copied in `src/application/validation/standard-schema.ts`; the optional peers `graphql` and `@modelcontextprotocol/sdk`, only in their subpaths.
+- Uses: the Standard Schema types copied in `src/application/validation/standard-schema.ts`; the optional peers `graphql`, `@modelcontextprotocol/sdk` and `@trpc/server`, only in their subpaths.
 - Used by: query parsing and structured criteria inputs, which raise `InvalidRequestException` ([querying](../querying/README.md)).
 - Used by: every bounded context (value objects, handlers, and the HTTP framework glue of each application, which sends the body).
 
 ## See also
 
-[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md), [0029](../../decisions/0029-each-problem-of-an-invalid-request-has-a-code.md), [0031](../../decisions/0031-the-application-logs-the-errors-it-maps.md), [0034](../../decisions/0034-a-command-says-which-fields-of-its-input-are-wrong.md)
+[Flows](flows.md) · [Error catalog](../../operations/errors.md) · [Resilience](../resilience/README.md) · [Observability](../observability/README.md) · ADRs: [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md), [0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md), [0006](../../decisions/0006-http-status-comes-from-a-per-context-registry.md), [0007](../../decisions/0007-input-is-validated-through-standard-schema.md), [0009](../../decisions/0009-presentation-ships-errors-pagination-and-request-state.md), [0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md), [0025](../../decisions/0025-mcp-tool-failures-carry-the-invalid-fields.md), [0029](../../decisions/0029-each-problem-of-an-invalid-request-has-a-code.md), [0031](../../decisions/0031-the-application-logs-the-errors-it-maps.md), [0034](../../decisions/0034-a-command-says-which-fields-of-its-input-are-wrong.md), [0035](../../decisions/0035-trpc-errors-carry-the-problem-of-the-kit.md)
 
 No `data.md` or `states.md`: exceptions are thrown and discarded, they are not persisted and have no lifecycle.
 

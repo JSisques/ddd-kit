@@ -8,10 +8,12 @@ sources:
   - src/transport/graphql/graphql-error.ts
   - src/transport/mcp/mcp-error.ts
   - src/transport/mcp/server-bridge.ts
+  - src/transport/trpc/**
   - src/presentation/errors/**
   - tests/contracts/problem-details.spec.ts
   - tests/contracts/graphql-error.spec.ts
   - tests/contracts/command-field-errors.spec.ts
+  - tests/contracts/trpc-error.spec.ts
 verified: c821ecc
 status: current
 ---
@@ -107,7 +109,7 @@ sequenceDiagram
     end
 ```
 
-From there it is the same 400 as a validation failure, over REST, GraphQL and MCP (`tests/contracts/command-field-errors.spec.ts`).
+From there it is the same 400 as a validation failure, over REST, GraphQL, MCP and tRPC (`tests/contracts/command-field-errors.spec.ts`).
 
 ## Unregistered code answers 500
 
@@ -141,7 +143,28 @@ sequenceDiagram
     C->>C: toProblemDetailsErrorFromGraphQL(body, responseStatus)
 ```
 
-The application calls `toGraphQLError` where it catches, for example in a `formatError` hook. Queries rejected by `toCriteria` arrive as `INVALID_REQUEST` with field names such as `pagination.pageSize` (`tests/contracts/graphql-error.spec.ts`). Edge rules are in [Errors](README.md#graphql-and-mcp).
+The application calls `toGraphQLError` where it catches, for example in a `formatError` hook. Queries rejected by `toCriteria` arrive as `INVALID_REQUEST` with field names such as `pagination.pageSize` (`tests/contracts/graphql-error.spec.ts`). Edge rules are in [Errors](README.md#graphql-mcp-and-trpc).
+
+## tRPC procedure
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Procedure or input parser
+    participant T as tRPC
+    participant F as trpcErrorFormatter
+    participant C as Client
+    P-->>T: throws
+    T->>T: wraps it in a TRPCError
+    T->>T: onError (the application logs error.cause)
+    T->>F: errorFormatter({ error, shape })
+    F->>F: toTRPCError(error, registry)
+    F-->>T: shape with the tRPC code, the HTTP status of the kit and data.problem
+    T-->>C: error response
+    C->>C: toProblemDetailsErrorFromTRPC({ error: error.shape }, status)
+```
+
+The procedure only throws; the formatter does the rest (`tests/contracts/trpc-error.spec.ts`).
 
 ## MCP tool call
 

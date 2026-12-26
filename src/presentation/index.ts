@@ -4,6 +4,7 @@ export * from '../application/querying/criteria-issue-code.constants.js';
 export * from '../application/querying/query-string-to-criteria.js';
 export * from './errors/graphql-response-error.js';
 export * from './errors/problem-details-error.js';
+export * from './errors/trpc-response-error.js';
 export * from './errors/unknown-error-code.constants.js';
 export * from './headers/client-headers.js';
 export * from './querying/criteria-to-query-string.js';
