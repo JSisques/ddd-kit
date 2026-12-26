@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.0](https://github.com/JSisques/ddd-kit/compare/v0.7.0...v0.8.0) (2026-12-26)
+
+
+### Features
+
+* **application:** say which fields of a command are wrong ([#473](https://github.com/JSisques/ddd-kit/issues/473)) ([88501ab](https://github.com/JSisques/ddd-kit/commit/88501abe9aa62d98326ab4e05e752f87133b8fee))
+* **transport:** add the errors of gRPC ([#476](https://github.com/JSisques/ddd-kit/issues/476)) ([2355d2a](https://github.com/JSisques/ddd-kit/commit/2355d2a102599279c4bfcef9a46b8b9bab5ae385))
+* **transport:** add the errors of tRPC ([#477](https://github.com/JSisques/ddd-kit/issues/477)) ([3c37ba5](https://github.com/JSisques/ddd-kit/commit/3c37ba5a232c2552895e4b498aa181e7475fae0a))
+
+
+### Bug Fixes
+
+* **transport:** reject NUL characters and years outside 0001 to 9999 in filters ([#470](https://github.com/JSisques/ddd-kit/issues/470)) ([9997398](https://github.com/JSisques/ddd-kit/commit/999739870a1cff8b1b3464cd4563e1010832813f))
+
 ## [0.7.0](https://github.com/JSisques/ddd-kit/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
