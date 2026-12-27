@@ -16,7 +16,7 @@ What is pending is in the [roadmap](ROADMAP.md), the decisions are in the [ADRs]
 | Entities | `Entity` (identity, null-safe equality by id) |
 | Events | `DomainEvent`, `IEventMetadata`, `IEventMetadataInput`, `generateEventMetadata` (the envelope: `eventId` UUID v7, aggregate id, type and version, `occurredAt` from the caller), `DEFAULT_EVENT_SCHEMA_VERSION` |
 | Event sourcing | `IEventStore` (`append`, `read`, `readAll`) with `IStoredEvent`, `ISnapshotStore` (`load`, `save`) with `ISnapshot`, `ISnapshotPolicy` ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)) |
-| Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7`, `EmailValueObject`, `UrlValueObject`, `SlugValueObject`, `LocaleValueObject`, `TimezoneValueObject`, `IpValueObject`, `PhoneValueObject`, `PhoneCodeValueObject`, `FilenameValueObject`, `MimeTypeValueObject`, `LengthUnitValueObject` (`LENGTH_UNITS`), `NumericRangeValueObject`, `DimensionsValueObject`, `VectorValueObject`, `ColorValueObject`, `HexValueObject`, `JsonValueObject` |
+| Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7`, `generateUuidV5`, `EmailValueObject`, `UrlValueObject`, `SlugValueObject`, `LocaleValueObject`, `TimezoneValueObject`, `IpValueObject`, `PhoneValueObject`, `PhoneCodeValueObject`, `FilenameValueObject`, `MimeTypeValueObject`, `LengthUnitValueObject` (`LENGTH_UNITS`), `NumericRangeValueObject`, `DimensionsValueObject`, `VectorValueObject`, `ColorValueObject`, `HexValueObject`, `JsonValueObject` |
 | Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |
 | Querying | `Criteria`, `IFilter` (`ISingleValueFilter` or `IListFilter`: the operator decides the type of the value), `FilterOperator` (`FILTER_OPERATOR`), `FilterFieldType` (`FILTER_OPERATORS_BY_TYPE`), `ISort`, `SortDirection` (`SORT_DIRECTION`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry` (`FilterFieldDefinition`), `InvalidFilterFieldException` |
 | Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`), `IDeleteRepository` (`delete(aggregate)`, only for stores that can delete), `VersionConflictException` (a stale save) |
@@ -46,6 +46,16 @@ new OrderPlaced(clock.now(), order.id.value, 'Order', order.version + 1);
 ```
 
 `aggregateVersion` is the version the aggregate has after the event, so a new event carries `version + 1`.
+
+Use `generateUuidV7` for a new id. Use `generateUuidV5` when the id must be the same for the same input, such as the row of a job that may be delivered twice and whose id is not a UUID:
+
+```ts
+const JOB_RUNS = '7f0c2f5e-4a57-4c1e-9d0b-6a3f1c2b8e94'; // your own UUID, one for each use, and it never changes
+
+generateUuidV5('repeat:heartbeat:1767225600000', JOB_RUNS); // always the same id
+```
+
+The namespace has no default, so two uses never give the same id by accident; one that is not a UUID throws `InvalidUuidException`. The id is not for secrets, such as a token or a password reset link: whoever knows the namespace and the name can calculate it.
 
 TypeScript compares types by structure, so two ids that extend `UuidValueObject` are the same type unless each one declares a brand. `declare` leaves nothing in the compiled code:
 
