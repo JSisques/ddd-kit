@@ -10,6 +10,7 @@ export * from './cache/in-memory-cache.js';
 export * from './clock/fixed-clock.js';
 export * from './clock/system-clock.js';
 export * from './execution-context/async-local-storage-execution-context-store.js';
+export * from './jobs/in-memory-job-publisher.js';
 export * from './messaging/duplicate-drop-middleware.js';
 export * from './messaging/in-memory-dead-letter-queue.js';
 export * from './messaging/in-memory-inbox.js';

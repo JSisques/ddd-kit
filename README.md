@@ -72,6 +72,7 @@ The primitives of a value object can be scalars, `null`, and arrays and records 
 | Events | `IEventHandler`, `IEventBus` (`publish`) |
 | Integration events | `IntegrationEvent`, `generateIntegrationEvent`, `integrationEventToHandledMessage`, `IDomainEventTranslator` (`translate`): the versioned contract that crosses bounded contexts, apart from the domain events ([ADR-0016](docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)) |
 | Messaging | `IMessagePublisher` (`publish`), `IMessageConsumer` (`register`, `deliver`), `IMessageSerializer`, `EventNameRegistry` (the schema of each event by name and version), `IOutbox`, `IInbox` ([ADR-0024](docs/decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)), `IDeadLetterQueue`, `MessageRejectedException`, `MessageInProgressException` |
+| Jobs | `IJobPublisher` (`publish`), `IJobHandler` (`run`), `IJobRun`, `IJobContract`, `JobNotPublishedException`, `InvalidJobDataException`: orders for one worker ([ADR-0037](docs/decisions/0037-a-job-is-an-order-for-one-worker.md)), with an [example](#jobs) |
 | Clock | `IClock` (`now`) |
 | Middleware | `IBusMiddleware` (`handle`), a cross-cutting concern that wraps every bus operation. For `publish` the middleware receives the whole batch of events as one message, and `next` may be called at most once |
 | Execution context | `IExecutionContext`, `IHandledMessage`, the `IExecutionContextStore` port with `configureExecutionContextStore`, `runWithMessage`, `currentHandledMessage`, `currentExecutionContext` and `inheritedExecutionContext`: the context of the message being handled travels without being passed by hand ([ADR-0014](docs/decisions/0014-buses-take-middleware-and-carry-an-execution-context.md)) |
@@ -142,6 +143,71 @@ An empty title and a wrong second tag throw one `InvalidRequestException`, which
 
 The pointers use the names of the input, so give it the names of the request. The fields of the command can have others, as `authorEmail` does. Only a `DomainException` becomes a problem: any other error is thrown as it is. `convertFields` does not check the shape of the input: use `validateInput` for that before building the command.
 
+### Jobs
+
+A job is an order for one worker, asked for by another app or by a schedule. Use one or an integration event depending on what the caller needs:
+
+| | Job | Integration event |
+| --- | --- | --- |
+| What it is | An order: send this invoice | A fact: the order was paid |
+| Who gets it | One worker | Every subscriber |
+| If it cannot be sent | The caller knows: `JobNotPublishedException` | It waits in the outbox and is not lost |
+
+A command that saves data must not publish a job too: one of the two could fail alone. Append an integration event to the outbox instead, and let its consumer ask for the job.
+
+The two apps share the contract. Its schema can be of any [Standard Schema](https://standardschema.dev/) library, and gives the type of `data`:
+
+```ts
+import { z } from 'zod';
+import type {
+  ICommandHandler,
+  IJobContract,
+  IJobHandler,
+  IJobPublisher,
+  IJobRun,
+  StandardOutput,
+} from '@jsisques/ddd-kit/application';
+import { generateUuidV7 } from '@jsisques/ddd-kit/domain';
+
+export const sendInvoice = {
+  queue: 'billing',
+  name: 'SEND_INVOICE',
+  data: z.object({ orderId: z.string() }),
+} satisfies IJobContract;
+
+type SendInvoiceData = StandardOutput<typeof sendInvoice.data>;
+
+// The app that asks for the job.
+class RequestInvoiceHandler implements ICommandHandler<RequestInvoice> {
+  constructor(private readonly jobs: IJobPublisher) {}
+
+  async execute({ orderId }: RequestInvoice): Promise<void> {
+    await this.jobs.publish(sendInvoice, { id: generateUuidV7(), data: { orderId } });
+  }
+}
+
+// The app that runs it.
+class SendInvoiceHandler implements IJobHandler<SendInvoiceData> {
+  constructor(private readonly invoices: IInvoiceSender) {}
+
+  async run({ id, data }: IJobRun<SendInvoiceData>): Promise<void> {
+    await this.invoices.send(data.orderId, { idempotencyKey: id }); // it can run twice with the same id
+  }
+}
+```
+
+`JobNotPublishedException` answers 503. The job may be in the queue anyway, so to ask again use the same `id`. The data travels as JSON and is validated again when it arrives: use a schema that accepts its own output, not one that turns a string into a `Date`. The adapter that runs the jobs throws `InvalidJobDataException` when the data does not match, and must not retry it.
+
+In the tests of an application, `InMemoryJobPublisher` gives the jobs that were asked for:
+
+```ts
+const jobs = new InMemoryJobPublisher();
+await new RequestInvoiceHandler(jobs).execute(new RequestInvoice('order-1'));
+jobs.published; // [{ queue: 'billing', name: 'SEND_INVOICE', id: '...', data: { orderId: 'order-1' } }]
+
+jobs.failWith(new Error('connection refused')); // from now on publish rejects with JobNotPublishedException
+```
+
 ## Infrastructure
 
 In-memory adapters for tests and prototypes, where nothing survives a restart, and the framework-free logic that works over any adapter: the event-sourced repository, the outbox relay, the consumer pipeline, the retry policy, the circuit breaker, the timeout and the bus middlewares.
@@ -155,6 +221,7 @@ In-memory adapters for tests and prototypes, where nothing survives a restart, a
 | Persistence | `IPersistenceMapper` (`toDomain`, `toPersistence`), maps an aggregate to and from the model that persistence stores |
 | Event sourcing | `EventSourcedRepository` (appends the new events of an aggregate and rebuilds it by replaying them, from a snapshot when it has one), `InMemoryEventStore`, `InMemorySnapshotStore`, `EveryNEventsSnapshotPolicy` |
 | Messaging | `OutboxRelay` (publishes the pending entries of an outbox, at least once), `MessageConsumerPipeline` (adds the inbox, the retry policy and the dead letter queue to a consumer), `DuplicateDropEventBusMiddleware`, `JsonMessageSerializer`, `InMemoryOutbox`, `InMemoryInbox`, `InMemoryDeadLetterQueue`, `InMemoryMessagePublisher`, `InMemoryMessageConsumer` ([ADR-0016](docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)) |
+| Jobs | `InMemoryJobPublisher` (`published`, `failWith`), `IPublishedJob` ([ADR-0037](docs/decisions/0037-a-job-is-an-order-for-one-worker.md)) |
 | Resilience | `RetryPolicy` (exponential backoff with jitter), `CircuitBreaker`, `CircuitOpenException`, `Timeout`, `TimeoutException` ([ADR-0017](docs/decisions/0017-resilience-retries-circuit-breaker-timeout-cache-and-health.md)) |
 | Cache | `InMemoryCache` |
 | Observability | `ObservabilityBusMiddleware` (one log entry, one counter and one duration per bus operation), `ConsoleLogger`, `InMemoryMetrics` ([ADR-0018](docs/decisions/0018-observability-goes-through-logger-and-metrics-ports.md)) |

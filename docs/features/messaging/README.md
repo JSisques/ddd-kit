@@ -6,11 +6,13 @@ sources:
   - src/application/events/**
   - src/application/exceptions/**
   - src/application/execution-context/**
+  - src/application/jobs/**
   - src/application/messages/**
   - src/application/middleware/**
   - src/application/queries/**
   - src/infrastructure/buses/**
   - src/infrastructure/execution-context/**
+  - src/infrastructure/jobs/**
   - src/infrastructure/messaging/**
   - src/infrastructure/repositories/in-memory-write-repository.ts
   - src/infrastructure/serialization/**
@@ -36,6 +38,7 @@ Main use cases:
 - A use case sends a command to change state, or a query to read it.
 - A [write repository](../querying/README.md) publishes the domain events an aggregate recorded.
 - An application turns domain events into integration events and relays them at least once.
+- An application asks a worker for a job.
 - A receiver drops repeated events, and a server drops repeated requests.
 
 ## Buses and middleware
@@ -162,6 +165,20 @@ from trusted sources.
 | `MessageInProgressException` | `MESSAGE_IN_PROGRESS`: a duplicate arrived while the first run is still going | `src/application/messages/message-in-progress.exception.ts` |
 | `DuplicateDropEventBusMiddleware` | Skips an already processed integration event; it takes one `IntegrationEvent`, so it goes on `InMemoryMessageConsumer.use`, not on `InMemoryEventBus.use` despite its name | `src/infrastructure/messaging/duplicate-drop-middleware.ts` |
 
+## Jobs
+
+A job is an order for one worker, not a fact for every subscriber
+([ADR-0037](../../decisions/0037-a-job-is-an-order-for-one-worker.md)). It does not go through the outbox: the caller
+knows if it could not be asked for. The [README](../../../README.md#jobs) says when to use a job and when an event.
+
+| Component | Responsibility | Code |
+|---|---|---|
+| `IJobContract` | The queue, the name and the schema of the data; both apps share it | `src/application/jobs/job-contract.ts` |
+| `IJobPublisher`, `InMemoryJobPublisher` | Asks for a job. The in-memory one records it, runs no handler and does not check the data; `failWith` makes it fail | `src/application/jobs/job-publisher.ts`, `src/infrastructure/jobs/in-memory-job-publisher.ts` |
+| `IJobHandler`, `IJobRun` | Runs a job, maybe more than once for the same `id` | `src/application/jobs/job-handler.ts` |
+| `JobNotPublishedException` | `JOB_NOT_PUBLISHED`: the publisher cannot confirm that the queue has the job | `src/application/jobs/job-not-published.exception.ts` |
+| `InvalidJobDataException` | `INVALID_JOB_DATA`: the data does not match the contract; the adapter throws it before the handler and does not retry | `src/application/jobs/invalid-job-data.exception.ts` |
+
 ## Edges: auth, headers and idempotency
 
 | Component | Responsibility | Code |
@@ -187,6 +204,7 @@ application.
 
 - Broker adapters. The buses, publisher and consumer work in one process, and cross-process delivery and
   ordering belong to the adapters an application writes.
+- An adapter that sends and runs jobs, with their schedules, retries and concurrency.
 - Durable outbox, inbox and dead letter queue adapters. The in-memory ones lose everything on restart.
 - A command that replays dead letters. The application publishes the entry's event and then removes the entry.
 - Implementations of `IDomainEventTranslator`, `IAuthenticator` and `IAuthorizer`.
@@ -199,7 +217,8 @@ application.
 [0014](../../decisions/0014-buses-take-middleware-and-carry-an-execution-context.md),
 [0016](../../decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md),
 [0020](../../decisions/0020-transport-and-presentation-edges.md),
-[0024](../../decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md)
+[0024](../../decisions/0024-the-inbox-claims-a-message-before-the-work-runs.md),
+[0037](../../decisions/0037-a-job-is-an-order-for-one-worker.md)
 
 No `data.md`: the kit defines no persistent schema for these messages. No `states.md`: an outbox entry only
 goes from pending to sent or discarded, which the relay flow covers.

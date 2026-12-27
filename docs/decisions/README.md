@@ -40,3 +40,4 @@ Each file records one decision: what was decided, why, and what it costs.
 | [0034](0034-a-command-says-which-fields-of-its-input-are-wrong.md) | A command says which fields of its input are wrong | Accepted |
 | [0035](0035-grpc-errors-follow-the-error-model-of-google.md) | gRPC errors follow the error model of Google | Accepted |
 | [0036](0036-trpc-errors-carry-the-problem-of-the-kit.md) | A tRPC error carries the problem of the kit | Accepted |
+| [0037](0037-a-job-is-an-order-for-one-worker.md) | A job is an order for one worker, with its own port | Accepted |
