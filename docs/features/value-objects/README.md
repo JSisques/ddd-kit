@@ -29,7 +29,7 @@ flowchart TB
     meas["Numbers and measures"]
     fmt["Formats"]
     exc["DomainException and subclasses"]
-    uuid["generateUuidV7"]
+    uuid["generateUuidV7, generateUuidV5"]
 
     prim -->|extends| base
     web -->|extends| base
@@ -48,6 +48,7 @@ flowchart TB
 | `DomainException<TCode>` | Base of every domain failure: a `code` and an optional `cause`. Each subclass declares `static readonly CODE`, so callers compare against it | `src/domain/value-objects/domain.exception.ts` |
 | `FieldIsRequiredException` | `FIELD_IS_REQUIRED`. Thrown by the builders, not by a value object | `src/domain/value-objects/field-is-required.exception.ts`, `src/domain/builders/builder.ts` |
 | `generateUuidV7` | Time-ordered UUID (RFC 9562 v7). A function, not a value object | `src/domain/value-objects/uuid/generate-uuid-v7.ts` |
+| `generateUuidV5` | The same UUID (RFC 9562 v5) for the same namespace and name; a namespace that `UuidValueObject` rejects throws `InvalidUuidException`. Not for secrets: whoever knows the namespace and the name can calculate the id. A function, not a value object | `src/domain/value-objects/uuid/generate-uuid-v5.ts` |
 
 `LengthUnitValueObject` extends `EnumValueObject`. Every other value object extends `ValueObject` directly.
 
@@ -84,7 +85,7 @@ an `OrderId` is expected does not compile.
 
 ## Depends on / used by
 
-- Uses the `uuid` package (`generateUuidV7` only) and the runtime's `Intl` (locale and timezone) and `URL` parser
+- Uses the `uuid` package (`generateUuidV7` and `generateUuidV5` only) and the runtime's `Intl` (locale and timezone) and `URL` parser
   (URL).
 - Used by entities and aggregates as their id type ([aggregates and events](../aggregates-and-events/README.md)).
   The in-memory repositories key ids by their primitives (`src/infrastructure/repositories/storage-key.ts`).

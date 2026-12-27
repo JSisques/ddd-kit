@@ -70,6 +70,7 @@ export * from './value-objects/timezone/invalid-timezone.exception.js';
 export * from './value-objects/timezone/timezone.value-object.js';
 export * from './value-objects/url/invalid-url.exception.js';
 export * from './value-objects/url/url.value-object.js';
+export * from './value-objects/uuid/generate-uuid-v5.js';
 export * from './value-objects/uuid/generate-uuid-v7.js';
 export * from './value-objects/uuid/invalid-uuid.exception.js';
 export * from './value-objects/uuid/uuid.value-object.js';
