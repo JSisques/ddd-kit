@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0](https://github.com/JSisques/ddd-kit/compare/v0.8.0...v0.9.0) (2026-12-27)
+
+
+### Features
+
+* **application:** add the ports of background jobs ([#480](https://github.com/JSisques/ddd-kit/issues/480)) ([b86a9bb](https://github.com/JSisques/ddd-kit/commit/b86a9bb390decd4ef5d45a7b32099281635f802d))
+* **domain:** generate a deterministic UUID from a name ([#482](https://github.com/JSisques/ddd-kit/issues/482)) ([7f27ff2](https://github.com/JSisques/ddd-kit/commit/7f27ff2c0bd875eadbe8237d2a95286ecb362e70))
+
 ## [0.8.0](https://github.com/JSisques/ddd-kit/compare/v0.7.0...v0.8.0) (2026-12-26)
 
 
