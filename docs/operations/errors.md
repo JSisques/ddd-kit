@@ -34,7 +34,7 @@ status: current
 
 Every exception class the kit ships, its `CODE`, where it is raised and the HTTP status of the default `ErrorStatusRegistry` (`src/transport/errors/error-status-registry.ts:KIT_STATUSES`). The registry rules are in [ADR-0006](../decisions/0006-http-status-comes-from-a-per-context-registry.md); how a code reaches the client over REST, GraphQL, MCP, gRPC and tRPC is in [Errors](../features/errors/README.md).
 
-The sections are grouped by the layer (and subpath export) that ships each class. There are 37 codes: 33 registered in `KIT_STATUSES` and 4 that answer 500 because they are not. A context can override any of them.
+The sections are grouped by the layer (and subpath export) that ships each class. There are 39 codes: 34 registered in `KIT_STATUSES` and 5 that answer 500 because they are not. A context can override any of them.
 
 ## Retries
 
@@ -43,6 +43,8 @@ The sections are grouped by the layer (and subpath export) that ships each class
 - `RetryPolicy` does not look at the code: it retries whatever its `work` throws, up to `maxAttempts`, unless its optional `shouldRetry(error)` returns false for that error (`src/infrastructure/messaging/retry-policy.ts:execute`; see [messaging](../features/messaging/README.md)).
 - `MESSAGE_REJECTED`: `OutboxRelay` does not retry it; it records the message in the dead letter queue and discards it from the outbox (`src/infrastructure/messaging/outbox-relay.ts`).
 - `MESSAGE_IN_PROGRESS`: send the same message or request again later (`message-in-progress.exception.ts`).
+- `JOB_NOT_PUBLISHED`: publish the job again with the same `id`; it may have arrived the first time (`job-publisher.ts`).
+- `INVALID_JOB_DATA`: the adapter must not retry the job (`invalid-job-data.exception.ts`).
 - `INVALID_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `IDEMPOTENCY_KEY_REUSED`: not worth repeating unchanged; the request, the token or the permissions must change.
 - `HANDLER_NOT_FOUND`, `UNIT_OF_WORK_NOT_ACTIVE`: wiring mistakes, to be fixed in code.
 - Every other code: `TBD (owner: Javier Plaza Sisqués)`; no source says.
@@ -82,12 +84,14 @@ All extend the abstract `DomainException`, which has no code of its own.
 
 ## Application (`@jsisques/ddd-kit/application`)
 
-Ships the abstract `ApplicationException` and three concrete subclasses; the others live in `infrastructure` and `transport`.
+Ships the abstract `ApplicationException` and five concrete subclasses; the others live in `infrastructure` and `transport`.
 
 | Class | CODE | Cause | Raised in | HTTP |
 |---|---|---|---|---|
 | `MessageRejectedException` | `MESSAGE_REJECTED` | an integration event that can never be published; the original failure stays in `cause` | the application's `IMessagePublisher` | 500 |
 | `MessageInProgressException` | `MESSAGE_IN_PROGRESS` | a duplicate arrived while the first run of the same message or `Idempotency-Key` is still going | `src/infrastructure/messaging/duplicate-drop-middleware.ts`, `src/transport/idempotency/idempotent-dispatch.ts` | 409 |
+| `JobNotPublishedException` | `JOB_NOT_PUBLISHED` | the publisher cannot confirm that the queue has the job; the failure of the adapter stays in `cause` | the application's `IJobPublisher`, `src/infrastructure/jobs/in-memory-job-publisher.ts` | 503 |
+| `InvalidJobDataException` | `INVALID_JOB_DATA` | the data of a job does not match its contract; carries the `issues` of the schema | the application's adapter that runs the jobs | 500 |
 | `InvalidRequestException` | `INVALID_REQUEST` | a request is not valid; carries every `IRequestIssue` (`detail`, `pointer`, `parameter`, `code`) | `src/application/validation/convert-fields.ts`; `validation/validate-input.ts`, `querying/parse-criteria.ts`, `querying/criteria-input.ts`, `querying/pagination-input.ts` (under `src/transport/`) | 400 |
 
 ## Infrastructure (`@jsisques/ddd-kit/infrastructure`)
@@ -127,7 +131,7 @@ A context's own unregistered code also answers 500 with its detail hidden and th
 
 ## Contract tests
 
-`tests/contracts/problem-details.spec.ts`, `tests/contracts/graphql-error.spec.ts` and `tests/contracts/trpc-error.spec.ts` round-trip errors through JSON between `transport` and `presentation`. `tests/contracts/resilience-statuses.spec.ts` checks the statuses of the resilience exceptions. They do not assert every `KIT_STATUSES` entry.
+`tests/contracts/problem-details.spec.ts`, `tests/contracts/graphql-error.spec.ts` and `tests/contracts/trpc-error.spec.ts` round-trip errors through JSON between `transport` and `presentation`. `tests/contracts/resilience-statuses.spec.ts` checks the statuses of the resilience exceptions, and `tests/contracts/job-statuses.spec.ts` the one of `JOB_NOT_PUBLISHED`. They do not assert every `KIT_STATUSES` entry.
 
 ## Open questions
 

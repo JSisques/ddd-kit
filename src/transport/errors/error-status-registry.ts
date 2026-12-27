@@ -1,3 +1,4 @@
+import { JobNotPublishedException } from '../../application/jobs/job-not-published.exception.js';
 import { MessageInProgressException } from '../../application/messages/message-in-progress.exception.js';
 import { InvalidFilterFieldException } from '../../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
@@ -65,6 +66,7 @@ const KIT_STATUSES: Readonly<Record<string, number>> = {
   [VersionConflictException.CODE]: 409,
   [MessageInProgressException.CODE]: 409,
   [IdempotencyKeyReusedException.CODE]: 422,
+  [JobNotPublishedException.CODE]: 503,
   // The codes of CircuitOpenException and TimeoutException, which live in infrastructure: transport cannot
   // import it, so tests/contracts/resilience-statuses.spec.ts keeps them in step.
   CIRCUIT_OPEN: 503,
