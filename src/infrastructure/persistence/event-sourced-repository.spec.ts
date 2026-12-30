@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { IClock } from '../../application/clock/clock.js';
 import { runWithMessage } from '../../application/execution-context/execution-context-store.js';
 import { DomainEvent } from '../../domain/events/domain-event.js';
 import { EventSourcedAggregateRoot } from '../../domain/aggregate-root/event-sourced-aggregate-root.js';
 import type { ISnapshotStore } from '../../domain/events/snapshot-store.js';
+import type { IWriteRepository } from '../../domain/repositories/write.repository.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { UuidValueObject } from '../../domain/value-objects/uuid/uuid.value-object.js';
 import { FixedClock } from '../clock/fixed-clock.js';
@@ -67,6 +68,15 @@ describe('EventSourcedRepository', () => {
     expect(found?.value).toBe(3);
     expect(found?.version).toBe(2);
     expect(found?.peekDomainEvents()).toEqual([]);
+  });
+
+  it('has no delete, because an event store keeps every event', () => {
+    const { repository } = setup();
+
+    // @ts-expect-error: calling delete does not compile
+    expect(repository.delete).toBeUndefined();
+    expectTypeOf(repository).toExtend<Omit<IWriteRepository<UuidValueObject, Counter>, 'delete'>>();
+    expectTypeOf(repository).not.toExtend<IWriteRepository<UuidValueObject, Counter>>();
   });
 
   it('returns null for an unknown id', async () => {
