@@ -19,7 +19,7 @@ What is pending is in the [roadmap](ROADMAP.md), the decisions are in the [ADRs]
 | Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7`, `generateUuidV5`, `EmailValueObject`, `UrlValueObject`, `SlugValueObject`, `LocaleValueObject`, `TimezoneValueObject`, `IpValueObject`, `PhoneValueObject`, `PhoneCodeValueObject`, `FilenameValueObject`, `MimeTypeValueObject`, `LengthUnitValueObject` (`LENGTH_UNITS`), `NumericRangeValueObject`, `DimensionsValueObject`, `VectorValueObject`, `ColorValueObject`, `HexValueObject`, `JsonValueObject` |
 | Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |
 | Querying | `Criteria`, `IFilter` (`ISingleValueFilter` or `IListFilter`: the operator decides the type of the value), `FilterOperator` (`FILTER_OPERATOR`), `FilterFieldType` (`FILTER_OPERATORS_BY_TYPE`), `ISort`, `SortDirection` (`SORT_DIRECTION`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry` (`FilterFieldDefinition`), `InvalidFilterFieldException` |
-| Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`), `IDeleteRepository` (`delete(aggregate)`, only for stores that can delete), `VersionConflictException` (a stale save) |
+| Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`, `delete(aggregate)`), `VersionConflictException` (a stale save or delete) |
 
 Every exception declares its code once as `static readonly CODE` and passes it as the `DomainException<TCode>` type argument, so `error.code` is typed as that literal. Compare against the class constant instead of a string:
 
@@ -75,6 +75,21 @@ To migrate from `0.9.0`:
 3. Read the payload from `event.data`.
 4. Remove the time from the methods that only used it for `occurredAt`.
 5. If your events are stored, check that `aggregateType` was the name of the class and `aggregateId` the plain value of the id, and build the stored events with `new OrderPlaced(metadata, data)`.
+
+### Repositories
+
+`IWriteRepository` saves, finds and deletes. An event store keeps every event, so `EventSourcedRepository` has no `delete`, and the port of an event-sourced aggregate leaves it out ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)):
+
+```ts
+type IOrderWriteRepository = IWriteRepository<OrderId, Order>;
+type IAccountWriteRepository = Omit<IWriteRepository<AccountId, Account>, 'delete'>; // event-sourced
+```
+
+To migrate from `0.9.0`:
+
+1. Remove `IDeleteRepository`: `IWriteRepository` already has its `delete`, with the same contract.
+2. Add `delete` to the repositories and test doubles that implement `IWriteRepository` without it.
+3. Leave `delete` out, as above, of each port that an `EventSourcedRepository` implements.
 
 ### Ids and value objects
 

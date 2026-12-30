@@ -82,7 +82,7 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
  * `causationId` before they are appended.
  * Saving does not publish on the event bus: the store keeps every event in one global order, which
  * is what the projections read ([ADR-0019](../../../docs/decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md)).
- * It does not implement `IDeleteRepository`: `IEventStore` has no delete operation and ADR-0015
+ * It leaves out the `delete` of `IWriteRepository`: `IEventStore` has no delete operation and ADR-0015
  * defines no tombstone.
  *
  * The unit of work belongs to the stores, not to this repository: with an `InMemoryEventStore` (and
@@ -108,7 +108,7 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
 export class EventSourcedRepository<
   TId extends ValueObject<unknown, unknown>,
   TAggregate extends EventSourcedAggregateRoot<TId>,
-> implements IWriteRepository<TId, TAggregate>
+> implements Omit<IWriteRepository<TId, TAggregate>, 'delete'>
 {
   constructor(private readonly options: IEventSourcedRepositoryOptions<TId, TAggregate>) {}
 

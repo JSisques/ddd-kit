@@ -2,7 +2,6 @@ import type { IEventBus } from '../../application/events/event-bus.js';
 import { currentHandledMessage, runWithMessage } from '../../application/execution-context/execution-context-store.js';
 import { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
-import type { IDeleteRepository } from '../../domain/repositories/delete.repository.js';
 import type { IWriteRepository } from '../../domain/repositories/write.repository.js';
 import type { ValueObject } from '../../domain/value-objects/value-object.js';
 import { stampEventEnvelopes } from '../execution-context/stamp-event-envelopes.js';
@@ -63,7 +62,7 @@ export class InMemoryWriteRepository<
   TId extends ValueObject<unknown, unknown>,
   TAggregate extends AggregateRoot<TId>,
   TSnapshot,
-> implements IWriteRepository<TId, TAggregate>, IDeleteRepository<TId, TAggregate> {
+> implements IWriteRepository<TId, TAggregate> {
   private readonly stored = new Map<string, IStored<TSnapshot>>();
 
   constructor(private readonly options: IInMemoryWriteRepositoryOptions<TAggregate, TSnapshot>) {}
