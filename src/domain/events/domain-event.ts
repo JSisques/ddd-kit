@@ -32,7 +32,10 @@ export interface IEventMetadataInput {
   causationId?: string | null;
 }
 
-/** Builds a fresh envelope. The time comes from the caller (an `IClock` in the application layer); the domain never reads the clock. */
+/**
+ * Builds a fresh envelope. `AggregateRoot.record` calls it for the events of an aggregate; call it yourself
+ * only for an event built outside one, such as in the test of an event handler.
+ */
 export function generateEventMetadata(input: IEventMetadataInput): IEventMetadata {
   return {
     eventId: input.eventId ?? generateUuidV7(),
@@ -47,12 +50,13 @@ export function generateEventMetadata(input: IEventMetadataInput): IEventMetadat
 }
 
 /**
- * Base for every domain event: the envelope plus the event's own payload in subclasses.
- * Each subclass declares its name once as `static readonly EVENT_NAME`, the stable name used to
+ * Base for every domain event: the envelope plus `data`, the event's own payload. An event without data
+ * extends `DomainEvent<undefined>`. An aggregate builds its events through `record` or `apply`; an event
+ * store builds a stored one again with this constructor and the original envelope. Each subclass declares its name once as `static readonly EVENT_NAME`, the stable name used to
  * serialize and route the event instead of the class name, which a minifier can change. The set
  * of names stays open: every bounded context adds its own events.
  */
-export abstract class DomainEvent implements IEventMetadata {
+export abstract class DomainEvent<TData = unknown> implements IEventMetadata {
   readonly eventId: string;
   readonly schemaVersion: number;
   readonly correlationId: string;
@@ -63,7 +67,10 @@ export abstract class DomainEvent implements IEventMetadata {
   readonly occurredAt: Date;
 
   /** Keeps its own copy of `occurredAt`, and throws `TypeError` when it is not a valid `Date`. */
-  protected constructor(metadata: IEventMetadata) {
+  constructor(
+    metadata: IEventMetadata,
+    readonly data: TData,
+  ) {
     if (!(metadata.occurredAt instanceof Date) || Number.isNaN(metadata.occurredAt.getTime())) {
       throw new TypeError('DomainEvent: occurredAt must be a valid Date');
     }
@@ -77,3 +84,11 @@ export abstract class DomainEvent implements IEventMetadata {
     this.occurredAt = new Date(metadata.occurredAt.getTime());
   }
 }
+
+/** A concrete event class that keeps the constructor of `DomainEvent`, so an aggregate can build its events. */
+export type DomainEventClass<TData> = new (metadata: IEventMetadata, data: TData) => DomainEvent<TData>;
+
+/** The data `record` and `apply` take after the event class: required unless `TData` includes `undefined`. */
+export type DomainEventDataArgs<TData> = undefined extends TData
+  ? [data?: NoInfer<TData>]
+  : [data: NoInfer<TData>];

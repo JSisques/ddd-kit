@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { IClock } from '../../application/clock/clock.js';
 import { runWithMessage } from '../../application/execution-context/execution-context-store.js';
-import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
+import { DomainEvent } from '../../domain/events/domain-event.js';
 import { EventSourcedAggregateRoot } from '../../domain/aggregate-root/event-sourced-aggregate-root.js';
 import type { ISnapshotStore } from '../../domain/events/snapshot-store.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
@@ -17,23 +17,8 @@ const ID_A = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const ID_B = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
 const COUNTER_STREAM = `Counter:string:${ID_A}`;
 
-class CounterIncremented extends DomainEvent {
+class CounterIncremented extends DomainEvent<{ value: number }> {
   static readonly EVENT_NAME = 'COUNTER_INCREMENTED';
-
-  constructor(
-    readonly value: number,
-    aggregateId: string,
-    aggregateVersion: number,
-  ) {
-    super(
-      generateEventMetadata({
-        occurredAt: new Date('2026-01-01T00:00:00Z'),
-        aggregateId,
-        aggregateType: 'Counter',
-        aggregateVersion,
-      }),
-    );
-  }
 }
 
 class Counter extends EventSourcedAggregateRoot<UuidValueObject> {
@@ -46,12 +31,12 @@ class Counter extends EventSourcedAggregateRoot<UuidValueObject> {
 
   protected handleChange(event: DomainEvent): void {
     if (event instanceof CounterIncremented) {
-      this.value += event.value;
+      this.value += event.data.value;
     }
   }
 
   incrementBy(value: number): void {
-    this.apply(new CounterIncremented(value, this.id.value, this.version + 1));
+    this.apply(CounterIncremented, { value });
   }
 }
 
@@ -66,7 +51,7 @@ function setup() {
 }
 
 function values(events: readonly DomainEvent[]): number[] {
-  return events.map((stored) => (stored as CounterIncremented).value);
+  return events.map((stored) => (stored as CounterIncremented).data.value);
 }
 
 describe('EventSourcedRepository', () => {

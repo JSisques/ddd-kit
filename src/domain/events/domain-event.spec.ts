@@ -12,13 +12,12 @@ const INPUT: IEventMetadataInput = {
   aggregateVersion: 2,
 };
 
-class SampleEvent extends DomainEvent {
+class SampleEvent extends DomainEvent<{ title: string }> {
   static readonly EVENT_NAME = 'SAMPLE_EVENT';
-
-  constructor(metadata: IEventMetadataInput) {
-    super(generateEventMetadata(metadata));
-  }
 }
+
+const sampleEvent = (metadata: IEventMetadataInput): SampleEvent =>
+  new SampleEvent(generateEventMetadata(metadata), { title: 'a' });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -86,7 +85,7 @@ describe('DomainEvent', () => {
   });
 
   it('exposes the eight envelope fields', () => {
-    const event = new SampleEvent({ ...INPUT, correlationId: 'corr', causationId: 'cause' });
+    const event = sampleEvent({ ...INPUT, correlationId: 'corr', causationId: 'cause' });
 
     expect(event.eventId).toMatch(UUID_V7);
     expect(event.aggregateId).toBe('aggregate-1');
@@ -98,9 +97,15 @@ describe('DomainEvent', () => {
     expect(event.occurredAt).toEqual(OCCURRED_AT);
   });
 
+  it('keeps the envelope and the data it is built with, as a store does with an event it reads', () => {
+    const metadata = generateEventMetadata({ ...INPUT, schemaVersion: 3, correlationId: 'corr', causationId: 'cause' });
+
+    expect({ ...new SampleEvent(metadata, { title: 'a' }) }).toEqual({ ...metadata, data: { title: 'a' } });
+  });
+
   it('keeps its own copy of occurredAt', () => {
     const occurredAt = new Date(OCCURRED_AT);
-    const event = new SampleEvent({ ...INPUT, occurredAt });
+    const event = sampleEvent({ ...INPUT, occurredAt });
 
     occurredAt.setTime(0);
 
@@ -112,7 +117,7 @@ describe('DomainEvent', () => {
     ['a string', '2026-01-01T00:00:00Z'],
     ['undefined', undefined],
   ])('rejects %s as occurredAt', (_case, occurredAt) => {
-    expect(() => new SampleEvent({ ...INPUT, occurredAt: occurredAt as Date })).toThrow(
+    expect(() => sampleEvent({ ...INPUT, occurredAt: occurredAt as Date })).toThrow(
       new TypeError('DomainEvent: occurredAt must be a valid Date'),
     );
   });

@@ -11,11 +11,14 @@ const ADMIN: IExecutionContext = {
 };
 const OCCURRED_AT = new Date('2026-01-01T00:00:00Z');
 
-class SomethingHappened extends DomainEvent {
+class SomethingHappened extends DomainEvent<undefined> {
   static readonly EVENT_NAME = 'SOMETHING_HAPPENED';
 
   constructor() {
-    super(generateEventMetadata({ occurredAt: OCCURRED_AT, aggregateId: 'a', aggregateType: 'A', aggregateVersion: 1 }));
+    super(
+      generateEventMetadata({ occurredAt: OCCURRED_AT, aggregateId: 'a', aggregateType: 'A', aggregateVersion: 1 }),
+      undefined,
+    );
   }
 }
 

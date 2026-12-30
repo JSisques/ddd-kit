@@ -1,6 +1,21 @@
 import { Entity } from '../entity/entity.js';
-import type { DomainEvent } from '../events/domain-event.js';
+import {
+  type DomainEvent,
+  type DomainEventClass,
+  type DomainEventDataArgs,
+  generateEventMetadata,
+} from '../events/domain-event.js';
+import { sortKeys } from '../value-objects/sort-keys.js';
 import type { ValueObject } from '../value-objects/value-object.js';
+
+/**
+ * The id as the text an event carries: the plain value of a simple id, or JSON with sorted keys for an id
+ * with several values. It is stored with the events, so its format must not change.
+ */
+function aggregateIdOf(id: ValueObject<unknown, unknown>): string {
+  const primitives = id.toPrimitives();
+  return typeof primitives === 'object' ? JSON.stringify(primitives, sortKeys) : String(primitives);
+}
 
 /**
  * Base for every aggregate. Extends `Entity` (identity, null-safe equality by id) and keeps
@@ -37,8 +52,37 @@ export abstract class AggregateRoot<TId extends ValueObject<unknown, unknown>> e
     aggregate.setVersion(version);
   }
 
-  protected record(event: DomainEvent): void {
-    this.events.push(event);
+  /**
+   * Records an event from its class and its data, and fills in the envelope: the id, the class name and the
+   * next version of this aggregate, and the current time
+   * ([ADR-0038](../../../../docs/decisions/0038-the-aggregate-fills-in-the-envelope-of-its-events.md)).
+   * An event without data is recorded with its class alone.
+   */
+  protected record<TData>(event: DomainEventClass<TData>, ...data: DomainEventDataArgs<TData>): void {
+    this.recordAfter(() => undefined, event, ...data);
+  }
+
+  /**
+   * Builds the event, runs `change` with it and then records it, so nothing is recorded when `change`
+   * throws. Additive surface for the event-sourced hierarchy, whose `apply` changes the state with the
+   * event it records. Aggregates call `record` or `apply`.
+   */
+  protected recordAfter<TData>(
+    change: (event: DomainEvent) => void,
+    event: DomainEventClass<TData>,
+    ...[data]: DomainEventDataArgs<TData>
+  ): void {
+    const metadata = generateEventMetadata({
+      aggregateId: aggregateIdOf(this.id),
+      aggregateType: this.constructor.name,
+      aggregateVersion: this.version + 1,
+      // eslint-disable-next-line no-restricted-syntax -- the only place where the domain reads the clock (ADR-0038)
+      occurredAt: new Date(),
+    });
+    // `data` is missing only when `TData` includes `undefined`.
+    const recorded = new event(metadata, data as TData);
+    change(recorded);
+    this.events.push(recorded);
   }
 
   /** Reads the buffer without draining it. */

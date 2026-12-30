@@ -8,7 +8,7 @@ import {
 import { generateIntegrationEvent } from '../../application/events/integration-event.js';
 import { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
 import { EventSourcedAggregateRoot } from '../../domain/aggregate-root/event-sourced-aggregate-root.js';
-import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
+import { DomainEvent } from '../../domain/events/domain-event.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { UuidValueObject } from '../../domain/value-objects/uuid/uuid.value-object.js';
 import { InMemoryEventBus } from '../buses/in-memory-event-bus.js';
@@ -25,34 +25,19 @@ const ID_B = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
 const STREAM = `Counter:string:${ID_A}`;
 const KEY = `string:${ID_A}`;
 
-class CounterIncremented extends DomainEvent {
+class CounterIncremented extends DomainEvent<{ value: number }> {
   static readonly EVENT_NAME = 'COUNTER_INCREMENTED';
-
-  constructor(
-    readonly value: number,
-    aggregateId: string,
-    aggregateVersion: number,
-  ) {
-    super(
-      generateEventMetadata({
-        occurredAt: new Date('2026-01-01T00:00:00Z'),
-        aggregateId,
-        aggregateType: 'Counter',
-        aggregateVersion,
-      }),
-    );
-  }
 }
 
 class Counter extends EventSourcedAggregateRoot<UuidValueObject> {
   value = 0;
 
   protected handleChange(event: DomainEvent): void {
-    if (event instanceof CounterIncremented) this.value += event.value;
+    if (event instanceof CounterIncremented) this.value += event.data.value;
   }
 
   incrementBy(value: number): void {
-    this.apply(new CounterIncremented(value, this.id.value, this.version + 1));
+    this.apply(CounterIncremented, { value });
   }
 }
 
@@ -67,7 +52,7 @@ class Total extends AggregateRoot<UuidValueObject> {
 
   add(value: number): void {
     this.value += value;
-    this.record(new CounterIncremented(value, this.id.value, this.version + 1));
+    this.record(CounterIncremented, { value });
   }
 }
 
@@ -103,7 +88,7 @@ function setup() {
   const published: number[] = [];
   eventBus.subscribe(CounterIncremented, {
     handle: async (event) => {
-      published.push(event.value);
+      published.push(event.data.value);
     },
   });
   const sourced = new EventSourcedRepository<UuidValueObject, Counter>({
@@ -282,7 +267,7 @@ describe('repositories in a unit of work', () => {
         expect((await stored.findById(id()))?.value).toBe(1);
         expect(published).toEqual([1]);
       } else {
-        expect((await eventStore.readAll(0)).map((entry) => (entry.event as CounterIncremented).value)).toEqual([1]);
+        expect((await eventStore.readAll(0)).map((entry) => (entry.event as CounterIncremented).data.value)).toEqual([1]);
         expect(published).toEqual([]);
       }
     },
@@ -424,7 +409,7 @@ describe('repositories in a unit of work', () => {
     const publishFailure = new Error('handler failed');
     eventBus.subscribe(CounterIncremented, {
       handle: async (event) => {
-        if (event.value === 1) throw publishFailure;
+        if (event.data.value === 1) throw publishFailure;
       },
     });
 

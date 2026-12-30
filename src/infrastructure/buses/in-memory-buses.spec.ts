@@ -29,10 +29,10 @@ class CountOrders extends Query<number> {}
 
 const OCCURRED_AT = new Date('2026-01-01T00:00:00Z');
 
-class OrderPlaced extends DomainEvent {
+class OrderPlaced extends DomainEvent<{ sku: string }> {
   static readonly EVENT_NAME = 'ORDER_PLACED';
 
-  constructor(readonly sku: string) {
+  constructor(sku: string) {
     super(
       generateEventMetadata({
         occurredAt: OCCURRED_AT,
@@ -40,11 +40,12 @@ class OrderPlaced extends DomainEvent {
         aggregateType: 'Order',
         aggregateVersion: 1,
       }),
+      { sku },
     );
   }
 }
 
-class OrderCancelled extends DomainEvent {
+class OrderCancelled extends DomainEvent<undefined> {
   static readonly EVENT_NAME = 'ORDER_CANCELLED';
 
   constructor() {
@@ -55,6 +56,7 @@ class OrderCancelled extends DomainEvent {
         aggregateType: 'Order',
         aggregateVersion: 1,
       }),
+      undefined,
     );
   }
 }
@@ -636,12 +638,12 @@ describe('InMemoryEventBus', () => {
     const seen: string[] = [];
     bus.subscribe(OrderPlaced, {
       handle: async (event) => {
-        seen.push(`first:${event.sku}`);
+        seen.push(`first:${event.data.sku}`);
       },
     });
     bus.subscribe(OrderPlaced, {
       handle: async (event) => {
-        seen.push(`second:${event.sku}`);
+        seen.push(`second:${event.data.sku}`);
       },
     });
     bus.subscribe(OrderCancelled, {
@@ -855,7 +857,7 @@ describe('handler registration types', () => {
     const placed: string[] = [];
     commandBus.register(PlaceGiftOrder, { async execute(command: PlaceOrder): Promise<string> { return command.sku; } });
     queryBus.register(FindGiftOrder, { async execute(query: FindOrder): Promise<string> { return query.orderId; } });
-    eventBus.subscribe(GiftOrderPlaced, { async handle(event: OrderPlaced): Promise<void> { placed.push(event.sku); } });
+    eventBus.subscribe(GiftOrderPlaced, { async handle(event: OrderPlaced): Promise<void> { placed.push(event.data.sku); } });
 
     await eventBus.publish([new GiftOrderPlaced('book', 'for you')]);
 

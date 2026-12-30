@@ -1,6 +1,6 @@
 # ADR-0012: Entities, a full event envelope and an injected clock
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [ADR-0038](0038-the-aggregate-fills-in-the-envelope-of-its-events.md)
 - **Date:** 2026-12-14
 
 ## Decision

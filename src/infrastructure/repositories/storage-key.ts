@@ -1,3 +1,4 @@
+import { byKey, sortKeys } from '../../domain/value-objects/sort-keys.js';
 import { ValueObject } from '../../domain/value-objects/value-object.js';
 
 /** Rejects the objects whose content JSON drops, because two different ones would share a key. */
@@ -12,14 +13,6 @@ function assertPlain(value: unknown): void {
   }
   for (const nested of Object.values(value)) assertPlain(nested);
 }
-
-const byKey = ([a]: [string, unknown], [b]: [string, unknown]): number => (a < b ? -1 : Number(a > b));
-
-/** `JSON.stringify` replacer that sorts the keys of every record. */
-const sortKeys = (_key: string, value: unknown): unknown =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value).sort(byKey))
-    : value;
 
 /**
  * Turns an id into a map key. Value objects are keyed by their primitives, so two equal ids give the

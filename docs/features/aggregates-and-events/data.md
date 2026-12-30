@@ -33,6 +33,7 @@ classDiagram
         eventId
         aggregateId
         aggregateVersion
+        data
     }
     class IStoredEvent {
         event
@@ -64,27 +65,32 @@ classDiagram
 
 ### Event envelope (`src/domain/events/domain-event.ts`)
 
-| Field | Meaning | Default in `generateEventMetadata` |
+`record` and `apply` fill it in.
+
+| Field | Meaning | Value |
 |---|---|---|
 | `eventId` | Identifies the event | A new UUID v7 |
 | `schemaVersion` | Version of the envelope schema | `DEFAULT_EVENT_SCHEMA_VERSION` (1) |
 | `correlationId` | Groups the events of one business operation | A new UUID v7 |
 | `causationId` | Message that caused the event | `null` |
-| `aggregateId`, `aggregateType` | Producer | Required from the caller |
-| `aggregateVersion` | Version of the aggregate after the event | Required from the caller |
-| `occurredAt` | When it happened. The event keeps a copy, and its constructor throws `TypeError` for an invalid date | Required from the caller |
+| `aggregateId` | Producer | The plain value of the id, or JSON with sorted keys when it has several values |
+| `aggregateType` | Class of the producer | The class name of the aggregate |
+| `aggregateVersion` | Version of the aggregate after the event | `version + 1` |
+| `occurredAt` | When it happened. The event keeps a copy, and its constructor throws `TypeError` for an invalid date | The current time |
 
-Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization.
+`generateEventMetadata` requires the last four from its caller and gives the others the values above.
+
+Each subclass declares `static readonly EVENT_NAME`, the stable name for serialization, and the type of its `data`.
 Both write repositories overwrite `correlationId` and `causationId` on `save` while a message is being handled
 ([messaging](../messaging/README.md)), so a save rejects with `TypeError`, storing nothing, when a recorded event
 is frozen. `causationId` stays as recorded when the handled message has no id. `InMemoryWriteRepository.delete`
 stamps the events in the same way.
 
-In an event-sourced aggregate, the caller must give each new event `aggregateVersion = version + 1`. `apply`
-throws `RangeError` for any other version, before changing anything. The event store takes a stream's version
-from its last event, so `append` also rejects with `RangeError`, storing nothing, a batch whose versions are not
-consecutive from `expectedVersion + 1`. In a state-stored aggregate `record` does not advance the version and
-each save stores `version + 1` once, so every event recorded before one save carries that same `version + 1`.
+In an event-sourced aggregate `apply` advances the version with each event, so their versions are consecutive.
+The event store takes a stream's version from its last event, so `append` rejects with `RangeError`, storing
+nothing, a batch whose versions are not consecutive from `expectedVersion + 1`. In a state-stored aggregate
+`record` does not advance the version and each save stores `version + 1` once, so every event recorded before
+one save carries that same `version + 1`.
 
 ### Stored records
 

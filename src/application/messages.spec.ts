@@ -23,7 +23,7 @@ class PlaceOrder extends Command<string> {}
 
 class CountOrders extends Query<number> {}
 
-class OrderPlaced extends DomainEvent {
+class OrderPlaced extends DomainEvent<undefined> {
   static readonly EVENT_NAME = 'ORDER_PLACED';
 
   constructor() {
@@ -34,6 +34,7 @@ class OrderPlaced extends DomainEvent {
         aggregateType: 'Order',
         aggregateVersion: 1,
       }),
+      undefined,
     );
   }
 }

@@ -4,11 +4,11 @@ import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-e
 import type { IStoredEvent } from '../../domain/events/event-store.js';
 import type { IProjection } from './projection.js';
 
-class TestEvent extends DomainEvent {
+class TestEvent extends DomainEvent<undefined> {
   static readonly EVENT_NAME = 'test-event';
 
   constructor(metadata: Parameters<typeof generateEventMetadata>[0]) {
-    super(generateEventMetadata(metadata));
+    super(generateEventMetadata(metadata), undefined);
   }
 }
 

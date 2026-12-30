@@ -14,7 +14,7 @@ What is pending is in the [roadmap](ROADMAP.md), the decisions are in the [ADRs]
 | --- | --- |
 | Aggregates | `AggregateRoot` (extends `Entity`; event buffer, optimistic-locking version), `EventSourcedAggregateRoot` (`apply` changes the state and records the event, `rehydrate` replays the history), `Builder`, `IBuilderFactory` |
 | Entities | `Entity` (identity, null-safe equality by id) |
-| Events | `DomainEvent`, `IEventMetadata`, `IEventMetadataInput`, `generateEventMetadata` (the envelope: `eventId` UUID v7, aggregate id, type and version, `occurredAt` from the caller), `DEFAULT_EVENT_SCHEMA_VERSION` |
+| Events | `DomainEvent`, `IEventMetadata`, `IEventMetadataInput`, `generateEventMetadata` (the envelope: `eventId` UUID v7, aggregate id, type and version, `occurredAt`), `DomainEventClass`, `DomainEventDataArgs`, `DEFAULT_EVENT_SCHEMA_VERSION` |
 | Event sourcing | `IEventStore` (`append`, `read`, `readAll`) with `IStoredEvent`, `ISnapshotStore` (`load`, `save`) with `ISnapshot`, `ISnapshotPolicy` ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)) |
 | Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7`, `generateUuidV5`, `EmailValueObject`, `UrlValueObject`, `SlugValueObject`, `LocaleValueObject`, `TimezoneValueObject`, `IpValueObject`, `PhoneValueObject`, `PhoneCodeValueObject`, `FilenameValueObject`, `MimeTypeValueObject`, `LengthUnitValueObject` (`LENGTH_UNITS`), `NumericRangeValueObject`, `DimensionsValueObject`, `VectorValueObject`, `ColorValueObject`, `HexValueObject`, `JsonValueObject` |
 | Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |
@@ -31,21 +31,52 @@ if (error instanceof DomainException && error.code === InvalidUuidException.CODE
 
 Each bounded context defines its own exceptions the same way; there is no central list of codes.
 
-Each event class declares its stable name once as `static readonly EVENT_NAME`, in SCREAMING_SNAKE_CASE like the exception `CODE`; serialization and routing use it, never the class name, which a minifier can change. The domain never reads the clock: `occurredAt` is required, and the application layer takes the time from an `IClock` and passes it in.
+### Events
+
+Each event class declares its stable name once as `static readonly EVENT_NAME`, in SCREAMING_SNAKE_CASE like the exception `CODE`, and the type of its data. Serialization and routing use that name, never the class name, which a minifier can change. The aggregate records an event with its class and its data:
 
 ```ts
-class OrderPlaced extends DomainEvent {
+class OrderPlaced extends DomainEvent<{ total: number }> {
   static readonly EVENT_NAME = 'ORDER_PLACED';
-
-  constructor(occurredAt: Date, aggregateId: string, aggregateType: string, aggregateVersion: number) {
-    super(generateEventMetadata({ occurredAt, aggregateId, aggregateType, aggregateVersion }));
-  }
 }
 
-new OrderPlaced(clock.now(), order.id.value, 'Order', order.version + 1);
+class OrderCancelled extends DomainEvent<undefined> {
+  static readonly EVENT_NAME = 'ORDER_CANCELLED';
+}
+
+class Order extends AggregateRoot<OrderId> {
+  place(total: number): void {
+    this.record(OrderPlaced, { total });
+  }
+
+  cancel(): void {
+    this.record(OrderCancelled); // no data
+  }
+}
 ```
 
-`aggregateVersion` is the version the aggregate has after the event, so a new event carries `version + 1`.
+`record` fills in the envelope, and so does `apply` in an event-sourced aggregate ([ADR-0038](docs/decisions/0038-the-aggregate-fills-in-the-envelope-of-its-events.md)):
+
+| Field | Value |
+| --- | --- |
+| `aggregateId` | The id: its plain value, or JSON with sorted keys when it has several values |
+| `aggregateType` | The name of the aggregate class. If you minify the code, keep the class names |
+| `aggregateVersion` | The version the aggregate has after the event, `version + 1` |
+| `occurredAt` | The current time. A test that checks it uses fake timers |
+
+This is the only place where the domain reads the clock. A date that belongs to the model or takes part in a rule still comes from the application, which takes it from an `IClock`.
+
+An event store builds a stored event with its original envelope: `new OrderPlaced(metadata, data)`. Build one in the same way, with `generateEventMetadata`, to test an event handler.
+
+To migrate from `0.9.0`:
+
+1. In each event class, move the payload to the type of its data, `DomainEvent<TData>`, and delete the constructor.
+2. Replace `this.record(new OrderPlaced(...))` with `this.record(OrderPlaced, data)`, and `this.apply(...)` in the same way.
+3. Read the payload from `event.data`.
+4. Remove the time from the methods that only used it for `occurredAt`.
+5. If your events are stored, check that `aggregateType` was the name of the class and `aggregateId` the plain value of the id, and build the stored events with `new OrderPlaced(metadata, data)`.
+
+### Ids and value objects
 
 Use `generateUuidV7` for a new id. Use `generateUuidV5` when the id must be the same for the same input, such as the row of a job that may be delivered twice and whose id is not a UUID:
 
