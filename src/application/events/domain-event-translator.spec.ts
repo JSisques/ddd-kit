@@ -6,7 +6,7 @@ import type { IDomainEventTranslator } from './domain-event-translator.js';
 
 const OCCURRED_AT = new Date('2026-01-01T00:00:00Z');
 
-class SampleDomainEvent extends DomainEvent {
+class SampleDomainEvent extends DomainEvent<undefined> {
   static readonly EVENT_NAME = 'SAMPLE_EVENT';
 
   constructor() {
@@ -17,6 +17,7 @@ class SampleDomainEvent extends DomainEvent {
         aggregateType: 'SampleAggregate',
         aggregateVersion: 1,
       }),
+      undefined,
     );
   }
 }

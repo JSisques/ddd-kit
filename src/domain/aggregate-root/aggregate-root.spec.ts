@@ -1,33 +1,53 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DomainEvent, generateEventMetadata } from '../events/domain-event.js';
+import { DomainEvent } from '../events/domain-event.js';
 import { UuidValueObject } from '../value-objects/uuid/uuid.value-object.js';
+import { ValueObject, type ValueObjectPrimitives } from '../value-objects/value-object.js';
 import { AggregateRoot } from './aggregate-root.js';
 
 const ID_A = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const ID_B = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
-const OCCURRED_AT = new Date('2026-01-01T00:00:00Z');
+const NOW = new Date('2026-01-01T00:00:00Z');
+const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-class SampleEvent extends DomainEvent {
-  static readonly EVENT_NAME = 'SAMPLE_EVENT';
+class SampleChanged extends DomainEvent<{ title: string }> {
+  static readonly EVENT_NAME = 'SAMPLE_CHANGED';
+}
 
-  constructor() {
-    super(
-      generateEventMetadata({
-        occurredAt: OCCURRED_AT,
-        aggregateId: ID_A,
-        aggregateType: 'SampleAggregate',
-        aggregateVersion: 1,
-      }),
-    );
+class SampleArchived extends DomainEvent<undefined> {
+  static readonly EVENT_NAME = 'SAMPLE_ARCHIVED';
+}
+
+class SampleAggregate extends AggregateRoot<ValueObject<unknown, unknown>> {
+  change(title: string): void {
+    this.record(SampleChanged, { title });
+  }
+
+  archive(): void {
+    this.record(SampleArchived);
+  }
+
+  /** Never called: only the compiler reads it. */
+  doesNotCompile(): void {
+    // @ts-expect-error the data of another event
+    this.record(SampleChanged, { total: 3 });
+    // @ts-expect-error an event with data needs it
+    this.record(SampleChanged);
+    // @ts-expect-error an event without data takes none
+    this.record(SampleArchived, { title: 'a' });
   }
 }
 
-class SampleAggregate extends AggregateRoot<UuidValueObject> {
-  doSomething(event: DomainEvent): void {
-    this.record(event);
+class PlainId extends ValueObject<ValueObjectPrimitives> {
+  protected validate(): void {}
+
+  toPrimitives(): ValueObjectPrimitives {
+    return this._value;
   }
 }
+
+const titles = (aggregate: SampleAggregate): string[] =>
+  aggregate.peekDomainEvents().map((event) => (event as SampleChanged).data.title);
 
 describe('AggregateRoot', () => {
   it('starts at version 0 when created', () => {
@@ -61,16 +81,15 @@ describe('AggregateRoot', () => {
 
   it('does not drain the buffer when peeking twice', () => {
     const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
-    const event = new SampleEvent();
-    aggregate.doSomething(event);
+    aggregate.change('a');
 
-    expect(aggregate.peekDomainEvents()).toEqual([event]);
-    expect(aggregate.peekDomainEvents()).toEqual([event]);
+    expect(titles(aggregate)).toEqual(['a']);
+    expect(titles(aggregate)).toEqual(['a']);
   });
 
   it('does not let callers mutate the buffer through the peeked array', () => {
     const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
-    aggregate.doSomething(new SampleEvent());
+    aggregate.change('a');
 
     (aggregate.peekDomainEvents() as DomainEvent[]).pop();
 
@@ -79,18 +98,15 @@ describe('AggregateRoot', () => {
 
   it('keeps events in recording order', () => {
     const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
-    const first = new SampleEvent();
-    const second = new SampleEvent();
-    aggregate.doSomething(first);
-    aggregate.doSomething(second);
+    aggregate.change('a');
+    aggregate.change('b');
 
-    expect(aggregate.peekDomainEvents()).toEqual([first, second]);
-    expect(aggregate.peekDomainEvents()[0]).toBe(first);
+    expect(titles(aggregate)).toEqual(['a', 'b']);
   });
 
   it('empties the buffer on clearDomainEvents', () => {
     const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
-    aggregate.doSomething(new SampleEvent());
+    aggregate.change('a');
 
     aggregate.clearDomainEvents();
 
@@ -99,14 +115,12 @@ describe('AggregateRoot', () => {
 
   it('removes only the oldest events when clearDomainEvents receives a count', () => {
     const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
-    const [first, second] = [new SampleEvent(), new SampleEvent()];
-    aggregate.doSomething(first);
-    aggregate.doSomething(second);
+    aggregate.change('a');
+    aggregate.change('b');
 
     aggregate.clearDomainEvents(1);
 
-    expect(aggregate.peekDomainEvents()).toEqual([second]);
-    expect(aggregate.peekDomainEvents()[0]).toBe(second);
+    expect(titles(aggregate)).toEqual(['b']);
   });
 
   it('exposes its id', () => {
@@ -130,5 +144,69 @@ describe('AggregateRoot', () => {
     expect(new SampleAggregate(new UuidValueObject(ID_A)).equals(new OtherAggregate(new UuidValueObject(ID_A)))).toBe(
       false,
     );
+  });
+});
+
+describe('AggregateRoot.record', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('builds the event from its class and its data, and fills in the envelope', () => {
+    const aggregate = new SampleAggregate(new UuidValueObject(ID_A), 3);
+
+    aggregate.change('a');
+
+    const [event] = aggregate.peekDomainEvents();
+    expect(event).toBeInstanceOf(SampleChanged);
+    expect({ ...event }).toEqual({
+      eventId: expect.stringMatching(UUID_V7),
+      schemaVersion: 1,
+      correlationId: expect.stringMatching(UUID_V7),
+      causationId: null,
+      aggregateId: ID_A,
+      aggregateType: 'SampleAggregate',
+      aggregateVersion: 4,
+      occurredAt: NOW,
+      data: { title: 'a' },
+    });
+    expect(aggregate.version).toBe(3);
+  });
+
+  it('gives the events recorded before one save the same version, the one the save stores', () => {
+    const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
+
+    aggregate.change('a');
+    aggregate.change('b');
+
+    expect(aggregate.peekDomainEvents().map((event) => event.aggregateVersion)).toEqual([1, 1]);
+  });
+
+  it('records an event without data from its class alone', () => {
+    const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
+
+    aggregate.archive();
+
+    const [event] = aggregate.peekDomainEvents();
+    expect(event).toBeInstanceOf(SampleArchived);
+    expect(event?.data).toBeUndefined();
+  });
+
+  it.each<[string, ValueObjectPrimitives, string]>([
+    ['a string', 'order-1', 'order-1'],
+    ['a number', 7, '7'],
+    ['several values', { tenant: 't1', number: { b: 1, a: 7 } }, '{"number":{"a":7,"b":1},"tenant":"t1"}'],
+    ['the same values in another order', { number: { a: 7, b: 1 }, tenant: 't1' }, '{"number":{"a":7,"b":1},"tenant":"t1"}'],
+    ['a list', ['b', 'a'], '["b","a"]'],
+  ])('writes an id with %s as text', (_case, id, expected) => {
+    const aggregate = new SampleAggregate(new PlainId(id));
+
+    aggregate.archive();
+
+    expect(aggregate.peekDomainEvents()[0]?.aggregateId).toBe(expected);
   });
 });

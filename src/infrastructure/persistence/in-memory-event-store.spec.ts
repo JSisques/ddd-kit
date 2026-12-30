@@ -6,28 +6,21 @@ import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-e
 import type { IStoredEvent } from '../../domain/events/event-store.js';
 import { InMemoryEventStore } from './in-memory-event-store.js';
 
-class TestEvent extends DomainEvent {
+class TestEvent extends DomainEvent<{ value: number }> {
   static readonly EVENT_NAME = 'test-event';
-
-  readonly value: number;
-
-  constructor(metadata: Parameters<typeof generateEventMetadata>[0], value: number) {
-    super(generateEventMetadata(metadata));
-    this.value = value;
-  }
 }
 
 const STREAM = 'orders-1';
 
 function event(streamVersion: number, value: number): TestEvent {
   return new TestEvent(
-    {
+    generateEventMetadata({
       occurredAt: new Date('2026-12-14T00:00:00.000Z'),
       aggregateId: STREAM,
       aggregateType: 'TestAggregate',
       aggregateVersion: streamVersion,
-    },
-    value,
+    }),
+    { value },
   );
 }
 
@@ -38,7 +31,7 @@ class RecordingProjection implements IProjection {
 
   async project(events: readonly IStoredEvent[]): Promise<void> {
     for (const { event, position } of events) {
-      this.applied.push((event as TestEvent).value);
+      this.applied.push((event as TestEvent).data.value);
       this.checkpoint = position;
     }
   }
@@ -50,7 +43,7 @@ class RecordingProjection implements IProjection {
 }
 
 function values(events: readonly DomainEvent[]): number[] {
-  return events.map((stored) => (stored as TestEvent).value);
+  return events.map((stored) => (stored as TestEvent).data.value);
 }
 
 describe('InMemoryEventStore', () => {
@@ -137,7 +130,7 @@ describe('InMemoryEventStore', () => {
     await store.append('orders-1', [event(2, 3)], 1);
 
     const all = await store.readAll(0);
-    expect(all.map((stored) => (stored.event as TestEvent).value)).toEqual([1, 2, 3]);
+    expect(all.map((stored) => (stored.event as TestEvent).data.value)).toEqual([1, 2, 3]);
     expect(all.map((stored) => stored.position)).toEqual([1, 2, 3]);
   });
 
@@ -158,7 +151,7 @@ describe('InMemoryEventStore', () => {
     await store.append('orders-1', [event(2, 3)], 1);
 
     const after = await store.readAll(1);
-    expect(after.map((stored) => (stored.event as TestEvent).value)).toEqual([2, 3]);
+    expect(after.map((stored) => (stored.event as TestEvent).data.value)).toEqual([2, 3]);
     expect(after.map((stored) => stored.position)).toEqual([2, 3]);
     expect(await store.readAll(3)).toEqual([]);
   });

@@ -9,7 +9,7 @@ import {
 import { InMemoryCommandBus } from '../buses/in-memory-command-bus.js';
 import { InMemoryEventBus } from '../buses/in-memory-event-bus.js';
 import { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
-import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
+import { DomainEvent } from '../../domain/events/domain-event.js';
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { UuidValueObject } from '../../domain/value-objects/uuid/uuid.value-object.js';
@@ -21,23 +21,8 @@ const ID_B = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
 
 class IncrementCounter extends Command {}
 
-class CounterIncremented extends DomainEvent {
+class CounterIncremented extends DomainEvent<{ value: number }> {
   static readonly EVENT_NAME = 'COUNTER_INCREMENTED';
-
-  constructor(
-    readonly value: number,
-    aggregateId: string,
-    aggregateVersion: number,
-  ) {
-    super(
-      generateEventMetadata({
-        occurredAt: new Date('2026-01-01T00:00:00Z'),
-        aggregateId,
-        aggregateType: 'Counter',
-        aggregateVersion,
-      }),
-    );
-  }
 }
 
 class Counter extends AggregateRoot<UuidValueObject> {
@@ -51,31 +36,18 @@ class Counter extends AggregateRoot<UuidValueObject> {
 
   increment(): void {
     this.value += 1;
-    this.record(new CounterIncremented(this.value, this.id.value, this.version + 1));
+    this.record(CounterIncremented, { value: this.value });
   }
 }
 
-class PreStampedIncremented extends DomainEvent {
+class PreStampedIncremented extends DomainEvent<undefined> {
   static readonly EVENT_NAME = 'PRE_STAMPED_INCREMENTED';
-
-  constructor(correlationId: string, causationId: string) {
-    super(
-      generateEventMetadata({
-        occurredAt: new Date('2026-01-01T00:00:00Z'),
-        aggregateId: ID_A,
-        aggregateType: 'Counter',
-        aggregateVersion: 0,
-      }),
-    );
-    const envelope = this as { correlationId: string; causationId: string | null };
-    envelope.correlationId = correlationId;
-    envelope.causationId = causationId;
-  }
 }
 
 class IncrementingCounter extends Counter {
   recordPreStamped(correlationId: string, causationId: string): void {
-    this.record(new PreStampedIncremented(correlationId, causationId));
+    this.record(PreStampedIncremented);
+    Object.assign(this.peekDomainEvents().at(-1)!, { correlationId, causationId });
   }
 }
 
@@ -89,7 +61,7 @@ function setup() {
   const published: number[] = [];
   eventBus.subscribe(CounterIncremented, {
     handle: async (event) => {
-      published.push(event.value);
+      published.push(event.data.value);
     },
   });
   const repository = new InMemoryWriteRepository<UuidValueObject, Counter, ICounterSnapshot>({
@@ -210,8 +182,8 @@ describe('InMemoryWriteRepository', () => {
     const counter = new Counter(new UuidValueObject(ID_A), 0);
     eventBus.subscribe(CounterIncremented, {
       handle: async (event) => {
-        published.push(event.value);
-        if (event.value === 1) counter.increment();
+        published.push(event.data.value);
+        if (event.data.value === 1) counter.increment();
       },
     });
     counter.increment();
@@ -221,6 +193,20 @@ describe('InMemoryWriteRepository', () => {
     await repository.save(counter);
 
     expect(published).toEqual([1, 2]);
+  });
+
+  it('stores the version its events carry', async () => {
+    const { repository } = setup();
+    const counter = new Counter(new UuidValueObject(ID_A), 0);
+
+    for (const expected of [1, 2]) {
+      counter.increment();
+      const versions = counter.peekDomainEvents().map((event) => event.aggregateVersion);
+      await repository.save(counter);
+
+      expect(versions).toEqual([expected]);
+      expect((await repository.findById(counter.id))?.version).toBe(expected);
+    }
   });
 
   it('leaves the version of the aggregate as it was when the save is rejected', async () => {
@@ -309,7 +295,7 @@ describe('InMemoryWriteRepository', () => {
     await runWithMessage({ context, messageId: 'message-1' }, () => repository.delete(counter));
 
     expect(published).toHaveLength(1);
-    expect(published[0]).toMatchObject({ value: 2, correlationId: 'corr-1', causationId: 'message-1' });
+    expect(published[0]).toMatchObject({ data: { value: 2 }, correlationId: 'corr-1', causationId: 'message-1' });
     expect(counter.peekDomainEvents()).toEqual([]);
   });
 
@@ -320,7 +306,7 @@ describe('InMemoryWriteRepository', () => {
     eventBus.subscribe(CounterIncremented, {
       handle: async (event) => {
         if (brokerDown) throw new Error('publish failed');
-        delivered.push(event.value);
+        delivered.push(event.data.value);
       },
     });
     const repository = new InMemoryWriteRepository<UuidValueObject, Counter, ICounterSnapshot>({

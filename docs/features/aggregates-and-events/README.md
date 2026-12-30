@@ -83,10 +83,10 @@ flowchart TB
 | Component | Responsibility | Code |
 |---|---|---|
 | `Entity` | Identity and null-safe equality: same class and equal id | `src/domain/entity/entity.ts` |
-| `AggregateRoot` | Adds `version`, the optimistic-locking token, and the buffer of recorded events | `src/domain/aggregate-root/aggregate-root.ts` |
-| `EventSourcedAggregateRoot` | `apply`, protected, changes the state, records the event and advances the version: business methods call it. `rehydrate` replays a history without recording. Subclasses write `handleChange` | `src/domain/aggregate-root/event-sourced-aggregate-root.ts` |
-| `DomainEvent`, `generateEventMetadata` | Event envelope and the factory that fills it. The caller passes the time | `src/domain/events/domain-event.ts` |
-| `IClock`, `SystemClock`, `FixedClock` | Port for the current time, the system adapter and a frozen one for tests | `src/application/clock/clock.ts`, `src/infrastructure/clock/` |
+| `AggregateRoot` | Adds `version`, the optimistic-locking token, and the buffer of recorded events. `record`, protected, takes the class of the event and its data, and fills in the envelope | `src/domain/aggregate-root/aggregate-root.ts` |
+| `EventSourcedAggregateRoot` | `apply`, protected, takes the same arguments as `record`, changes the state, records the event and advances the version: business methods call it. `rehydrate` replays a history without recording. Subclasses write `handleChange` | `src/domain/aggregate-root/event-sourced-aggregate-root.ts` |
+| `DomainEvent`, `generateEventMetadata` | Event envelope plus `data`, and the factory that `record` and `apply` use. An event store builds a stored event with `(metadata, data)` | `src/domain/events/domain-event.ts` |
+| `IClock`, `SystemClock`, `FixedClock` | Port for the current time of the model and its rules, not for `occurredAt`, the system adapter and a frozen one for tests | `src/application/clock/clock.ts`, `src/infrastructure/clock/` |
 | `Builder`, `IBuilderFactory` | Required-field validation before building. The factory gives a fresh builder per execution | `src/domain/builders/` |
 | `IWriteRepository`, `IDeleteRepository`, `IReadRepository` | Separate ports. `IDeleteRepository` is apart from the write port because an event store cannot delete. The read port returns read models, never aggregates | `src/domain/repositories/` |
 | `VersionConflictException` | `VERSION_CONFLICT`: the version being written against is not the stored one | `src/domain/repositories/version-conflict.exception.ts` |
@@ -155,7 +155,8 @@ stored with the aggregate, and the relay publishes it at least once.
 
 [ADR-0012](../../decisions/0012-entities-event-envelope-and-an-injected-clock.md) and
 [ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md) ship, with the limits
-described above. From [ADR-0019](../../decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md),
+described above. [ADR-0038](../../decisions/0038-the-aggregate-fills-in-the-envelope-of-its-events.md) changes who
+fills in the envelope. From [ADR-0019](../../decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md),
 the projection contract ships and sagas do not.
 
 ## Open questions
@@ -169,4 +170,5 @@ the projection contract ships and sagas do not.
 [0004](../../decisions/0004-in-memory-repositories-and-criteria-evaluator.md),
 [0012](../../decisions/0012-entities-event-envelope-and-an-injected-clock.md),
 [0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md),
-[0019](../../decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md)
+[0019](../../decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md),
+[0038](../../decisions/0038-the-aggregate-fills-in-the-envelope-of-its-events.md)
