@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.0](https://github.com/JSisques/ddd-kit/compare/v0.9.0...v0.10.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **domain:** `IDeleteRepository` is gone and `IWriteRepository` has its `delete`. Remove the import, add `delete` to the repositories and test doubles that lack it, and use `Omit<IWriteRepository<TId, TAggregate>, 'delete'>` for a port that an `EventSourcedRepository` implements. The README has the steps.
+* **domain:** `record` and `apply` take the class of the event and its data instead of an event, and `DomainEvent` takes `(metadata, data)`. Delete the constructor of each event class, declare its data with `DomainEvent<TData>`, call `this.record(NoteUpdatedEvent, data)`, and read the payload from `event.data`. The README has the steps.
+
+### Features
+
+* **domain:** let record fill in the envelope of an event ([#485](https://github.com/JSisques/ddd-kit/issues/485)) ([1cca3b7](https://github.com/JSisques/ddd-kit/commit/1cca3b7fdce903759f5d2c9608b877f7734dae3a))
+* **domain:** move delete to IWriteRepository ([#487](https://github.com/JSisques/ddd-kit/issues/487)) ([14ac34e](https://github.com/JSisques/ddd-kit/commit/14ac34e1857cb7f242cb9ff3ae43a02bf9378d79))
+
 ## [0.9.0](https://github.com/JSisques/ddd-kit/compare/v0.8.0...v0.9.0) (2026-12-27)
 
 
